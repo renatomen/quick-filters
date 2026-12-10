@@ -391,6 +391,34 @@ export function withChoiceRemoved(base: unknown, request: ChoiceRequest): Change
 	return { base: withViewAs(found, { ...view, quickFilters: choices.filter((choice) => !ofIt(choice)) }) };
 }
 
+/** One view of a base pinning a quick filter it offers, or no longer pinning it. */
+export interface PinRequest extends ChoiceRequest {
+	/** Whether the view is to pin the quick filter: keep a toggle for it at hand. */
+	pinned: boolean;
+}
+
+/**
+ * A base with one of its views pinning a quick filter it offers, or no longer pinning it: each
+ * choice the view makes of it says so, `pinned: true` or `pinned: false`, in its place among the
+ * choices and with whatever else it holds. Everything else is as it was given, in the order it
+ * was given. What was given is not changed.
+ *
+ * Refused, with the base left as it is: `view-gone` and `not-offered`, as `withChoiceRemoved`
+ * tells; `as-asked`, the view pins it already, or does not pin it, as was asked.
+ */
+export function withChoicePinned(base: unknown, request: PinRequest): Changed | { refused: 'view-gone' | 'not-offered' | 'as-asked' } {
+	const found = choicesOfIt(base, request);
+	if ('refused' in found) {
+		return found;
+	}
+	const { view, choices, ofIt } = found;
+	// A choice is pinned when it says `pinned: true`, and not pinned otherwise, as the reader takes it.
+	if (choices.filter(ofIt).every((choice) => (mapOf(choice)?.pinned === true) === request.pinned)) {
+		return { refused: 'as-asked' };
+	}
+	return { base: withViewAs(found, { ...view, quickFilters: choices.map((choice) => (ofIt(choice) ? { ...mapOf(choice), pinned: request.pinned } : choice)) }) };
+}
+
 /** A view of a base, found by its name: the base, the views it lists, and the entry of the view with its place among them. */
 interface FoundView {
 	file: Record<string, unknown>;

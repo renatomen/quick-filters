@@ -1140,4 +1140,75 @@ describe('Renaming a quick filter, deleting it, and choosing which views offer i
 		await quickFilters.inView('Removed', 'Everything').shouldShowAsOn('Project');
 		await bases.view('Removed', 'Everything').shouldShow('Alpha');
 	});
+
+	it('should give a quick filter a toggle in the view when it is pinned there, and take the toggle away when it is unpinned, keeping it in the list', async () => {
+		await notes.create('Alpha', { tags: ['project'], priority: 'high' });
+		await notes.createTagged('Beta', 'project');
+		await bases.create('Pinned', {
+			quickFilters: [
+				{ caption: 'Project', criteria: 'file.hasTag("project")' },
+				{ caption: 'High', criteria: 'priority == "high"' },
+			],
+			views: [
+				{
+					name: 'Everything',
+					offers: [
+						{ caption: 'High', pinned: false },
+						{ caption: 'Project', pinned: true },
+					],
+				},
+			],
+		});
+		await quickFilters.inView('Pinned', 'Everything').shouldShowTogglesFor('Project');
+		await quickFilters.inView('Pinned', 'Everything').openActionsOf('High');
+		await quickFilters.actions.shouldOffer('Pin');
+		await quickFilters.actions.shouldNotShow('Unpin');
+		await quickFilters.actions.dismiss();
+		await quickFilters.dismissList();
+
+		await quickFilters.inView('Pinned', 'Everything').pin('High');
+
+		await quickFilters.inView('Pinned', 'Everything').shouldShowTogglesFor('High', 'Project');
+		await bases.view('Pinned', 'Everything').shouldOffer({ caption: 'High', pinned: true }, { caption: 'Project', pinned: true });
+		await bases.view('Pinned', 'Everything').shouldShow('Alpha', 'Beta');
+
+		await quickFilters.inView('Pinned', 'Everything').unpin('High');
+
+		await quickFilters.inView('Pinned', 'Everything').shouldShowTogglesFor('Project');
+		await quickFilters.inView('Pinned', 'Everything').shouldOffer('High', 'Project');
+		await bases.view('Pinned', 'Everything').shouldOffer({ caption: 'High', pinned: false }, { caption: 'Project', pinned: true });
+	});
+
+	it('should keep the toggle of a quick filter that is unpinned while it is on, until it is switched off', async () => {
+		await notes.create('Alpha', { tags: ['project'], priority: 'high' });
+		await notes.createTagged('Beta', 'project');
+		await bases.create('Unpinned while on', {
+			quickFilters: [
+				{ caption: 'Project', criteria: 'file.hasTag("project")' },
+				{ caption: 'High', criteria: 'priority == "high"' },
+			],
+			views: [
+				{
+					name: 'Everything',
+					offers: [
+						{ caption: 'High', pinned: true },
+						{ caption: 'Project', pinned: true },
+					],
+				},
+			],
+		});
+		await quickFilters.inView('Unpinned while on', 'Everything').switchOn('High');
+		await bases.view('Unpinned while on', 'Everything').shouldShow('Alpha');
+
+		await quickFilters.inView('Unpinned while on', 'Everything').unpin('High');
+
+		// It goes on narrowing the view, so it keeps a toggle, after the pinned ones.
+		await bases.view('Unpinned while on', 'Everything').shouldOffer({ caption: 'High', pinned: false }, { caption: 'Project', pinned: true });
+		await quickFilters.inView('Unpinned while on', 'Everything').shouldShowTogglesFor('Project', 'High');
+		await quickFilters.inView('Unpinned while on', 'Everything').shouldShowAsOn('High');
+		await bases.view('Unpinned while on', 'Everything').shouldShow('Alpha');
+		await quickFilters.inView('Unpinned while on', 'Everything').switchOff('High');
+		await quickFilters.inView('Unpinned while on', 'Everything').shouldShowTogglesFor('Project');
+		await bases.view('Unpinned while on', 'Everything').shouldShow('Alpha', 'Beta');
+	});
 });

@@ -126,7 +126,10 @@ export default class QuickFiltersPlugin extends Plugin {
 			({ caption }) => looks.get(caption) ?? 'off',
 			flip,
 			// What can be done about one quick filter, in a menu in its row of the list.
-			({ caption }) => (offering ? this.authoring.actionsOfQuickFilter(offering, caption) : []),
+			({ caption }) => {
+				const quickFilter = offered.find((one) => one.caption === caption);
+				return offering && quickFilter ? this.authoring.actionsOfQuickFilter(offering, quickFilter) : [];
+			},
 		);
 		// What can be done about the quick filters of the view as a whole, in a menu beside the control of the list.
 		drawActionsControl(host, offering ? this.authoring.actionsOfView(offering) : []);

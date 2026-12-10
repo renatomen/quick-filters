@@ -2154,7 +2154,14 @@ const ACTIONS_BUTTON = `${ACTIVE_TAB} .bases-header .bases-toolbar button.quick-
 const ACTIONS_MENU = 'body > .menu';
 
 /** What each action on one quick filter is called in the menu of the actions of its row. */
-const QUICK_FILTER_ACTIONS: Record<QuickFilterAction, string> = { edit: 'Edit', rename: 'Rename', delete: 'Delete', remove: 'Remove from this view' };
+const QUICK_FILTER_ACTIONS: Record<QuickFilterAction, string> = {
+	edit: 'Edit',
+	rename: 'Rename',
+	delete: 'Delete',
+	remove: 'Remove from this view',
+	pin: 'Pin',
+	unpin: 'Unpin',
+};
 
 /** Where the base in front says that a quick filter is being edited in its view, with the buttons that end the editing. */
 const EDITING_BANNER = `${ACTIVE_TAB} .quick-filters-editing`;

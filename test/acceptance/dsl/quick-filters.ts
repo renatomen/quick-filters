@@ -257,6 +257,15 @@ export const quickFilters = {
 			});
 		},
 
+		/** The menu that is open does not show the action, by what it is called there, at all. */
+		async shouldNotShow(title: string): Promise<void> {
+			await eventually(async () => {
+				const shown = await obsidian.actionsShown();
+				assert.ok(shown.length > 0, 'No menu of actions is open');
+				assert.ok(!shown.some((action) => action.title === title), `The menu shows "${title}"`);
+			});
+		},
+
 		/** The menu shows the action, by what it is called there, as one that cannot be taken, and says why with it, in words that match. */
 		async shouldWithhold(title: string, why: RegExp): Promise<void> {
 			await eventually(async () => {
@@ -476,6 +485,19 @@ export const quickFilters = {
 			 */
 			async removeFromView(caption: string): Promise<void> {
 				await obsidian.takeActionOnQuickFilter(base, view, caption, 'remove');
+			},
+
+			/**
+			 * Pins the quick filter in the view, the way a user does: opens the list of the quick filters
+			 * of the view, opens the actions of the quick filter in its row there, and chooses to pin it.
+			 */
+			async pin(caption: string): Promise<void> {
+				await obsidian.takeActionOnQuickFilter(base, view, caption, 'pin');
+			},
+
+			/** Unpins the quick filter in the view, the way a user does, as `pin` pins it. */
+			async unpin(caption: string): Promise<void> {
+				await obsidian.takeActionOnQuickFilter(base, view, caption, 'unpin');
 			},
 
 			/**

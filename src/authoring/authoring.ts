@@ -1,13 +1,14 @@
 import { Notice, type App, type TFile } from 'obsidian';
 import type { ViewState } from '../bases/capability';
 import type { ViewHandle } from '../bases/locator';
+import type { OfferedQuickFilter } from '../definitions/model';
 import type { SwitchStore } from '../state/switch-store';
 import type { Editing } from '../ui/editing';
 import type { ViewAction } from '../ui/menu';
 import type { BaseToChange } from './change';
 import { discardCopy, EDIT, editByCopy } from './edit';
 import { Edits } from './edits';
-import { DELETE, deleteQuickFilter, REMOVE_FROM_VIEW, removeQuickFilterFromView, RENAME, renameQuickFilter } from './manage';
+import { DELETE, deleteQuickFilter, PIN, pinQuickFilter, REMOVE_FROM_VIEW, removeQuickFilterFromView, RENAME, renameQuickFilter, UNPIN } from './manage';
 import { NOT_WHILE_UNAVAILABLE, SAVE_FILTER, saveFilterAsQuickFilter, whyNothingToSave } from './save-as-quick-filter';
 
 /** What the authoring actions work with, of the rest of the plugin. */
@@ -80,7 +81,7 @@ export class Authoring {
 	}
 
 	/** What can be done about one quick filter a view offers, for the menu in its row of the list. */
-	actionsOfQuickFilter(offering: Offering, caption: string): ViewAction[] {
+	actionsOfQuickFilter(offering: Offering, { caption, pinned }: OfferedQuickFilter): ViewAction[] {
 		return [
 			{
 				title: EDIT,
@@ -89,6 +90,10 @@ export class Authoring {
 				take: () => void this.edit(offering, caption),
 			},
 			{ title: RENAME, icon: 'text-cursor-input', take: () => void this.rename(offering, caption) },
+			// One of the two, as fits: a pinned quick filter can be unpinned, and one that is not can be pinned.
+			pinned
+				? { title: UNPIN, icon: 'pin-off', take: () => void this.pin(offering, caption, false) }
+				: { title: PIN, icon: 'pin', take: () => void this.pin(offering, caption, true) },
 			{ title: REMOVE_FROM_VIEW, icon: 'list-minus', take: () => void this.removeFromView(offering, caption) },
 			{ title: DELETE, icon: 'trash-2', warning: true, take: () => void this.delete(offering, caption) },
 		];
@@ -223,6 +228,17 @@ export class Authoring {
 		this.around.switches.forgotten(baseFile.path, deleted);
 		this.edits.forgotten(baseFile.path, deleted);
 		this.handOutViewsOf(baseFile);
+	}
+
+	/**
+	 * Has a view of a base pin a quick filter it offers, or no longer pin it. Every view of the base
+	 * is handed out anew right then, and the view draws a toggle for it, or none while it is off.
+	 * Nothing is switched: the switches of the view go on as they were.
+	 */
+	private async pin({ baseFile, viewName }: Offering, caption: string, pinned: boolean): Promise<void> {
+		if (await pinQuickFilter(this.toChange(baseFile), viewName, caption, pinned)) {
+			this.handOutViewsOf(baseFile);
+		}
 	}
 
 	/**
