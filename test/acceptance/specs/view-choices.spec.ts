@@ -188,5 +188,37 @@ describe('The quick filters a view chooses to offer', () => {
 			await bases.view('Unpinned later', 'Everything').shouldShow('Alpha');
 			await quickFilters.inView('Unpinned later', 'Everything').shouldShowAsOn('Project');
 		});
+
+		it('should be there again, the ones of each view, when the base is changed to another view and back', async () => {
+			await notes.createTagged('Alpha', 'project');
+			await notes.create('Beta');
+			await bases.create('Three views', {
+				quickFilters: [project, high],
+				views: [
+					{
+						name: 'First',
+						offers: [
+							{ caption: 'Project', pinned: true },
+							{ caption: 'High', pinned: false },
+						],
+					},
+					{ name: 'Second', offers: [{ caption: 'High', pinned: true }] },
+					{ name: 'Plain' },
+				],
+			});
+			await quickFilters.inView('Three views', 'First').shouldShowTogglesFor('Project');
+			await quickFilters.inView('Three views', 'First').switchOn('Project');
+			await bases.view('Three views', 'First').shouldShow('Alpha');
+
+			await places.tab('Three views').switchTo('Second');
+			await quickFilters.inView('Three views', 'Second').shouldShowTogglesFor('High');
+			await places.tab('Three views').switchTo('Plain');
+			await quickFilters.inView('Three views', 'Plain').shouldShowTogglesFor();
+			await places.tab('Three views').switchTo('First');
+
+			await quickFilters.inView('Three views', 'First').shouldShowTogglesFor('Project');
+			await quickFilters.inView('Three views', 'First').shouldShowAsOn('Project');
+			await bases.view('Three views', 'First').shouldShow('Alpha');
+		});
 	});
 });
