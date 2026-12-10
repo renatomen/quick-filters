@@ -262,6 +262,73 @@ export function withCopyDiscarded(base: unknown, request: DiscardRequest): Chang
 	return { base: { ...file, views: views.map((other, at) => (at === position ? Object.fromEntries(entries) : other)) } };
 }
 
+/** Renaming a quick filter. */
+export interface RenameRequest {
+	/** The caption of the quick filter that is renamed. */
+	caption: string;
+	/** The caption it is to have. */
+	to: string;
+}
+
+/** A base with one of its quick filters renamed. */
+export interface Renamed extends Changed {
+	/** The caption the quick filter had, as the base spelled it. */
+	from: string;
+	/** The caption it has now. */
+	to: string;
+}
+
+/**
+ * A base with one of its quick filters under another caption: where the base defines it, and in
+ * every view that offers it, which goes on offering it in the same place, pinned or not as it
+ * was. A view offers it where one of its choices names it by the caption the base spells it
+ * with, letter for letter, which is how a choice is read. Everything else is as it was given, in
+ * the order it was given. What was given is not changed.
+ *
+ * Refused, with the base left as it is: `no-caption`, the new caption has nothing in it;
+ * `not-defined`, the base defines no quick filter with the caption that is to be renamed;
+ * `same-caption`, the quick filter has the new caption already, letter for letter;
+ * `caption-taken`, another quick filter of the base has the new caption, whatever its capitals.
+ * Its own caption with other capitals is allowed.
+ */
+export function withQuickFilterRenamed(base: unknown, request: RenameRequest): Renamed | { refused: 'no-caption' | 'not-defined' | 'same-caption' | 'caption-taken' } {
+	const to = request.to.trim();
+	if (to === '') {
+		return { refused: 'no-caption' };
+	}
+	const file = mapOf(base);
+	const definitions = listOf(file?.quickFilters) ?? [];
+	const defined = definitions.findIndex((definition) => sameCaption(mapOf(definition)?.caption, request.caption));
+	const held = mapOf(definitions[defined]);
+	if (!file || !held) {
+		return { refused: 'not-defined' };
+	}
+	const from = String(held.caption);
+	if (from === to) {
+		return { refused: 'same-caption' };
+	}
+	if (definitions.some((other, at) => at !== defined && sameCaption(mapOf(other)?.caption, to))) {
+		return { refused: 'caption-taken' };
+	}
+	const views = listOf(file.views);
+	return {
+		from,
+		to,
+		base: {
+			...file,
+			quickFilters: definitions.map((other, at) => (at === defined ? { ...held, caption: to } : other)),
+			...(views ? { views: views.map((view) => withChoices(view, (choices) => choices.map((choice) => (mapOf(choice)?.caption === from ? { ...mapOf(choice), caption: to } : choice)))) } : {}),
+		},
+	};
+}
+
+/** A view as a base lists it, with its choices of quick filters changed; as it is when it is no view, or keeps no list of choices. */
+function withChoices(view: unknown, change: (choices: unknown[]) => unknown[]): unknown {
+	const entry = mapOf(view);
+	const choices = listOf(entry?.quickFilters);
+	return entry && choices ? { ...entry, quickFilters: change(choices) } : view;
+}
+
 /**
  * The caption, as the base spells it, of the quick filter a base already defines with a caption,
  * whatever its capitals; nothing when it defines none. This is what saving with that caption would

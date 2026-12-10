@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { captionTaken, savableOf, withCopyDiscarded, withCriteriaCopied, withFilterSaved } from '../../src/definitions/writer';
+import { captionTaken, savableOf, withCopyDiscarded, withCriteriaCopied, withFilterSaved, withQuickFilterRenamed } from '../../src/definitions/writer';
 
 const tagged = 'file.hasTag("project")';
 const high = 'priority == "high"';
@@ -638,5 +638,102 @@ describe('discarding the copy of a quick filter that is being edited in a view',
 		expect(JSON.stringify((discarded as { base: unknown }).base)).toEqual(
 			JSON.stringify({ ...before, views: [{ type: 'table', name: 'Other', filters: { and: [high, tagged] } }, { type: 'table', name: 'Everything', filters: { and: [high] }, limit: 5 }] }),
 		);
+	});
+});
+
+describe('renaming a quick filter', () => {
+	const defining = (): Record<string, unknown> => ({
+		filters: 'file.inFolder("Work")',
+		quickFilters: [
+			{ caption: 'Project', criteria: tagged, remark: 'kept' },
+			{ caption: 'High', criteria: high },
+		],
+		views: [
+			{ type: 'table', name: 'Everything', quickFilters: [{ caption: 'High' }, { pinned: true, caption: 'Project' }], order: ['file.name'] },
+			{ type: 'cards', name: 'Mine', filters: tagged, quickFilters: [{ caption: 'Project' }] },
+			{ type: 'table', name: 'Bare' },
+		],
+	});
+
+	it('should give it the new caption where the base defines it and in every view that offers it, pinned as it was and in its place', () => {
+		const renamed = withQuickFilterRenamed(defining(), { caption: 'Project', to: 'Projects' });
+
+		expect(renamed).toEqual({
+			from: 'Project',
+			to: 'Projects',
+			base: {
+				filters: 'file.inFolder("Work")',
+				quickFilters: [
+					{ caption: 'Projects', criteria: tagged, remark: 'kept' },
+					{ caption: 'High', criteria: high },
+				],
+				views: [
+					{ type: 'table', name: 'Everything', quickFilters: [{ caption: 'High' }, { pinned: true, caption: 'Projects' }], order: ['file.name'] },
+					{ type: 'cards', name: 'Mine', filters: tagged, quickFilters: [{ caption: 'Projects' }] },
+					{ type: 'table', name: 'Bare' },
+				],
+			},
+		});
+	});
+
+	it('should leave everything in the order it was given, and what it was given as it was', () => {
+		const given = defining();
+		const renamed = withQuickFilterRenamed(given, { caption: 'Project', to: 'Projects' });
+
+		// Written out, the two differ in the caption and in nothing else: no key has moved.
+		expect(JSON.stringify('base' in renamed && renamed.base)).toBe(JSON.stringify(defining()).replaceAll('"Project"', '"Projects"'));
+		expect(given).toEqual(defining());
+	});
+
+	it('should take the new caption without the blanks around it, and find the quick filter whatever the capitals it is asked for with', () => {
+		const renamed = withQuickFilterRenamed(defining(), { caption: 'project', to: '  Projects ' });
+
+		expect(renamed).toMatchObject({ from: 'Project', to: 'Projects' });
+	});
+
+	it('should allow its own caption with other capitals', () => {
+		const renamed = withQuickFilterRenamed(defining(), { caption: 'Project', to: 'PROJECT' });
+
+		expect(renamed).toMatchObject({
+			from: 'Project',
+			to: 'PROJECT',
+			base: { quickFilters: [{ caption: 'PROJECT' }, { caption: 'High' }], views: [{ quickFilters: [{ caption: 'High' }, { caption: 'PROJECT' }] }, { quickFilters: [{ caption: 'PROJECT' }] }, {}] },
+		});
+	});
+
+	it('should leave alone what a view holds that is not a choice of that quick filter, and a base with no views', () => {
+		const odd = {
+			quickFilters: [{ caption: 'Project', criteria: tagged }],
+			views: [{ name: 'Odd', quickFilters: 'Project' }, 'not a view', { name: 'Other', quickFilters: ['Project', { caption: 'project' }, { caption: 'High' }] }],
+		};
+		expect(withQuickFilterRenamed(odd, { caption: 'Project', to: 'Projects' })).toMatchObject({
+			base: { views: [{ name: 'Odd', quickFilters: 'Project' }, 'not a view', { name: 'Other', quickFilters: ['Project', { caption: 'project' }, { caption: 'High' }] }] },
+		});
+
+		const renamed = withQuickFilterRenamed({ quickFilters: [{ caption: 'Project', criteria: tagged }] }, { caption: 'Project', to: 'Projects' });
+		expect(renamed).toEqual({ from: 'Project', to: 'Projects', base: { quickFilters: [{ caption: 'Projects', criteria: tagged }] } });
+	});
+
+	describe('when it cannot be done to the base as it is', () => {
+		it('should refuse a caption with nothing in it', () => {
+			expect(withQuickFilterRenamed(defining(), { caption: 'Project', to: '  ' })).toEqual({ refused: 'no-caption' });
+		});
+
+		it('should refuse when the base defines no quick filter with the caption that is to be renamed', () => {
+			expect(withQuickFilterRenamed(defining(), { caption: 'Client', to: 'Clients' })).toEqual({ refused: 'not-defined' });
+			expect(withQuickFilterRenamed({ views: [] }, { caption: 'Project', to: 'Projects' })).toEqual({ refused: 'not-defined' });
+			expect(withQuickFilterRenamed({ quickFilters: 'Project' }, { caption: 'Project', to: 'Projects' })).toEqual({ refused: 'not-defined' });
+			expect(withQuickFilterRenamed(null, { caption: 'Project', to: 'Projects' })).toEqual({ refused: 'not-defined' });
+		});
+
+		it('should refuse the caption of another quick filter of the base, whatever its capitals', () => {
+			expect(withQuickFilterRenamed(defining(), { caption: 'Project', to: 'High' })).toEqual({ refused: 'caption-taken' });
+			expect(withQuickFilterRenamed(defining(), { caption: 'Project', to: ' high ' })).toEqual({ refused: 'caption-taken' });
+		});
+
+		it('should refuse the caption the quick filter has already, letter for letter', () => {
+			expect(withQuickFilterRenamed(defining(), { caption: 'Project', to: 'Project' })).toEqual({ refused: 'same-caption' });
+			expect(withQuickFilterRenamed(defining(), { caption: 'project', to: ' Project ' })).toEqual({ refused: 'same-caption' });
+		});
 	});
 });
