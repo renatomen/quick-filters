@@ -1,0 +1,140 @@
+import type { Criteria } from './model';
+
+/**
+ * What an authoring action makes of a base. Everything here takes what the file of a base holds
+ * once parsed and gives back what it is to hold, or says why it is to stay as it is. What is
+ * written is worked out from that alone: never from a view on screen, which quick filters may be
+ * narrowing. Nothing is given back on a guess: when what was asked for cannot be done to the base
+ * as it is, the answer is a refusal, and the file is left alone.
+ */
+
+/** Saving the filter of a view as a quick filter. */
+export interface SaveRequest {
+	/** The name of the view whose filter is saved. */
+	view: string;
+	/** The caption of the quick filter. */
+	caption: string;
+	/** The filter of the view as whoever asks to save it saw it, as the file held it then. This is saved, or nothing is. */
+	filter: unknown;
+}
+
+/** A base as it is to be written, and the caption its file then knows the saved quick filter by. */
+export interface Saved {
+	base: unknown;
+	caption: string;
+}
+
+/**
+ * Why a base stays as it is:
+ *
+ * - `no-caption`: the caption has nothing in it.
+ * - `view-gone`: the base has no view of that name.
+ * - `no-filter`: the view has no filter of its own that asks anything of a note.
+ * - `filter-changed`: the filter of the view is not the one that was to be saved.
+ * - `caption-taken`: the base already defines a quick filter with that caption, whatever its capitals.
+ * - `not-a-list`: where the base keeps its quick filters, or the view its choices, there is something else than a list.
+ */
+export type Refusal = 'no-caption' | 'view-gone' | 'no-filter' | 'filter-changed' | 'caption-taken' | 'not-a-list';
+
+/**
+ * A base with the filter of one of its views saved as a quick filter: the base defines the quick
+ * filter, with what the filter of the view held as its criteria; the view offers it, pinned; and
+ * the view no longer has that filter of its own. Everything else is as it was given, in the order
+ * it was given. What was given is not changed.
+ */
+export function withFilterSaved(base: unknown, request: SaveRequest): Saved | { refused: Refusal } {
+	const caption = request.caption.trim();
+	if (caption === '') {
+		return { refused: 'no-caption' };
+	}
+	const file = mapOf(base);
+	const views = listOf(file?.views) ?? [];
+	const position = views.findIndex((entry) => mapOf(entry)?.name === request.view);
+	const view = mapOf(views[position]);
+	if (!file || !view) {
+		return { refused: 'view-gone' };
+	}
+	const criteria = criteriaOf(view.filters);
+	if (criteria === undefined) {
+		return { refused: 'no-filter' };
+	}
+	if (!same(view.filters, request.filter)) {
+		return { refused: 'filter-changed' };
+	}
+	// A place that is there with nothing in it is an empty list.
+	const definitions = file.quickFilters == null ? [] : listOf(file.quickFilters);
+	const choices = view.quickFilters == null ? [] : listOf(view.quickFilters);
+	if (!definitions || !choices) {
+		return { refused: 'not-a-list' };
+	}
+	if (definitions.some((definition) => sameCaption(mapOf(definition)?.caption, caption))) {
+		return { refused: 'caption-taken' };
+	}
+	// The view keeps every key it had but its filter, in the order it had them. Its choices stay where they were, or come last.
+	const { filters: _saved, ...rest } = view;
+	const chosen = choices.findIndex((choice) => sameCaption(mapOf(choice)?.caption, caption));
+	const choice = { ...mapOf(choices[chosen]), caption, pinned: true };
+	const viewSaved = { ...rest, quickFilters: chosen < 0 ? [...choices, choice] : choices.map((other, at) => (at === chosen ? choice : other)) };
+	return {
+		caption,
+		base: {
+			// The first quick filter of a base goes where Bases itself writes what is not its own: in front. Otherwise they stay where they are.
+			...('quickFilters' in file ? {} : { quickFilters: [] }),
+			...file,
+			quickFilters: [...definitions, { caption, criteria }],
+			views: views.map((other, at) => (at === position ? viewSaved : other)),
+		},
+	};
+}
+
+/**
+ * What a filter of a view holds, as the criteria of a quick filter: the filter itself, as its file
+ * writes it. A filter that requires all of one condition is that condition. Nothing when the filter
+ * holds no condition at all.
+ */
+export function criteriaOf(filter: unknown): Criteria | undefined {
+	if (typeof filter === 'string') {
+		return filter.trim() === '' ? undefined : filter;
+	}
+	const group = mapOf(filter);
+	if (!group) {
+		return undefined;
+	}
+	const keys = Object.keys(group);
+	const required = keys.length === 1 && keys[0] === 'and' ? listOf(group.and) : undefined;
+	if (required?.length === 1) {
+		return criteriaOf(required[0]);
+	}
+	// A group with no condition in any of its lists asks nothing of a note.
+	const asksSomething = keys.some((key) => (listOf(group[key]) ?? [group[key]]).some((condition) => criteriaOf(condition) !== undefined));
+	return asksSomething ? group : undefined;
+}
+
+/** Whether a caption a file holds names the same quick filter as another: captions are told apart without regard to capitals. */
+function sameCaption(held: unknown, caption: string): boolean {
+	return typeof held === 'string' && held.trim().toLowerCase() === caption.trim().toLowerCase();
+}
+
+/** Whether two values read from a file hold the same: the same text, number or the like, or lists and maps of the same. */
+function same(one: unknown, other: unknown): boolean {
+	const [list, otherList] = [listOf(one), listOf(other)];
+	if (list || otherList) {
+		return !!list && !!otherList && list.length === otherList.length && list.every((item, at) => same(item, otherList[at]));
+	}
+	const [map, otherMap] = [mapOf(one), mapOf(other)];
+	if (map || otherMap) {
+		const keys = Object.keys(map ?? {});
+		return !!map && !!otherMap && keys.length === Object.keys(otherMap).length && keys.every((key) => key in otherMap && same(map[key], otherMap[key]));
+	}
+	return one === other;
+}
+
+/** A value read from a file, as a map of keys to values; nothing when it is not a map. */
+function mapOf(value: unknown): Record<string, unknown> | undefined {
+	return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;
+}
+
+/** A value read from a file, as a list; nothing when it is not a list. */
+function listOf(value: unknown): unknown[] | undefined {
+	return Array.isArray(value) ? (value as unknown[]) : undefined;
+}
