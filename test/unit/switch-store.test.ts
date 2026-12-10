@@ -247,3 +247,30 @@ describe('the switches of a base or note that is deleted', () => {
 		expect(onThisDevice.writes).toBe(0);
 	});
 });
+
+describe('a quick filter that is switched on because it was just made in a view', () => {
+	const projects: Place = { kind: 'tab', base: 'Projects.base' };
+
+	it('should be on in that view afterwards, after the ones that were on, and nowhere else', () => {
+		const store = new SwitchStore(device());
+		store.flip(projects, 'Everything', 'High');
+
+		store.switchOn(projects, 'Everything', 'Project');
+
+		expect(store.switchedOn(projects, 'Everything')).toEqual(['High', 'Project']);
+		expect(store.switchedOn(projects, 'Another view')).toEqual([]);
+		expect(store.switchedOn({ kind: 'tab', base: 'Tasks.base' }, 'Everything')).toEqual([]);
+	});
+
+	it('should stay on, with nothing written to the device, when it was on already', () => {
+		const onThisDevice = device();
+		const store = new SwitchStore(onThisDevice);
+		store.flip(projects, 'Everything', 'Project');
+		onThisDevice.writes = 0;
+
+		store.switchOn(projects, 'Everything', 'Project');
+
+		expect(store.switchedOn(projects, 'Everything')).toEqual(['Project']);
+		expect(onThisDevice.writes).toBe(0);
+	});
+});

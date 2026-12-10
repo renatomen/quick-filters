@@ -1,4 +1,5 @@
-import { parseYaml, Plugin } from 'obsidian';
+import { parseYaml, Plugin, type TFile } from 'obsidian';
+import { SAVE_FILTER, saveFilterAsQuickFilter } from './authoring/save-as-quick-filter';
 import type { ViewState } from './bases/capability';
 import { ViewLocator, type ViewHandle } from './bases/locator';
 import type { QuickFilterDefinition } from './definitions/model';
@@ -6,6 +7,7 @@ import { readOffered } from './definitions/reader';
 import { placeKey, type Place } from './state/place-key';
 import { SwitchStore } from './state/switch-store';
 import { looksOf, type Look } from './ui/looks';
+import { drawActionsControl } from './ui/menu';
 import { Notices } from './ui/notices';
 import { closeList, drawListControl } from './ui/picker';
 import { drawToggles } from './ui/toggles';
@@ -33,6 +35,8 @@ export default class QuickFiltersPlugin extends Plugin {
 	private readonly notices = new Notices();
 	/** The live views that show toggles. Kept by view handle only to find them again; no switch is kept here. */
 	private readonly drawn = new WeakMap<ViewHandle, Drawn>();
+	/** How many times each view has been handed out. A hand-out that is not the last one of its view draws nothing and drops nothing. */
+	private readonly handOuts = new WeakMap<ViewHandle, number>();
 
 	onload(): void {
 		this.addChild(this.locator);
@@ -50,6 +54,8 @@ export default class QuickFiltersPlugin extends Plugin {
 	 * the list, switches that quick filter on or off for that view in that place, wherever it is on screen.
 	 */
 	private async showToggles(view: ViewHandle): Promise<void> {
+		const handOut = (this.handOuts.get(view) ?? 0) + 1;
+		this.handOuts.set(view, handOut);
 		// A list that is open holds what a view offered before this.
 		closeList();
 		// What the place showed before may have been narrowed; the view it shows now is not, until its own switches are known.
@@ -59,6 +65,11 @@ export default class QuickFiltersPlugin extends Plugin {
 		const base: unknown = baseFile ? parseYaml(await this.app.vault.cachedRead(baseFile)) : null;
 		// The place may show something else by the time the file is read; the handle is handed out again for that.
 		if (view.baseFile !== baseFile || view.viewName !== viewName) {
+			return;
+		}
+		// The view may have been handed out again while the file was read, and the file may have been
+		// written since: what was read then may be older than what the later hand-out reads.
+		if (this.handOuts.get(view) !== handOut) {
 			return;
 		}
 		const host = view.toggleHost();
@@ -85,6 +96,8 @@ export default class QuickFiltersPlugin extends Plugin {
 		let looks: ReadonlyMap<string, Look> = new Map();
 		// The control of the list is there whatever the view offers: a view that offers nothing has an empty list.
 		const list = drawListControl(this.app, host, offered, ({ caption }) => looks.get(caption) ?? 'off', flip);
+		// What can be done about the quick filters of the view as a whole, in a menu beside the control of the list.
+		drawActionsControl(host, baseFile ? [{ title: SAVE_FILTER, icon: 'filter', take: () => void this.saveFilter(view, baseFile, viewName) }] : []);
 		// A pinned quick filter has a toggle, and one that is not pinned has one while it narrows the view.
 		const toggles = drawToggles(host, offered, flip);
 		const narrowBySwitchedOn = (): void => {
@@ -118,6 +131,33 @@ export default class QuickFiltersPlugin extends Plugin {
 		};
 		this.drawn.set(view, { viewName, narrowBySwitchedOn });
 		narrowBySwitchedOn();
+	}
+
+	/**
+	 * Saves the filter a view has of its own as a quick filter, and switches that quick filter on
+	 * in the view, in its place, on this device: the view goes on showing the notes it showed.
+	 *
+	 * The order matters. A switch for a quick filter that the file does not offer is dropped at a
+	 * hand-out. So the quick filter is switched on only once the file is written, and every view
+	 * of the base is handed out anew right then, in the same turn: a hand-out that was under way
+	 * with the file as it was before is no longer the last one of its view, and drops nothing.
+	 */
+	private async saveFilter(view: ViewHandle, baseFile: TFile, viewName: string): Promise<void> {
+		const caption = await saveFilterAsQuickFilter(this.app, baseFile, viewName);
+		if (caption === null) {
+			return;
+		}
+		// The place is asked for now: a base renamed in the meantime is known by its new path.
+		const place = view.place;
+		if (place && view.baseFile === baseFile && view.viewName === viewName) {
+			this.switches.switchOn(place, viewName, caption);
+		}
+		// Bases tells of no change of view when a file changes under a view that stays as it is: the toggles are drawn from here.
+		for (const live of this.locator.liveViews()) {
+			if (live.baseFile === baseFile) {
+				void this.showToggles(live);
+			}
+		}
 	}
 
 	/** Has every live view of a place that shows the view narrow by what is switched on there now. */

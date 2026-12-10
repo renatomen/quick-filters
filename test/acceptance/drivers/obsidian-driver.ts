@@ -317,6 +317,17 @@ export interface ObsidianDriver {
 	 */
 	saveViewFilterAsQuickFilter(base: string, view: string, caption: string): Promise<void>;
 
+	/**
+	 * Saves the filter of a view of a base as a quick filter with the keyboard alone: goes to the
+	 * button of the actions of quick filters key by key and presses it, goes down the menu to the
+	 * action that saves the filter of the view and takes it, types the caption where it is asked
+	 * for, and presses the key that confirms. Returns once what asked for the caption has gone.
+	 */
+	saveViewFilterAsQuickFilterByKeyboard(base: string, view: string, caption: string): Promise<void>;
+
+	/** Whether the button of the actions of quick filters of a view of a base has the keyboard and shows that it has. */
+	keyboardShownOnQuickFilterActions(base: string, view: string): Promise<boolean>;
+
 	/** Switches a quick filter on in a view of a base, with the toggle the view shows for it. */
 	switchOnQuickFilter(base: string, view: string, caption: string): Promise<void>;
 
@@ -376,6 +387,12 @@ export interface ObsidianDriver {
 	 * Fails when the list does not hold the quick filter, or says something else of it.
 	 */
 	quickFilterListedAs(caption: string): Promise<ToggleDrawing>;
+
+	/**
+	 * Dismisses the menu of the actions of quick filters and whatever asks something over the
+	 * window, with the key that dismisses them, until none is open; presses nothing when none is.
+	 */
+	dismissQuickFilterActions(): Promise<void>;
 
 	/** Dismisses the list of quick filters that is open, with the key that dismisses a list; presses nothing when none is open. */
 	dismissQuickFilterList(): Promise<void>;

@@ -48,6 +48,13 @@ export class SwitchStore {
 		this.storage.write(documentOf(switches));
 	}
 
+	/** Switches a quick filter on in a view of a place, after the ones that are on there. One that is on stays as it is. */
+	switchOn(place: Place, view: string, caption: string): void {
+		if (!this.switchedOn(place, view).includes(caption)) {
+			this.flip(place, view, caption);
+		}
+	}
+
 	/**
 	 * Forgets, for a view of a place, every switch whose quick filter is not among the captions
 	 * given: the ones the view offers now. A switch forgotten this way stays off when its quick

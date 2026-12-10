@@ -64,6 +64,15 @@ export const quickFilters = {
 		await obsidian.dismissQuickFilterList();
 	},
 
+	/**
+	 * Dismisses whatever saving a filter as a quick filter left open over the window, the menu of
+	 * the actions or something that asks, with the key that dismisses them. Nothing is pressed when
+	 * nothing of the kind is open.
+	 */
+	async dismissSaving(): Promise<void> {
+		await obsidian.dismissQuickFilterActions();
+	},
+
 	/** No list of quick filters is open over the window. */
 	async shouldShowNoList(): Promise<void> {
 		await eventually(async () => {
@@ -103,6 +112,16 @@ export const quickFilters = {
 			 */
 			async saveFilterAs(caption: string): Promise<void> {
 				await obsidian.saveViewFilterAsQuickFilter(base, view, caption);
+			},
+
+			/**
+			 * Saves the filter of the view as a quick filter with the caption, with the keyboard alone:
+			 * goes to the actions of quick filters in the toolbar of the view key by key, opens them,
+			 * goes to the action that saves the filter of the view, types the caption where it is asked
+			 * for, and saves with the key that confirms.
+			 */
+			async saveFilterWithKeyboardAs(caption: string): Promise<void> {
+				await obsidian.saveViewFilterAsQuickFilterByKeyboard(base, view, caption);
 			},
 
 			/** Switches the quick filter on with its toggle in the view, the way a user does. */
@@ -253,6 +272,19 @@ export const quickFilters = {
 					assert.ok(
 						await obsidian.keyboardShownOnQuickFilterListControl(base, view),
 						`The view "${view}" of the base "${base}" does not show that the keyboard is on the control of its list of quick filters`,
+					);
+				});
+			},
+
+			/**
+			 * The button that opens the actions of quick filters shows that the keyboard is on it: it has
+			 * the keyboard, and shows it as Obsidian does for what a key pressed now would go to.
+			 */
+			async shouldShowThatTheKeyboardIsOnTheActions(): Promise<void> {
+				await eventually(async () => {
+					assert.ok(
+						await obsidian.keyboardShownOnQuickFilterActions(base, view),
+						`The view "${view}" of the base "${base}" does not show that the keyboard is on the button of the actions of its quick filters`,
 					);
 				});
 			},

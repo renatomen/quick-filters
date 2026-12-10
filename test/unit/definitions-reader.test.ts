@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readDefinitions, readOffered } from '../../src/definitions/reader';
+import { readDefinitions, readOffered, readViewFilter } from '../../src/definitions/reader';
 
 describe('reading the quick filters a base defines', () => {
 	it('should return the caption and criteria of a well-formed definition', () => {
@@ -107,5 +107,27 @@ describe('reading the quick filters a view of a base offers', () => {
 		expect(readOffered(base, 'No such view')).toEqual([]);
 		expect(readOffered({ quickFilters: [project] }, 'Everything')).toEqual([]);
 		expect(readOffered(null, 'Everything')).toEqual([]);
+	});
+});
+
+describe('reading the filter a view of a base has of its own', () => {
+	const base = {
+		filters: 'file.ext == "md"',
+		views: [
+			{ type: 'table', name: 'Projects', filters: { and: ['file.hasTag("project")'] } },
+			{ type: 'table', name: 'Urgent', filters: 'priority == "high"' },
+			{ type: 'table', name: 'Plain' },
+		],
+	};
+
+	it('should return the filter as the entry of the view holds it, and not the filter of the base', () => {
+		expect(readViewFilter(base, 'Projects')).toEqual({ and: ['file.hasTag("project")'] });
+		expect(readViewFilter(base, 'Urgent')).toEqual('priority == "high"');
+	});
+
+	it('should return nothing for a view that has no filter of its own, and for a view the base does not have', () => {
+		expect(readViewFilter(base, 'Plain')).toBeUndefined();
+		expect(readViewFilter(base, 'No such view')).toBeUndefined();
+		expect(readViewFilter(null, 'Projects')).toBeUndefined();
 	});
 });

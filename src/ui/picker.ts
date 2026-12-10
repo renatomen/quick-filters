@@ -6,6 +6,8 @@ import type { Look } from './looks';
 /** What the control of the list is called, to assistive technology and to whoever rests the pointer on it. */
 const LIST_CONTROL_NAME = 'Quick filters';
 
+const LIST_CONTROL_CLASS = 'quick-filters-list-control';
+
 /** What the list says where its rows would be, when what is typed matches no quick filter of the view. */
 const NO_MATCH = 'No quick filters match';
 
@@ -22,8 +24,8 @@ export interface ListControl {
 }
 
 /**
- * Draws the control of the list of a view, in place of the one the host held: a button in the
- * toolbar of the view, which opens a list of the quick filters given, the ones the view offers,
+ * Draws the control of the list of a view, in place of the one the host held and in front of
+ * whatever else the host holds: a button in the toolbar of the view, which opens a list of the quick filters given, the ones the view offers,
  * pinned or not. The list is searched by caption. Each of its rows says how its quick filter is
  * drawn, as `lookOf` tells it. A quick filter chosen from the list is reported, unless it is drawn
  * as disabled, and the list stays open: several can be chosen in one opening.
@@ -41,14 +43,17 @@ export function drawListControl(
 	lookOf: (quickFilter: QuickFilterDefinition) => Look,
 	onChoose: (quickFilter: QuickFilterDefinition) => void,
 ): ListControl {
+	const held = host.controls.querySelector<HTMLElement>(`.${LIST_CONTROL_CLASS}`);
 	// The host may be in a window of its own, which has its own keyboard focus.
-	const hadKeyboard = host.controls.contains(host.controls.doc.activeElement);
-	host.controls.empty();
-	const control = host.controls.createEl('button', {
-		cls: ['clickable-icon', 'quick-filters-list-control'],
+	const hadKeyboard = !!held && held === host.controls.doc.activeElement;
+	held?.remove();
+	const control = createEl('button', {
+		cls: ['clickable-icon', LIST_CONTROL_CLASS],
 		// It opens something that takes the keyboard until it is dismissed.
 		attr: { 'aria-label': LIST_CONTROL_NAME, 'aria-haspopup': 'dialog' },
 	});
+	// The first of the controls of a view, whatever else is drawn there.
+	host.controls.prepend(control);
 	setIcon(control, 'list-checks');
 	// The number is said in the name of the control; drawn, it is for the eye.
 	const count = control.createSpan({ cls: 'quick-filters-list-count', attr: { 'aria-hidden': 'true' } });

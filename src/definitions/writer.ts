@@ -1,12 +1,43 @@
+import type { TFile, Vault } from 'obsidian';
 import type { Criteria } from './model';
 
 /**
- * What an authoring action makes of a base. Everything here takes what the file of a base holds
- * once parsed and gives back what it is to hold, or says why it is to stay as it is. What is
- * written is worked out from that alone: never from a view on screen, which quick filters may be
- * narrowing. Nothing is given back on a guess: when what was asked for cannot be done to the base
- * as it is, the answer is a refusal, and the file is left alone.
+ * The one place a base is written from, and what an authoring action makes of a base.
+ *
+ * What is written is worked out from what the file holds at the moment it is written, parsed, and
+ * from that alone: never from a view on screen, which quick filters may be narrowing. Nothing is
+ * written on a guess: when what was asked for cannot be done to the base as it is, the answer is a
+ * refusal, and the file is left alone.
  */
+
+/** How the text of a base file is read and written: Obsidian's own reading and writing of YAML. */
+export interface Yaml {
+	parse(text: string): unknown;
+	stringify(value: unknown): string;
+}
+
+/**
+ * Saves the filter of a view as a quick filter, in the file of its base: one reading of the file,
+ * one change, one writing, with nothing else getting at the file in between. This is the only
+ * writing of a base there is for it. The file is written only when the base it holds can be
+ * changed as asked; refused, it is not touched. What comes back is what `withFilterSaved` made
+ * of the base the file held.
+ */
+export async function saveFilter(vault: Vault, yaml: Yaml, file: TFile, request: SaveRequest): Promise<Saved | { refused: Refusal }> {
+	let outcome = { refused: 'unreadable' } as Saved | { refused: Refusal };
+	await vault.process(file, (text) => {
+		let base: unknown;
+		try {
+			base = yaml.parse(text);
+		} catch {
+			// What cannot be read cannot be changed: handed back as it is, the file is not written.
+			return text;
+		}
+		outcome = withFilterSaved(base, request);
+		return 'base' in outcome ? yaml.stringify(outcome.base) : text;
+	});
+	return outcome;
+}
 
 /** Saving the filter of a view as a quick filter. */
 export interface SaveRequest {
@@ -33,8 +64,9 @@ export interface Saved {
  * - `filter-changed`: the filter of the view is not the one that was to be saved.
  * - `caption-taken`: the base already defines a quick filter with that caption, whatever its capitals.
  * - `not-a-list`: where the base keeps its quick filters, or the view its choices, there is something else than a list.
+ * - `unreadable`: what the file holds cannot be read as a base at all.
  */
-export type Refusal = 'no-caption' | 'view-gone' | 'no-filter' | 'filter-changed' | 'caption-taken' | 'not-a-list';
+export type Refusal = 'no-caption' | 'view-gone' | 'no-filter' | 'filter-changed' | 'caption-taken' | 'not-a-list' | 'unreadable';
 
 /**
  * A base with the filter of one of its views saved as a quick filter: the base defines the quick

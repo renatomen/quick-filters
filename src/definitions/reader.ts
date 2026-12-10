@@ -1,7 +1,7 @@
 import type { Criteria, OfferedQuickFilter, QuickFilterDefinition } from './model';
 
 /**
- * Both readers take what a base file holds once parsed. A base may be written by hand,
+ * The readers take what a base file holds once parsed. A base may be written by hand,
  * so nothing about its shape is taken for granted: what cannot be read is left out.
  */
 
@@ -34,6 +34,15 @@ export function readOffered(base: unknown, viewName: string): OfferedQuickFilter
 		}
 	}
 	return offered;
+}
+
+/**
+ * The filter a view of a base has of its own, as its entry holds it under `filters`: one expression
+ * as text, or a group of conditions. The filter of the base, which holds for every view, is not it.
+ * Nothing when the view has none, or the base has no such view.
+ */
+export function readViewFilter(base: unknown, viewName: string): unknown {
+	return mapOf(listAt(base, 'views').find((entry) => mapOf(entry).name === viewName)).filters;
 }
 
 /** A value read from a file, as a map of keys to values; empty when it is not a map. */

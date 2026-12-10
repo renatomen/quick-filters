@@ -911,9 +911,15 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		const where = `the view "${view}" of the base "${base}"`;
 		await this.showView(base, view);
 		await click(ACTIONS_BUTTON, `The view "${view}" of the base "${base}" shows no button that opens the actions of quick filters.`);
+		// At the size of a phone Obsidian slides a menu up from the bottom edge, and what asks for the caption into place:
+		// a click meant for something in them while they move lands somewhere else.
+		await browser.waitUntil(() => atRest(ACTIONS_MENU), {
+			timeout: CONTROL_TIMEOUT_MS,
+			timeoutMsg: `The button of the actions of quick filters of ${where} opened no menu.`,
+		});
 		await click(menuItem(SAVE_FILTER_ACTION), `The actions of quick filters of ${where} do not offer to save its filter.`);
 		// What asks for the caption opens with the keyboard in the box the caption is typed in.
-		await browser.waitUntil(() => keyboardIsOn(CAPTION_BOX), {
+		await browser.waitUntil(async () => (await keyboardIsOn(CAPTION_BOX)) && (await atRest(CAPTION_PROMPT)), {
 			timeout: CONTROL_TIMEOUT_MS,
 			timeoutMsg: `Nothing asked for the caption of the quick filter to save the filter of ${where} as.`,
 		});
@@ -925,6 +931,55 @@ export class WdioObsidianDriver implements ObsidianDriver {
 			timeout: CONTROL_TIMEOUT_MS,
 			timeoutMsg: 'What asked for the caption of a quick filter stayed open after the button that saves.',
 		});
+	}
+
+	async saveViewFilterAsQuickFilterByKeyboard(base: string, view: string, caption: string): Promise<void> {
+		const where = `the view "${view}" of the base "${base}"`;
+		await this.showView(base, view);
+		if (!(await this.goBackThroughToolbarByKeyboard(base, () => keyboardIsOn(ACTIONS_BUTTON)))) {
+			throw new Error(`The button that opens the actions of quick filters of ${where} was not reached with the keyboard.`);
+		}
+		// A key that presses a button.
+		await browser.keys(ENTER_KEY);
+		await browser.waitUntil(() => atRest(ACTIONS_MENU), {
+			timeout: CONTROL_TIMEOUT_MS,
+			timeoutMsg: `The button of the actions of quick filters of ${where} opened no menu at the key that presses it.`,
+		});
+		// A menu of Obsidian has one of its entries picked out once an arrow key is pressed, and the arrow keys move that.
+		const pickedOut = (): Promise<boolean> =>
+			browser.execute(
+				(selector, wanted) => document.querySelector(selector)?.textContent.trim() === wanted,
+				`${ACTIONS_MENU} .menu-item.selected .menu-item-title`,
+				SAVE_FILTER_ACTION,
+			);
+		for (let presses = 0; presses < MOST_KEY_PRESSES && !(await pickedOut()); presses++) {
+			await browser.keys(DOWN_KEY);
+		}
+		if (!(await pickedOut())) {
+			throw new Error(`The action that saves the filter of ${where} was not reached with the keyboard in the menu of the actions of quick filters.`);
+		}
+		await browser.keys(ENTER_KEY);
+		await browser.waitUntil(async () => (await keyboardIsOn(CAPTION_BOX)) && (await atRest(CAPTION_PROMPT)), {
+			timeout: CONTROL_TIMEOUT_MS,
+			timeoutMsg: `Nothing asked for the caption of the quick filter to save the filter of ${where} as.`,
+		});
+		for (const key of caption) {
+			await browser.keys(key);
+		}
+		await browser.keys(ENTER_KEY);
+		await browser.waitUntil(async () => !(await browser.$(CAPTION_PROMPT).isExisting()), {
+			timeout: CONTROL_TIMEOUT_MS,
+			timeoutMsg: 'What asked for the caption of a quick filter stayed open after the key that confirms.',
+		});
+	}
+
+	async keyboardShownOnQuickFilterActions(base: string, view: string): Promise<boolean> {
+		await this.showView(base, view);
+		await takeWindowAsInFront();
+		return browser.execute((selector) => {
+			const button = document.querySelector(selector);
+			return button !== null && button === document.activeElement && button.matches(':focus-visible');
+		}, ACTIONS_BUTTON);
 	}
 
 	async switchOnQuickFilter(base: string, view: string, caption: string): Promise<void> {
@@ -1057,6 +1112,20 @@ export class WdioObsidianDriver implements ObsidianDriver {
 			throw new Error(`The list of quick filters says "${said}" of the quick filter "${caption}", which is not a state the driver knows.`);
 		}
 		return drawing;
+	}
+
+	async dismissQuickFilterActions(): Promise<void> {
+		const anyOpen = () => browser.execute(() => document.querySelector('body > .menu, body > .modal-container') !== null);
+		await browser.waitUntil(
+			async () => {
+				if (!(await anyOpen())) {
+					return true;
+				}
+				await browser.keys('Escape');
+				return false;
+			},
+			{ timeout: CONTROL_TIMEOUT_MS, timeoutMsg: 'A menu or something that asks stayed open over the window after the key that dismisses it.' },
+		);
 	}
 
 	async dismissQuickFilterList(): Promise<void> {
@@ -1679,6 +1748,9 @@ const QUICK_FILTER_LIST_SEARCH = `${QUICK_FILTER_LIST} .prompt-input`;
 
 /** The button that opens the actions of quick filters of the base in front: a button of the plugin in the toolbar of the base. */
 const ACTIONS_BUTTON = `${ACTIVE_TAB} .bases-header .bases-toolbar button.quick-filters-actions-button`;
+
+/** The menu Obsidian has open over the window. */
+const ACTIONS_MENU = 'body > .menu';
 
 /** What the action that saves the filter of a view is called in the actions of quick filters. */
 const SAVE_FILTER_ACTION = 'Save filter as quick filter';

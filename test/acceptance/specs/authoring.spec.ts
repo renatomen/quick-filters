@@ -3,7 +3,6 @@ import { devices } from '../dsl/devices';
 import { notes } from '../dsl/notes';
 import { quickFilters } from '../dsl/quick-filters';
 import { vault } from '../dsl/vault';
-import { expectedFailure } from './expected-failure';
 
 describe('Making a quick filter from the filter of a view', () => {
 	// The specifications here share one vault and one device, which remembers switches. Each starts
@@ -15,24 +14,34 @@ describe('Making a quick filter from the filter of a view', () => {
 
 	// A list of quick filters that a specification left open would lie over everything the next one does.
 	afterEach(async () => {
+		await quickFilters.dismissSaving();
 		await quickFilters.dismissList();
 	});
 
 	// AE13
-	expectedFailure(
-		'should make a quick filter from the filter of a view, switched on there, and leave the view showing the same notes',
-		'shows no button that opens the actions of quick filters',
-		async () => {
-			await notes.createTagged('Alpha', 'project');
-			await notes.create('Beta');
-			await bases.create('Projects', { views: [{ name: 'Everything', filter: 'file.hasTag("project")' }] });
-			await bases.view('Projects', 'Everything').shouldShow('Alpha');
+	it('should make a quick filter from the filter of a view, switched on there, and leave the view showing the same notes', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('Projects', { views: [{ name: 'Everything', filter: 'file.hasTag("project")' }] });
+		await bases.view('Projects', 'Everything').shouldShow('Alpha');
 
-			await quickFilters.inView('Projects', 'Everything').saveFilterAs('Project');
+		await quickFilters.inView('Projects', 'Everything').saveFilterAs('Project');
 
-			await quickFilters.inView('Projects', 'Everything').shouldShowAsOn('Project');
-			await bases.view('Projects', 'Everything').shouldGoOnShowing('Alpha');
-			await bases.base('Projects').shouldDefineQuickFilters({ caption: 'Project', criteria: 'file.hasTag("project")' });
-		},
-	);
+		await quickFilters.inView('Projects', 'Everything').shouldShowAsOn('Project');
+		await bases.view('Projects', 'Everything').shouldGoOnShowing('Alpha');
+		await bases.base('Projects').shouldDefineQuickFilters({ caption: 'Project', criteria: 'file.hasTag("project")' });
+	});
+
+	it('should make a quick filter from the filter of a view with the keyboard alone, and leave the keyboard where it was', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('By keyboard', { views: [{ name: 'Everything', filter: 'file.hasTag("project")' }] });
+		await bases.view('By keyboard', 'Everything').shouldShow('Alpha');
+
+		await quickFilters.inView('By keyboard', 'Everything').saveFilterWithKeyboardAs('Project');
+
+		await quickFilters.inView('By keyboard', 'Everything').shouldShowAsOn('Project');
+		await bases.view('By keyboard', 'Everything').shouldGoOnShowing('Alpha');
+		await quickFilters.inView('By keyboard', 'Everything').shouldShowThatTheKeyboardIsOnTheActions();
+	});
 });
