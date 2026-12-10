@@ -53,11 +53,13 @@ U2 verified by a second run on 2026-12-11 at `e27b1d9`: lint and unit exit 0; 25
 
 | Increment | Status | Commit | Note |
 |---|---|---|---|
-| U3.1 AE1: a view shows only "Alpha" after "Project" is switched on | done | `9a679d9` specification, `72ee9c2` offers read, `53c5deb` toggle shown, narrowing: see git log | passes on 1.15.1 since 2026-12-11 by the primary route of KTD1; expected-failure marker removed; no stop condition hit |
+| U3.1 AE1: a view shows only "Alpha" after "Project" is switched on | done | `9a679d9` specification, `72ee9c2` offers read, `53c5deb` toggle shown, `83baaee` narrowing | passes on 1.15.1 since 2026-12-11 by the primary route of KTD1; expected-failure marker removed; no stop condition hit |
 | U3.2 reader returns caption and criteria of a well-formed definition | done | `12cb8d9` | `readDefinitions` in `src/definitions/reader.ts` takes the parsed base; first unit test |
 | U3.3 reader ignores an entry with no caption or no criteria | done | `ed22250` | a caption or criteria that is missing, empty, blank or not text counts as none; so does an entry that is not a map |
 | U3.4 to U3.7 confirmation, redraw, byte comparison, phone size | todo | | starts after U3.1 passes |
 | U3.8 to U3.10 alternative-route conditions | not needed | | the primary route of KTD1 narrows the view; the alternative route was not tried |
+
+U3.1 to U3.3 checked on 2026-12-11 at `83baaee`: lint exits 0; 6 unit tests pass; 26 specifications pass on Obsidian 1.15.1 (2 smoke, 23 characterization with the plugin off, 1 narrowing with it on); no specification is an expected failure. Next is U3.4.
 
 Later units are added to this table when they start.
 
