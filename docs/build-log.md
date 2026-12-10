@@ -90,7 +90,13 @@ U3.1 to U3.7 verified by a second run on 2026-12-11 at `6aed819`: lint exit 0; 6
 | U6.2 switching off "High" then shows "Alpha" and "Delta" | done | `769a0a4` | one specification, no product change and no new step |
 | U6.3 a set no note meets shows an empty view, not an error | done | `ab1de1f` | one specification, no product change; the domain language gains "shows no notes and no problem", the driver what Obsidian shows as gone wrong with a base |
 | U7.1 AE5: "Project" on and then off leaves the base exactly as it was | done | `26c5908` | one specification, no product change and no new step: "exactly as it was" came with U3.6 |
-| U7.2 two quick filters on and left on leave the base identical | done | see git log | one specification, no product change and no new step |
+| U7.2 two quick filters on and left on leave the base identical | done | `4c7955a` | one specification, no product change and no new step |
+
+U4 to U7 verified by a second run on 2026-12-11 at `4c7955a`: lint exit 0; 6 unit tests; 41 specifications pass on Obsidian 1.15.1 (2 smoke, 23 characterization, 15 narrowing at desktop, 1 at phone size under emulation); nothing under `src/` changed since `6aed819`; no Bases internal outside `src/bases/`; `src/` writes no file.
+
+| Increment | Status | Commit | Note |
+|---|---|---|---|
+| U8.1 to U10.4 totals and groups, limits, switches per view and place | in progress | | build session started 2026-12-11; nine increments; U8.1 is expected to fail for real: Bases makes its toolbar count before the search step |
 
 U4 to U7 are built in a build session started on 2026-12-11. Most of the behaviour exists since U3, so each specification is seen to fail in a throwaway run with that behaviour disabled; the note of each increment's finding says which disabling was used.
 
