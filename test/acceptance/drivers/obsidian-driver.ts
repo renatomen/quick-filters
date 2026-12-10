@@ -430,10 +430,10 @@ export interface ObsidianDriver {
 
 	/**
 	 * Answers what asks whether to replace a quick filter, and returns once it has gone: with its
-	 * button that replaces, or with the key that confirms, pressed where the keyboard is as the
-	 * question opens. Fails when nothing of the kind asks.
+	 * button that replaces, with its button that does not, or with the key that confirms, pressed
+	 * where the keyboard is as the question opens. Fails when nothing of the kind asks.
 	 */
-	answerReplacing(how: 'replace' | 'key that confirms'): Promise<void>;
+	answerReplacing(how: 'replace' | 'cancel' | 'key that confirms'): Promise<void>;
 
 	/**
 	 * Saves the filter of a view of a base as a quick filter with the keyboard alone: goes to the

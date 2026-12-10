@@ -1183,7 +1183,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		return browser.execute((selector) => document.querySelector<HTMLElement>(selector)?.innerText.trim() ?? null, REPLACING_QUESTION);
 	}
 
-	async answerReplacing(how: 'replace' | 'key that confirms'): Promise<void> {
+	async answerReplacing(how: 'replace' | 'cancel' | 'key that confirms'): Promise<void> {
 		// What asks slides into place at the size of a phone: a click meant for a button of it while it moves lands somewhere else.
 		await browser.waitUntil(() => atRest(REPLACING_QUESTION), {
 			timeout: CONTROL_TIMEOUT_MS,
@@ -1191,6 +1191,8 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		});
 		if (how === 'replace') {
 			await click(`${REPLACING_QUESTION} button.mod-destructive`, 'What asks whether to replace a quick filter has no button that replaces.');
+		} else if (how === 'cancel') {
+			await click(`${REPLACING_QUESTION} button:not(.mod-destructive)`, 'What asks whether to replace a quick filter has no button that does not replace.');
 		} else {
 			await browser.keys(ENTER_KEY);
 		}

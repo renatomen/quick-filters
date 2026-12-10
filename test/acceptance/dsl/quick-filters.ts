@@ -162,6 +162,11 @@ export const quickFilters = {
 			});
 		},
 
+		/** Presses the button that does not replace, the way a user does who thinks better of it. */
+		async decline(): Promise<void> {
+			await obsidian.answerReplacing('cancel');
+		},
+
 		/** Presses the button that replaces, the way a user does who means it. */
 		async replace(): Promise<void> {
 			await obsidian.answerReplacing('replace');
@@ -347,6 +352,16 @@ export const quickFilters = {
 			 * is asked for, and, asked whether to replace that quick filter, replaces it.
 			 */
 			async saveCopyOver(caption: string): Promise<void> {
+				await this.saveCopyOverAsFarAsReplacing(caption);
+				await obsidian.answerReplacing('replace');
+			},
+
+			/**
+			 * Starts saving the copy that is being edited in the filter of the view over the quick filter
+			 * it is a copy of, as `saveCopyOver` does, as far as the question whether to replace that
+			 * quick filter, which is left open.
+			 */
+			async saveCopyOverAsFarAsReplacing(caption: string): Promise<void> {
 				await obsidian.askToSaveCopyOver(base, view);
 				await eventually(async () => {
 					const asked = await obsidian.captionAsked();
@@ -355,7 +370,6 @@ export const quickFilters = {
 				});
 				await obsidian.saveCaptionAsked();
 				await quickFilters.replacingQuestion.shouldAskAbout(caption);
-				await obsidian.answerReplacing('replace');
 			},
 
 			/**

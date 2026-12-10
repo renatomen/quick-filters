@@ -660,4 +660,29 @@ describe('Changing a quick filter by editing a copy of it in the filter of a vie
 		await quickFilters.inView('Abandoned', 'Everything').switchOn('Project');
 		await bases.view('Abandoned', 'Everything').shouldShow('Gamma');
 	});
+
+	it('should change nothing when replacing the quick filter is declined, and go on with the edit', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.createTagged('Beta', 'client');
+		await bases.create('Declined', {
+			quickFilters: [{ caption: 'Project', criteria: 'file.hasTag("project")' }],
+			views: [{ name: 'Everything', offers: [{ caption: 'Project', pinned: true }] }],
+		});
+		await quickFilters.inView('Declined', 'Everything').edit('Project');
+		await bases.view('Declined', 'Everything').changeTagAskedForThroughBases('project', 'client');
+		await bases.view('Declined', 'Everything').shouldShow('Beta');
+		const asItWas = await bases.base('Declined').rememberedAsItIs();
+
+		await quickFilters.inView('Declined', 'Everything').saveCopyOverAsFarAsReplacing('Project');
+		await quickFilters.replacingQuestion.decline();
+
+		// The file is what it was, nothing is said, and the copy is still there to be saved over or discarded.
+		await asItWas.shouldBeExactlyAsItWas();
+		await quickFilters.shouldShowNoNotice();
+		await quickFilters.inView('Declined', 'Everything').shouldSayItIsEditing('Project');
+		await bases.view('Declined', 'Everything').shouldShow('Beta');
+		await quickFilters.inView('Declined', 'Everything').saveCopyOver('Project');
+		await bases.base('Declined').shouldDefineQuickFilters({ caption: 'Project', criteria: 'file.hasTag("client")' });
+		await quickFilters.inView('Declined', 'Everything').shouldNotSayItIsEditing();
+	});
 });
