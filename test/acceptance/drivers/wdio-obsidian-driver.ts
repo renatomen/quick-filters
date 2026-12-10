@@ -2289,13 +2289,27 @@ function keyboardIsOn(selector: string): Promise<boolean> {
 /**
  * Waits until the list of quick filters of a view is open over the window, with the keyboard in its
  * search, and has come to rest there: at the size of a phone Obsidian slides a list up from the
- * bottom edge, and a click meant for one of its rows while it moves lands somewhere else.
+ * bottom edge, and a click meant for one of its rows while it moves lands somewhere else. When it
+ * does not, says whether a list is open at all, and what the keyboard is on.
  */
 async function quickFilterListOpened(base: string, view: string): Promise<void> {
-	await browser.waitUntil(async () => (await keyboardIsOn(QUICK_FILTER_LIST_SEARCH)) && (await atRest(QUICK_FILTER_LIST)), {
-		timeout: CONTROL_TIMEOUT_MS,
-		timeoutMsg: `The list of quick filters of the view "${view}" of the base "${base}" did not open with the keyboard in its search.`,
-	});
+	const opened = await browser
+		.waitUntil(async () => (await keyboardIsOn(QUICK_FILTER_LIST_SEARCH)) && (await atRest(QUICK_FILTER_LIST)), { timeout: CONTROL_TIMEOUT_MS })
+		.then(
+			() => true,
+			() => false,
+		);
+	if (opened) {
+		return;
+	}
+	const { open, keyboard } = await browser.execute((list) => {
+		const on = document.activeElement;
+		const classes = on instanceof HTMLElement ? Array.from(on.classList, (name) => `.${name}`).join('') : '';
+		return { open: document.querySelector(list) !== null, keyboard: on instanceof HTMLElement ? `${on.tagName.toLowerCase()}${classes}` : 'nothing' };
+	}, QUICK_FILTER_LIST);
+	throw new Error(
+		`The list of quick filters of the view "${view}" of the base "${base}" did not open with the keyboard in its search: ${open ? 'a list is open' : 'no list is open'}, and the keyboard is on ${keyboard}.`,
+	);
 }
 
 /**
