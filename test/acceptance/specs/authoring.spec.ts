@@ -1019,4 +1019,35 @@ describe('Renaming a quick filter, deleting it, and choosing which views offer i
 		await bases.view('Deleted', 'Everything').shouldOffer({ caption: 'High', pinned: true });
 		await bases.view('Deleted', 'Mine').shouldOffer();
 	});
+	it('should start switched off a quick filter defined again with the caption of a deleted one, also in a view that was not on screen when it was deleted', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('Defined again', {
+			quickFilters: [{ caption: 'Project', criteria: 'file.hasTag("project")' }],
+			views: [
+				{ name: 'Everything', offers: [{ caption: 'Project', pinned: true }] },
+				{ name: 'Mine', offers: [{ caption: 'Project', pinned: true }] },
+			],
+		});
+		await bases.view('Defined again', 'Everything').shouldShow('Alpha', 'Beta');
+		await places.tab('Defined again').switchTo('Mine');
+		await quickFilters.inView('Defined again', 'Mine').switchOn('Project');
+		await bases.view('Defined again', 'Mine').shouldShow('Alpha');
+		await places.tab('Defined again').switchTo('Everything');
+
+		await quickFilters.inView('Defined again', 'Everything').delete('Project');
+		await bases.base('Defined again').shouldDefineQuickFilters();
+		// Defined again before the other view is shown, as when the file arrives from another device.
+		await bases.base('Defined again').writeFile({
+			quickFilters: [{ caption: 'Project', criteria: 'file.hasTag("project")' }],
+			views: [
+				{ name: 'Everything', offers: [] },
+				{ name: 'Mine', offers: [{ caption: 'Project', pinned: true }] },
+			],
+		});
+		await places.tab('Defined again').switchTo('Mine');
+
+		await quickFilters.inView('Defined again', 'Mine').shouldShowAsOff('Project');
+		await bases.view('Defined again', 'Mine').shouldGoOnShowing('Alpha', 'Beta');
+	});
 });

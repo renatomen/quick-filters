@@ -202,14 +202,21 @@ export class Authoring {
 
 	/**
 	 * Deletes a quick filter of the base of a view, after asking: the base no longer defines it, and
-	 * no view offers it. Every view of the base is handed out anew right then, in the same turn, and
-	 * a view that had it on shows what it shows without it.
+	 * no view offers it. Its switches on this device are forgotten wherever the base is shown, and
+	 * every view of the base is handed out anew right then, in the same turn: a view that had it on
+	 * shows what it shows without it.
+	 *
+	 * A hand-out forgets the switch of a quick filter its view no longer offers, but only in the
+	 * views that are handed out. The switches are forgotten here too, so that a view not on screen
+	 * now does not have on a quick filter that the base defines again later with the same caption.
 	 */
 	private async delete({ baseFile }: Offering, caption: string): Promise<void> {
 		const deleted = await deleteQuickFilter(this.toChange(baseFile), caption);
 		if (deleted === null) {
 			return;
 		}
+		// By the path the base has now: it may have been renamed while its file was written.
+		this.around.switches.forgotten(baseFile.path, deleted);
 		this.handOutViewsOf(baseFile);
 	}
 
