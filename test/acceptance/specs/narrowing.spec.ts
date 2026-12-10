@@ -225,6 +225,22 @@ describe('Narrowing a view with quick filters', () => {
 		await bases.view('Nothing in common', 'Everything').shouldShowNoNotesAndNoProblem();
 	});
 
+	it('should narrow a view by a quick filter whose criteria are a group of conditions, as a filter of Bases can be', async () => {
+		await notes.create('Alpha', { tags: ['project'] });
+		await notes.create('Beta');
+		await notes.create('Delta', { priority: 'high' });
+		await bases.create('Either', {
+			quickFilters: [{ caption: 'Project or high', criteria: { or: ['file.hasTag("project")', 'priority == "high"'] } }],
+			views: [{ name: 'Everything', offers: [{ caption: 'Project or high', pinned: true }] }],
+		});
+		await bases.view('Either', 'Everything').shouldShow('Alpha', 'Beta', 'Delta');
+
+		await quickFilters.inView('Either', 'Everything').switchOn('Project or high');
+
+		await bases.view('Either', 'Everything').shouldShow('Alpha', 'Delta');
+		await quickFilters.inView('Either', 'Everything').shouldShowAsOn('Project or high');
+	});
+
 	// AE5
 	it('should leave the base exactly as it was when a quick filter is switched on and then off', async () => {
 		await notes.createTagged('Alpha', 'project');

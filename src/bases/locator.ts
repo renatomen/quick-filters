@@ -1,4 +1,5 @@
 import { Component, type App, type EventRef, type TFile } from 'obsidian';
+import type { Criteria } from '../definitions/model';
 import type { Place } from '../state/place-key';
 import type { ViewState } from './capability';
 import { readCriteria } from './evaluator';
@@ -26,7 +27,7 @@ export interface ViewHandle {
 	 * in it; the view then shows all its notes. Nothing is told after the view has been asked to
 	 * narrow by something else.
 	 */
-	narrowBy(criteria: string[], tell?: (state: ViewState) => void): void;
+	narrowBy(criteria: Criteria[], tell?: (state: ViewState) => void): void;
 }
 
 /**

@@ -1,9 +1,16 @@
+/**
+ * What a note must meet, in Bases' own filter language, as a base file writes a filter: one
+ * expression, as text, or a group, a map that names how its conditions go together (`and`, `or`,
+ * `not`) and lists them. What a group holds is Bases' to read.
+ */
+export type Criteria = string | Record<string, unknown>;
+
 /** A quick filter as a base defines it. */
 export interface QuickFilterDefinition {
 	/** The name the quick filter is shown and switched by. */
 	caption: string;
-	/** What a note must meet, in Bases' own filter language. */
-	criteria: string;
+	/** What a note must meet. */
+	criteria: Criteria;
 }
 
 /** A quick filter as a view of a base offers it. */

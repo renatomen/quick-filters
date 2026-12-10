@@ -45,10 +45,16 @@ export interface ViewSignals {
 	changedTo: string[];
 }
 
+/**
+ * A filter in Bases' filter syntax, as a base file writes it: one expression, or a group that names
+ * how its conditions go together (`and`, `or`, `not`) and lists them, each again a filter.
+ */
+export type Filter = string | { and: Filter[] } | { or: Filter[] } | { not: Filter[] };
+
 /** A quick filter as a base defines it: a caption and the criteria a note must meet. */
 export interface QuickFilterDefinition {
 	caption: string;
-	criteria: string;
+	criteria: Filter;
 }
 
 /** A quick filter as a view offers it: by caption, pinned to the toolbar or not. */

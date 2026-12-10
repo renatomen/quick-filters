@@ -61,8 +61,11 @@ export interface BasesQuery {
 
 /** The class of a parsed base, reached as the constructor of a query. Its parser also reads criteria on their own. */
 export interface BasesQueryClass {
-	/** Parses what a base file holds. Given only `filters`, the filter it returns stands for those criteria. */
-	parse: (base: { filters: string }) => { filters: BasesFilter };
+	/**
+	 * Parses what a base file holds. Given only `filters`, the filter it returns stands for those
+	 * criteria: one expression as text, or a group of conditions as a base file writes one.
+	 */
+	parse: (base: { filters: string | Record<string, unknown> }) => { filters: BasesFilter };
 }
 
 export interface BasesFilter {

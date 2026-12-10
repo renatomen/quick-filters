@@ -31,6 +31,26 @@ describe('reading the quick filters a base defines', () => {
 		]);
 	});
 
+	it('should return criteria written as a group of conditions as that group', () => {
+		const either = { or: ['file.hasTag("project")', { and: ['priority == "high"', 'status != "done"'] }] };
+		const base = { quickFilters: [{ caption: 'Either', criteria: either }] };
+
+		expect(readDefinitions(base)).toEqual([{ caption: 'Either', criteria: either }]);
+	});
+
+	it('should ignore an entry whose criteria are neither text nor a group with something in it', () => {
+		const base = {
+			quickFilters: [
+				{ caption: 'Empty group', criteria: {} },
+				{ caption: 'A list', criteria: ['file.hasTag("project")'] },
+				{ caption: 'A number', criteria: 7 },
+				{ caption: 'Yes', criteria: true },
+			],
+		};
+
+		expect(readDefinitions(base)).toEqual([]);
+	});
+
 	it('should return none for a base that defines no quick filters', () => {
 		expect(readDefinitions({ views: [{ type: 'table', name: 'Everything' }] })).toEqual([]);
 		expect(readDefinitions({ quickFilters: 'not a list' })).toEqual([]);

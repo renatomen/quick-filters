@@ -1,4 +1,4 @@
-import type { OfferedQuickFilter, QuickFilterDefinition } from './model';
+import type { Criteria, OfferedQuickFilter, QuickFilterDefinition } from './model';
 
 /**
  * Both readers take what a base file holds once parsed. A base may be written by hand,
@@ -10,7 +10,7 @@ export function readDefinitions(base: unknown): QuickFilterDefinition[] {
 	const definitions: QuickFilterDefinition[] = [];
 	for (const entry of listAt(base, 'quickFilters')) {
 		const { caption, criteria } = mapOf(entry);
-		if (isText(caption) && isText(criteria)) {
+		if (isText(caption) && isCriteria(criteria)) {
 			definitions.push({ caption, criteria });
 		}
 	}
@@ -45,6 +45,11 @@ function mapOf(value: unknown): Record<string, unknown> {
 function listAt(value: unknown, key: string): unknown[] {
 	const list = mapOf(value)[key];
 	return Array.isArray(list) ? (list as unknown[]) : [];
+}
+
+/** Whether a value read from a file can be criteria: an expression, as text with something in it, or a group, a map with something in it. */
+function isCriteria(value: unknown): value is Criteria {
+	return isText(value) || (!Array.isArray(value) && Object.keys(mapOf(value)).length > 0);
 }
 
 /** Whether a value read from a file is text with something in it. */
