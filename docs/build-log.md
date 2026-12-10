@@ -32,6 +32,7 @@ These apply to every increment.
 - Gates before every commit: `npm run lint`, `npm run test:unit`, `npm run test:acceptance`. Never skip or deselect; an unfinished specification uses `specs/expected-failure.ts` and is named in the commit message.
 - One increment per commit, straight to `main`, explicit paths only, subject like `feat(U3.4): ...`, trailer as above. The same commit adds the ledger row and any dated finding here.
 - Never stop `Obsidian.exe` by name. Do not touch `.compound-engineering/`, the plan or the dated research notes. Add no npm dependency without need.
+- Probes and specifications that delete or move files work only inside a sandbox vault whose `trashOption` is `local` (the seed vault sets it). Nothing may reach the system recycle bin or any folder outside the sandbox and the scratch directory.
 - On a stop condition from the plan's Goal Capsule: record what was tried, commit, stop and report. No workaround.
 
 Batches so far: a build session takes a batch of three to five increments; afterwards the gates are re-run independently, and `src/` is checked for Bases internals outside `src/bases/` and for any file write.
@@ -116,7 +117,14 @@ U8 to U10 verified by a second run on 2026-12-11 at `7b7378d`: lint exit 0; 10 u
 | U11.3 a stored switch for a quick filter the view no longer offers is dropped silently | done | `6855937` | one specification, four unit tests; at each hand-out the stored set of the view is cut to what the view offers now, and the document written when that drops something |
 | U11.4 nothing is written to the plugin's synced data file when a switch changes | done | `71fa8dc` | one specification, no product change; the plugin's data file in the sandbox vault is read from disk and watched for four seconds after a switch on and after a switch off |
 | U11.5 renaming or moving the base keeps its views' switches | done | `befe008` | three specifications, six unit tests; the vault's rename event moves the stored sets to the new path, and a live view asks for its place each time it needs it |
-| U11.6 deleting the base removes its stored switches | done | see git log | one specification, three unit tests; the vault's delete event takes the stored sets of every place the file is named in out of the document |
+| U11.6 deleting the base removes its stored switches | done | `aeb7d33` | one specification, three unit tests; the vault's delete event takes the stored sets of every place the file is named in out of the document |
+
+U11 verified by a second run on 2026-12-11 at `aeb7d33`: lint exit 0; 28 unit tests; 59 specifications pass on Obsidian 1.15.1 (2 smoke, 23 characterization, 20 narrowing, 2 responsiveness, 11 switch state, 1 at phone size under emulation); no Bases internal outside `src/bases/`; the only storage `src/` touches is vault-scoped device-local storage under one key; no `saveData`, no file write.
+
+| Increment | Status | Commit | Note |
+|---|---|---|---|
+| U12.1 to U12.5 fail safe: unavailable view, disabled toggles, inert hook, recovery, unload | in progress | | build session started 2026-12-11 |
+| U12.6 to U12.10 fail safe: wrapper on top, applying state, lost result, reason and keyboard | todo | | after U12.5 |
 
 U11.1 to U11.6 landed on 2026-12-11, six commits: lint exits 0; 28 unit tests pass; 59 specifications pass on Obsidian 1.15.1 on Windows (2 smoke, 23 characterization with the plugin off, 20 narrowing, 2 responsiveness, 11 switch state, 1 at phone size under emulation); no specification is an expected failure; the acceptance run takes about 30 seconds, `switch-state.spec.ts` about 20 of them, beside the other files. AE8 passes through a full relaunch of the app (U11.2). Under `src/` nothing writes a file, the only thing stored is the switch document in the device's own storage, and no Bases internal is named outside `src/bases/`. Next is U12.
 
@@ -298,3 +306,4 @@ One line each, newest last.
 - A canary against early-access Obsidian needs a Catalyst account.
 - Check one quick filter switch on a real phone (asked for by U3; emulation is all that runs here).
 - Since U8.1 the narrowing sits where Bases takes the entries out of its results, not in the search step KTD1 names (findings of 2026-12-11 on U8.1); U8's Approach allows the move within `src/bases/`. The plan's wording of KTD1 is the owner's to bring in line.
+- A throwaway probe during U11 sent one test folder holding one test base from a temporary vault to the Windows Recycle Bin, before the seed vault was set to use its own trash. It is harmless and was left there; nothing of the owner's was touched.
