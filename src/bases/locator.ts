@@ -69,9 +69,9 @@ export class ViewLocator extends Component {
 				continue;
 			}
 			const view: ViewHandle = {
-				get place() {
+				get place(): Place | null {
 					const base = controller.query?.file?.path;
-					return base === undefined ? null : { base };
+					return base === undefined ? null : { kind: 'tab', base };
 				},
 				get baseFile() {
 					return controller.query?.file ?? null;
