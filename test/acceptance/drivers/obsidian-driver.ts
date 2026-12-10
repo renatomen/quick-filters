@@ -462,17 +462,18 @@ export interface ObsidianDriver {
 	askToSaveCopyOver(base: string, view: string): Promise<void>;
 
 	/**
-	 * What asks whether to replace a quick filter says right now, title and words, once it has come
-	 * to rest over the window. Null when nothing of the kind asks.
+	 * What asks whether to go ahead with something, such as replacing a quick filter or deleting
+	 * one, says right now, title and words, once it has come to rest over the window. Null when
+	 * nothing of the kind asks.
 	 */
-	replacingAsked(): Promise<string | null>;
+	whetherAsked(): Promise<string | null>;
 
 	/**
-	 * Answers what asks whether to replace a quick filter, and returns once it has gone: with its
-	 * button that replaces, with its button that does not, or with the key that confirms, pressed
+	 * Answers what asks whether to go ahead with something, and returns once it has gone: with its
+	 * button that goes ahead, with its button that does not, or with the key that confirms, pressed
 	 * where the keyboard is as the question opens. Fails when nothing of the kind asks.
 	 */
-	answerReplacing(how: 'replace' | 'cancel' | 'key that confirms'): Promise<void>;
+	answerWhether(how: 'go ahead' | 'cancel' | 'key that confirms'): Promise<void>;
 
 	/**
 	 * Saves the filter of a view of a base as a quick filter with the keyboard alone: goes to the

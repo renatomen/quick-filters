@@ -1222,9 +1222,9 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		await browser.keys(ENTER_KEY);
 		await browser.waitUntil(() => captionAsked(), { timeout: CONTROL_TIMEOUT_MS, timeoutMsg: `Nothing asked for the caption to save the copy in ${where} under.` });
 		await browser.keys(ENTER_KEY);
-		await browser.waitUntil(() => atRest(REPLACING_QUESTION), { timeout: CONTROL_TIMEOUT_MS, timeoutMsg: 'Nothing asks whether to replace a quick filter.' });
+		await browser.waitUntil(() => atRest(CONFIRMATION), { timeout: CONTROL_TIMEOUT_MS, timeoutMsg: 'Nothing asks whether to replace a quick filter.' });
 		// The keyboard starts on the button that does not replace; the one that replaces is a stop away.
-		const replace = `${REPLACING_QUESTION} button.mod-destructive`;
+		const replace = `${CONFIRMATION} button.mod-destructive`;
 		for (let presses = 0; presses < MOST_KEY_PRESSES && !(await keyboardIsOn(replace)); presses++) {
 			await browser.keys([SHIFT_KEY, TAB_KEY]);
 		}
@@ -1232,7 +1232,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 			throw new Error('The button that replaces was not reached with the keyboard in what asks whether to replace a quick filter.');
 		}
 		await browser.keys(ENTER_KEY);
-		await browser.waitUntil(async () => !(await browser.$(REPLACING_QUESTION).isExisting()), {
+		await browser.waitUntil(async () => !(await browser.$(CONFIRMATION).isExisting()), {
 			timeout: CONTROL_TIMEOUT_MS,
 			timeoutMsg: 'What asks whether to replace a quick filter stayed open after the key that presses its button.',
 		});
@@ -1252,29 +1252,29 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		});
 	}
 
-	async replacingAsked(): Promise<string | null> {
-		if (!(await atRest(REPLACING_QUESTION))) {
+	async whetherAsked(): Promise<string | null> {
+		if (!(await atRest(CONFIRMATION))) {
 			return null;
 		}
-		return browser.execute((selector) => document.querySelector<HTMLElement>(selector)?.innerText.trim() ?? null, REPLACING_QUESTION);
+		return browser.execute((selector) => document.querySelector<HTMLElement>(selector)?.innerText.trim() ?? null, CONFIRMATION);
 	}
 
-	async answerReplacing(how: 'replace' | 'cancel' | 'key that confirms'): Promise<void> {
+	async answerWhether(how: 'go ahead' | 'cancel' | 'key that confirms'): Promise<void> {
 		// What asks slides into place at the size of a phone: a click meant for a button of it while it moves lands somewhere else.
-		await browser.waitUntil(() => atRest(REPLACING_QUESTION), {
+		await browser.waitUntil(() => atRest(CONFIRMATION), {
 			timeout: CONTROL_TIMEOUT_MS,
-			timeoutMsg: 'Nothing asks whether to replace a quick filter.',
+			timeoutMsg: 'Nothing asks whether to go ahead with something.',
 		});
-		if (how === 'replace') {
-			await click(`${REPLACING_QUESTION} button.mod-destructive`, 'What asks whether to replace a quick filter has no button that replaces.');
+		if (how === 'go ahead') {
+			await click(`${CONFIRMATION} button.mod-destructive`, 'What asks whether to go ahead has no button that goes ahead.');
 		} else if (how === 'cancel') {
-			await click(`${REPLACING_QUESTION} button:not(.mod-destructive)`, 'What asks whether to replace a quick filter has no button that does not replace.');
+			await click(`${CONFIRMATION} button:not(.mod-destructive)`, 'What asks whether to go ahead has no button that does not.');
 		} else {
 			await browser.keys(ENTER_KEY);
 		}
-		await browser.waitUntil(async () => !(await browser.$(REPLACING_QUESTION).isExisting()), {
+		await browser.waitUntil(async () => !(await browser.$(CONFIRMATION).isExisting()), {
 			timeout: CONTROL_TIMEOUT_MS,
-			timeoutMsg: 'What asks whether to replace a quick filter stayed open after it was answered.',
+			timeoutMsg: 'What asks whether to go ahead with something stayed open after it was answered.',
 		});
 	}
 
@@ -2172,8 +2172,8 @@ const WHOLE_FILTER = 'The whole filter';
 /** What asks for the caption of a quick filter, open over the window: one of Obsidian's own dialogs, which the plugin marks as its own. */
 const CAPTION_PROMPT = '.modal.quick-filters-caption-prompt';
 
-/** What asks whether to replace a quick filter, open over the window: a dialog of Obsidian's own, which the plugin marks as its own. */
-const REPLACING_QUESTION = '.modal.quick-filters-confirmation';
+/** What asks whether to go ahead with something, such as replacing a quick filter or deleting one, open over the window: a dialog of Obsidian's own, which the plugin marks as its own. */
+const CONFIRMATION = '.modal.quick-filters-confirmation';
 
 /** Where what asks for a caption says what is wrong with the caption in its box. */
 const CAPTION_PROBLEM = '.quick-filters-prompt-problem';

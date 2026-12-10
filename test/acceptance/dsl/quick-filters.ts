@@ -175,7 +175,7 @@ export const quickFilters = {
 		/** It is asked whether to replace a quick filter, and what asks names the quick filter by its caption, in quotes. */
 		async shouldAskAbout(caption: string): Promise<void> {
 			await eventually(async () => {
-				const asked = await obsidian.replacingAsked();
+				const asked = await obsidian.whetherAsked();
 				assert.ok(asked !== null, 'Nothing asks whether to replace a quick filter');
 				assert.ok(/replace/i.test(asked) && asked.includes(`"${caption}"`), `What asks does not ask whether to replace the quick filter "${caption}"; it says "${asked}"`);
 			});
@@ -183,12 +183,12 @@ export const quickFilters = {
 
 		/** Presses the button that does not replace, the way a user does who thinks better of it. */
 		async decline(): Promise<void> {
-			await obsidian.answerReplacing('cancel');
+			await obsidian.answerWhether('cancel');
 		},
 
 		/** Presses the button that replaces, the way a user does who means it. */
 		async replace(): Promise<void> {
-			await obsidian.answerReplacing('replace');
+			await obsidian.answerWhether('go ahead');
 		},
 
 		/**
@@ -196,7 +196,7 @@ export const quickFilters = {
 		 * without reading: wherever the keyboard starts in the question is what gets pressed.
 		 */
 		async pressTheKeyThatConfirms(): Promise<void> {
-			await obsidian.answerReplacing('key that confirms');
+			await obsidian.answerWhether('key that confirms');
 		},
 	},
 
@@ -419,7 +419,7 @@ export const quickFilters = {
 			 */
 			async saveCopyOver(caption: string): Promise<void> {
 				await this.saveCopyOverAsFarAsReplacing(caption);
-				await obsidian.answerReplacing('replace');
+				await obsidian.answerWhether('go ahead');
 			},
 
 			/**
