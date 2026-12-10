@@ -19,6 +19,22 @@ Flight recorder for the build of Bases Quick Filters. Dated, factual, short. Upd
 - Commit subjects name the increment, for example `feat(U1.2): ...`.
 - Do not edit `.compound-engineering/`. No personal data in requests to outside services.
 
+## Rules for every increment
+
+These apply to every increment.
+
+- Read this log and `docs/research/bases-characterization.md` first. The characterization note beats the older dated research notes on Bases internals.
+- Test first: write the specification or unit test, see it fail for the expected reason, then add the least code. Where earlier work already delivers the behaviour, see the test fail with that behaviour deliberately disabled.
+- Add only the one domain-language step and the one driver step the scenario needs. Pre-build nothing for later increments.
+- Acceptance layers: `specs/` and `dsl/` use domain language only. Selectors, Obsidian internals and WebdriverIO calls live only in `test/acceptance/drivers/wdio-obsidian-driver.ts`, behind `obsidian-driver.ts`. Names start with "should". Wait with `dsl/eventually.ts`, never a fixed sleep. Outcomes are read from the screen, never from plugin state. The driver acts as a user would.
+- Product code: every Bases internal stays under `src/bases/`. Switching never writes a base or note. No `innerHTML`, no inline styles, no default hotkeys.
+- Gates before every commit: `npm run lint`, `npm run test:unit`, `npm run test:acceptance`. Never skip or deselect; an unfinished specification uses `specs/expected-failure.ts` and is named in the commit message.
+- One increment per commit, straight to `main`, explicit paths only, subject like `feat(U3.4): ...`, trailer as above. The same commit adds the ledger row and any dated finding here.
+- Never stop `Obsidian.exe` by name. Do not touch `.compound-engineering/`, the plan or the dated research notes. Add no npm dependency without need.
+- On a stop condition from the plan's Goal Capsule: record what was tried, commit, stop and report. No workaround.
+
+Batches so far: a build session takes a batch of three to five increments; afterwards the gates are re-run independently, and `src/` is checked for Bases internals outside `src/bases/` and for any file write.
+
 ## Environment
 
 - Windows 11, Node v22.23.2, npm 10.9.8. Git Bash and PowerShell available.
@@ -115,3 +131,4 @@ One line each, newest last.
 - Create a hosted remote and push `main` when CI, the canary and releases are wanted.
 - Open question recorded in the plan: is a write-on-switch setting deferred or outside the product's identity.
 - A canary against early-access Obsidian needs a Catalyst account.
+- Check one quick filter switch on a real phone (asked for by U3; emulation is all that runs here).
