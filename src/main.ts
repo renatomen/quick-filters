@@ -48,9 +48,19 @@ export default class QuickFiltersPlugin extends Plugin {
 
 	onload(): void {
 		this.addChild(this.locator);
-		// Switches are kept by the path of the base: they go with a base that is renamed or moved, and with one that is deleted.
-		this.registerEvent(this.app.vault.on('rename', (file, oldPath) => this.switches.moved(oldPath, file.path)));
-		this.registerEvent(this.app.vault.on('delete', (file) => this.switches.deleted(file.path)));
+		// Switches are kept by the path of the base, and so is what is being edited: they go with a base that is renamed or moved, and with one that is deleted.
+		this.registerEvent(
+			this.app.vault.on('rename', (file, oldPath) => {
+				this.switches.moved(oldPath, file.path);
+				this.authoring.moved(oldPath, file.path);
+			}),
+		);
+		this.registerEvent(
+			this.app.vault.on('delete', (file) => {
+				this.switches.deleted(file.path);
+				this.authoring.deleted(file.path);
+			}),
+		);
 		// A list left open would outlive the views it was opened from.
 		this.register(closeList);
 	}

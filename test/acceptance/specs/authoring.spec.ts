@@ -533,4 +533,23 @@ describe('Changing a quick filter by editing a copy of it in the filter of a vie
 		await places.tab('Being edited').switchTo('Everything');
 		await quickFilters.inView('Being edited', 'Everything').shouldSayItIsEditing('Project');
 	});
+
+	it('should go on with the edit when the base is renamed meanwhile, and save the copy over the quick filter in the renamed base', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('Named before', {
+			quickFilters: [{ caption: 'Project', criteria: 'file.hasTag("project")' }],
+			views: [{ name: 'Everything', offers: [{ caption: 'Project', pinned: true }] }],
+		});
+		await quickFilters.inView('Named before', 'Everything').edit('Project');
+		await quickFilters.inView('Named before', 'Everything').shouldSayItIsEditing('Project');
+
+		await bases.base('Named before').renameTo('Named after');
+
+		await quickFilters.inView('Named after', 'Everything').shouldSayItIsEditing('Project');
+		await quickFilters.inView('Named after', 'Everything').saveCopyOver('Project');
+		await bases.view('Named after', 'Everything').shouldHaveNoFilterOfItsOwn();
+		await bases.base('Named after').shouldDefineQuickFilters({ caption: 'Project', criteria: 'file.hasTag("project")' });
+		await quickFilters.inView('Named after', 'Everything').shouldNotSayItIsEditing();
+	});
 });

@@ -68,4 +68,32 @@ describe('the edits in progress', () => {
 			expect(edits.of('Work.base', 'Everything')).toEqual({ caption: 'Project', at: 1, before: tagged });
 		});
 	});
+
+	it('should go with a base that is renamed or moved: its edits are known by the new path, and those of other bases stay', () => {
+		const edits = new Edits();
+		edits.begin('Work.base', 'Everything', { caption: 'Project', at: 0, before: undefined });
+		edits.begin('Work.base', 'Other', { caption: 'High', at: 1, before: tagged });
+		edits.begin('Home.base', 'Everything', { caption: 'Chores', at: 0, before: undefined });
+
+		edits.moved('Work.base', 'Archive/Work.base');
+		edits.moved('Notes.md', 'Other notes.md');
+
+		expect(edits.of('Work.base', 'Everything')).toBeUndefined();
+		expect(edits.of('Archive/Work.base', 'Everything')).toEqual({ caption: 'Project', at: 0, before: undefined });
+		expect(edits.of('Archive/Work.base', 'Other')).toEqual({ caption: 'High', at: 1, before: tagged });
+		expect(edits.of('Home.base', 'Everything')).toMatchObject({ caption: 'Chores' });
+	});
+
+	it('should forget the edits of a base that is deleted, and no other', () => {
+		const edits = new Edits();
+		edits.begin('Work.base', 'Everything', { caption: 'Project', at: 0, before: undefined });
+		edits.begin('Work.base', 'Other', { caption: 'High', at: 1, before: tagged });
+		edits.begin('Home.base', 'Everything', { caption: 'Chores', at: 0, before: undefined });
+
+		edits.deleted('Work.base');
+
+		expect(edits.of('Work.base', 'Everything')).toBeUndefined();
+		expect(edits.of('Work.base', 'Other')).toBeUndefined();
+		expect(edits.of('Home.base', 'Everything')).toMatchObject({ caption: 'Chores' });
+	});
 });

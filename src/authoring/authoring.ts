@@ -48,6 +48,16 @@ export class Authoring {
 
 	constructor(private readonly around: Surroundings) {}
 
+	/** A file of the vault was renamed or moved: what is remembered of a base goes with it. */
+	moved(from: string, to: string): void {
+		this.edits.moved(from, to);
+	}
+
+	/** A file of the vault was deleted: what is remembered of a base goes with it. */
+	deleted(path: string): void {
+		this.edits.deleted(path);
+	}
+
 	/** What can be done about the quick filters of a view as a whole, for the menu beside the control of its list. */
 	actionsOfView(offering: Offering): ViewAction[] {
 		const { baseFile, viewName } = offering;

@@ -17,21 +17,23 @@ export interface Edit {
  * here and nowhere else: not in the base, not on the device. They are gone when the plugin is.
  */
 export class Edits {
-	private readonly inProgress = new Map<string, Edit>();
+	/** By the path of the base, and then by the name of the view. */
+	private readonly inProgress = new Map<string, Map<string, Edit>>();
 
 	/** The edit in progress in a view of a base, when there is one. */
 	of(base: string, view: string): Edit | undefined {
-		return this.inProgress.get(keyOf(base, view));
+		return this.inProgress.get(base)?.get(view);
 	}
 
 	/** Remembers that a quick filter is being edited in a view of a base, in place of what was remembered for the view. */
 	begin(base: string, view: string, edit: Edit): void {
-		this.inProgress.set(keyOf(base, view), edit);
+		const ofBase = this.inProgress.get(base) ?? new Map<string, Edit>();
+		this.inProgress.set(base, ofBase.set(view, edit));
 	}
 
 	/** Forgets the edit in progress in a view of a base: it is over. */
 	end(base: string, view: string): void {
-		this.inProgress.delete(keyOf(base, view));
+		this.inProgress.get(base)?.delete(view);
 	}
 
 	/**
@@ -51,8 +53,18 @@ export class Edits {
 			this.begin(base, view, { ...edit, at: edit.at - 1 });
 		}
 	}
-}
 
-function keyOf(base: string, view: string): string {
-	return JSON.stringify([base, view]);
+	/** A file was renamed or moved: the edits of a base of the old path are known by the new path from now on. */
+	moved(from: string, to: string): void {
+		const ofBase = this.inProgress.get(from);
+		if (ofBase) {
+			this.inProgress.delete(from);
+			this.inProgress.set(to, ofBase);
+		}
+	}
+
+	/** A file was deleted: the edits of a base of that path are over. */
+	deleted(base: string): void {
+		this.inProgress.delete(base);
+	}
 }
