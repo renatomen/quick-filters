@@ -75,8 +75,14 @@ U2 verified by a second run on 2026-12-11 at `e27b1d9`: lint and unit exit 0; 25
 | U3.4 toggle not shown as on until the view has re-run narrowed | done | `efc2ddd` | two specifications; "on" follows a drawing of the view that holds only notes that passed, seen through a second wrapper, on the view object |
 | U3.5 toggle still present after Bases redraws its toolbar | done | `4d070e9` | two specifications, no product change: Bases 1.15.1 never redraws the toolbar of a living place, and a tab built anew already gets its toggles from the locator |
 | U3.6 base file byte-identical before and after "Project" is switched on | done | `0fc9477` | one specification, no product change; the driver reads the bytes from the disk of the sandbox vault, and the comparison watches the file for four seconds |
-| U3.7 AE1 at phone size under emulated mobile | done | see git log | one specification in `specs/phone/`, run by a second capability of the same suite; no product change: the toggle fits in the toolbar at 390 pixels; emulation only, no real phone |
+| U3.7 AE1 at phone size under emulated mobile | done | `6aed819` | one specification in `specs/phone/`, run by a second capability of the same suite; no product change: the toggle fits in the toolbar at 390 pixels; emulation only, no real phone |
 | U3.8 to U3.10 alternative-route conditions | not needed | | the primary route of KTD1 narrows the view; the alternative route was not tried |
+
+U3.1 to U3.7 verified by a second run on 2026-12-11 at `6aed819`: lint exit 0; 6 unit tests; 32 specifications pass on Obsidian 1.15.1 (2 smoke, 23 characterization, 6 narrowing at desktop, 1 at phone size under emulation); no Bases internal outside `src/bases/`; `src/` writes no file. U3.8 to U3.10 do not apply: the primary route of KTD1 is in use. The first stop condition is cleared.
+
+| Increment | Status | Commit | Note |
+|---|---|---|---|
+| U4.1 to U7.2 switch off, within own filters, cumulative, base unchanged | in progress | | build session started 2026-12-11; nine increments; most behaviour already exists, so red comes from disabling it |
 
 U3.1 to U3.3 checked on 2026-12-11 at `83baaee`: lint exits 0; 6 unit tests pass; 26 specifications pass on Obsidian 1.15.1 (2 smoke, 23 characterization with the plugin off, 1 narrowing with it on); no specification is an expected failure. Next is U3.4.
 
