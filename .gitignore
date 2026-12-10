@@ -9,3 +9,6 @@ main.js
 
 # Obsidian plugin data
 data.json
+
+# Obsidian builds downloaded by the acceptance harness
+.obsidian-cache
