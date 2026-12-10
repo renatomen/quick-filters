@@ -120,6 +120,18 @@ class QuickFilterList extends FuzzySuggestModal<QuickFilterDefinition> {
 		this.modalEl.addClass('quick-filters-list');
 		this.setPlaceholder('Search quick filters');
 		this.emptyStateText = NO_MATCH;
+		// What the keys do, said at the foot of the list: the actions of a quick filter are reached without a pointer.
+		this.setInstructions([
+			{ command: '↑↓', purpose: 'to move' },
+			{ command: '↵', purpose: 'to switch on or off' },
+			{ command: 'shift ↵', purpose: 'for actions' },
+			{ command: 'esc', purpose: 'to close' },
+		]);
+		this.scope.register(['Shift'], 'Enter', () => {
+			this.showActionsOfPickedOut();
+			// The keys are used up: nothing is chosen by them.
+			return false;
+		});
 	}
 
 	override getItems(): QuickFilterDefinition[] {
@@ -153,6 +165,17 @@ class QuickFilterList extends FuzzySuggestModal<QuickFilterDefinition> {
 		});
 		this.rows.set(item, row);
 		this.showLook(item, row);
+	}
+
+	/** Shows the actions of the quick filter the list has picked out, as a press of the button in its row does. Nothing when the list holds no row. */
+	private showActionsOfPickedOut(): void {
+		for (const [quickFilter, row] of this.rows) {
+			const button = row.isConnected && row.hasClass('is-selected') ? row.querySelector<HTMLElement>('.quick-filters-row-actions') : null;
+			if (button) {
+				this.showActionsOf(quickFilter, button);
+				return;
+			}
+		}
 	}
 
 	/**

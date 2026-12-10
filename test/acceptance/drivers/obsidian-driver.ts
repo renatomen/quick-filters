@@ -393,6 +393,22 @@ export interface ObsidianDriver {
 	openActionsOfQuickFilter(base: string, view: string, caption: string): Promise<void>;
 
 	/**
+	 * Opens the actions of a quick filter in the list of quick filters that is open, with the
+	 * keyboard alone: one step down the list a press until the list has the quick filter picked out,
+	 * then the keys that open its actions. Returns once the menu of the actions has come to rest.
+	 */
+	openActionsOfQuickFilterByKeyboard(caption: string): Promise<void>;
+
+	/** What the list of quick filters that is open says on screen about its keys: for each, the keys as it shows them, and what it says they do. */
+	keysSaidInQuickFilterList(): Promise<{ keys: string; does: string }[]>;
+
+	/**
+	 * Takes an action of the menu that is open over the window with the keyboard alone: one step
+	 * down the menu a press until the menu has the action picked out, then the key that confirms.
+	 */
+	takeActionShownByKeyboard(title: string): Promise<void>;
+
+	/**
 	 * The actions the menu that is open over the window shows, in its order: what each is called,
 	 * whether it shows as one that cannot be taken, and what is said with it, in words, about why;
 	 * null when nothing is said. Empty when no menu is open.
@@ -415,6 +431,15 @@ export interface ObsidianDriver {
 	 * for nothing.
 	 */
 	pressSaveCopyOver(base: string, view: string): Promise<void>;
+
+	/**
+	 * Saves the copy of a quick filter that is being edited in a view of a base over that quick
+	 * filter with the keyboard alone: goes to the button that saves over one stop a press, presses
+	 * it with a key, confirms the caption that is filled in with the key that confirms, goes from
+	 * where the keyboard starts in the question whether to replace to its button that replaces, and
+	 * presses that with a key. Returns once the question has gone. Fails when a stop is not reached.
+	 */
+	saveCopyOverByKeyboard(base: string, view: string): Promise<void>;
 
 	/**
 	 * Discards the copy of a quick filter that is being edited in a view of a base, the way a user

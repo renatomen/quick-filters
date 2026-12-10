@@ -1123,6 +1123,40 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		});
 	}
 
+	async openActionsOfQuickFilterByKeyboard(caption: string): Promise<void> {
+		await quickFilterPickedOutByKeyboard(caption);
+		await browser.keys([SHIFT_KEY, ENTER_KEY]);
+		await browser.waitUntil(() => atRest(ACTIONS_MENU), {
+			timeout: CONTROL_TIMEOUT_MS,
+			timeoutMsg: `The keys that open the actions of the quick filter picked out in the list opened no menu for "${caption}".`,
+		});
+	}
+
+	async keysSaidInQuickFilterList(): Promise<{ keys: string; does: string }[]> {
+		// Obsidian draws what a list says about its keys at its foot: the keys, and after them what they do.
+		return browser.execute(
+			(selector) =>
+				Array.from(document.querySelectorAll<HTMLElement>(`${selector} .prompt-instructions .prompt-instruction`)).map((said) => {
+					const keys = said.querySelector<HTMLElement>('.prompt-instruction-command')?.innerText.trim() ?? '';
+					return { keys, does: said.innerText.trim().slice(keys.length).trim() };
+				}),
+			QUICK_FILTER_LIST,
+		);
+	}
+
+	async takeActionShownByKeyboard(title: string): Promise<void> {
+		// A menu of Obsidian has one of its entries picked out once an arrow key is pressed, and the arrow keys move that.
+		const pickedOut = (): Promise<boolean> =>
+			browser.execute((selector, wanted) => document.querySelector(selector)?.textContent.trim() === wanted, `${ACTIONS_MENU} .menu-item.selected .menu-item-title`, title);
+		for (let presses = 0; presses < MOST_KEY_PRESSES && !(await pickedOut()); presses++) {
+			await browser.keys(DOWN_KEY);
+		}
+		if (!(await pickedOut())) {
+			throw new Error(`The action "${title}" was not reached with the keyboard in the menu that is open.`);
+		}
+		await browser.keys(ENTER_KEY);
+	}
+
 	async actionsShown(): Promise<{ title: string; withheld: boolean; says: string | null }[]> {
 		// In one step, so that a menu that goes cannot be caught half way.
 		return browser.execute((menu) => {
@@ -1164,6 +1198,33 @@ export class WdioObsidianDriver implements ObsidianDriver {
 	async discardCopy(base: string, view: string): Promise<void> {
 		await this.showView(base, view);
 		await click(`${EDITING_BANNER} button.quick-filters-editing-discard`, `The view "${view}" of the base "${base}" shows no button that discards the copy of the quick filter that is being edited.`);
+	}
+
+	async saveCopyOverByKeyboard(base: string, view: string): Promise<void> {
+		const where = `the view "${view}" of the base "${base}"`;
+		await this.showView(base, view);
+		const saveOver = `${EDITING_BANNER} button.quick-filters-editing-save`;
+		if (!(await this.goBackThroughToolbarByKeyboard(base, () => keyboardIsOn(saveOver)))) {
+			throw new Error(`The button that saves a copy over the quick filter that is being edited in ${where} was not reached with the keyboard.`);
+		}
+		// A key that presses a button.
+		await browser.keys(ENTER_KEY);
+		await browser.waitUntil(() => captionAsked(), { timeout: CONTROL_TIMEOUT_MS, timeoutMsg: `Nothing asked for the caption to save the copy in ${where} under.` });
+		await browser.keys(ENTER_KEY);
+		await browser.waitUntil(() => atRest(REPLACING_QUESTION), { timeout: CONTROL_TIMEOUT_MS, timeoutMsg: 'Nothing asks whether to replace a quick filter.' });
+		// The keyboard starts on the button that does not replace; the one that replaces is a stop away.
+		const replace = `${REPLACING_QUESTION} button.mod-destructive`;
+		for (let presses = 0; presses < MOST_KEY_PRESSES && !(await keyboardIsOn(replace)); presses++) {
+			await browser.keys([SHIFT_KEY, TAB_KEY]);
+		}
+		if (!(await keyboardIsOn(replace))) {
+			throw new Error('The button that replaces was not reached with the keyboard in what asks whether to replace a quick filter.');
+		}
+		await browser.keys(ENTER_KEY);
+		await browser.waitUntil(async () => !(await browser.$(REPLACING_QUESTION).isExisting()), {
+			timeout: CONTROL_TIMEOUT_MS,
+			timeoutMsg: 'What asks whether to replace a quick filter stayed open after the key that presses its button.',
+		});
 	}
 
 	async pressSaveCopyOver(base: string, view: string): Promise<void> {
@@ -1330,19 +1391,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 	}
 
 	async chooseFromQuickFilterListByKeyboard(caption: string): Promise<void> {
-		// The list has one of its quick filters picked out, the first to begin with; the arrow keys move that.
-		const pickedOut = (): Promise<boolean> =>
-			browser.execute(
-				(selector, wanted) => document.querySelector(selector)?.textContent.trim() === wanted,
-				`${QUICK_FILTER_LIST} .suggestion-item.is-selected .suggestion-title`,
-				caption,
-			);
-		for (let presses = 0; presses < MOST_KEY_PRESSES && !(await pickedOut()); presses++) {
-			await browser.keys(DOWN_KEY);
-		}
-		if (!(await pickedOut())) {
-			throw new Error(`The quick filter "${caption}" was not reached with the keyboard in the list of quick filters.`);
-		}
+		await quickFilterPickedOutByKeyboard(caption);
 		await browser.keys(ENTER_KEY);
 	}
 
@@ -2124,6 +2173,23 @@ const CAPTION_BOX = `${CAPTION_PROMPT} input[type="text"]`;
 /** An entry of the menu Obsidian has open over the window, by what it is called there. */
 function menuItem(title: string): string {
 	return `//div[contains(@class,"menu")]//div[contains(@class,"menu-item")][.//div[contains(@class,"menu-item-title")][normalize-space()="${title}"]]`;
+}
+
+/** Goes down the list of quick filters that is open, one press a step, until the list has the quick filter picked out. Fails when it does not get to it. */
+async function quickFilterPickedOutByKeyboard(caption: string): Promise<void> {
+	// The list has one of its quick filters picked out, the first to begin with; the arrow keys move that.
+	const pickedOut = (): Promise<boolean> =>
+		browser.execute(
+			(selector, wanted) => document.querySelector(selector)?.textContent.trim() === wanted,
+			`${QUICK_FILTER_LIST} .suggestion-item.is-selected .suggestion-title`,
+			caption,
+		);
+	for (let presses = 0; presses < MOST_KEY_PRESSES && !(await pickedOut()); presses++) {
+		await browser.keys(DOWN_KEY);
+	}
+	if (!(await pickedOut())) {
+		throw new Error(`The quick filter "${caption}" was not reached with the keyboard in the list of quick filters.`);
+	}
 }
 
 /** Clicks a control once it can be clicked, or fails with the given problem. */

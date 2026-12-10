@@ -206,6 +206,11 @@ export const quickFilters = {
 			});
 		},
 
+		/** Takes one of the actions of the menu with the keyboard alone: goes to it with the arrow keys, and presses the key that confirms. */
+		async takeWithKeyboard(title: string): Promise<void> {
+			await obsidian.takeActionShownByKeyboard(title);
+		},
+
 		/** Dismisses the menu with the key that dismisses a menu, pressed once, as a user does who takes none of its actions. */
 		async dismiss(): Promise<void> {
 			await obsidian.dismissActionsShown();
@@ -337,6 +342,26 @@ export const quickFilters = {
 			},
 
 			/**
+			 * Opens the actions of the quick filter with the keyboard alone, in the list of quick
+			 * filters, which is open: goes down the list key by key until it is on the quick filter, and
+			 * presses the keys the list says open the actions.
+			 */
+			async openActionsWithKeyboardOf(caption: string): Promise<void> {
+				await obsidian.openActionsOfQuickFilterByKeyboard(caption);
+			},
+
+			/** The list of quick filters, which is open, says on screen which keys open the actions of the quick filter it has picked out. */
+			async shouldSayInListWhichKeyOpensActions(): Promise<void> {
+				await eventually(async () => {
+					const said = await obsidian.keysSaidInQuickFilterList();
+					assert.ok(
+						said.some(({ keys, does }) => keys === 'shift ↵' && /actions/i.test(does)),
+						`The list of quick filters does not say which keys open the actions of a quick filter; it says ${said.map(({ keys, does }) => `"${keys}: ${does}"`).join(', ') || 'nothing'}`,
+					);
+				});
+			},
+
+			/**
 			 * Starts editing the quick filter in the view, the way a user does: opens the list of the
 			 * quick filters of the view, opens the actions of the quick filter in its row there, and
 			 * chooses to edit it.
@@ -354,6 +379,16 @@ export const quickFilters = {
 			async saveCopyOver(caption: string): Promise<void> {
 				await this.saveCopyOverAsFarAsReplacing(caption);
 				await obsidian.answerReplacing('replace');
+			},
+
+			/**
+			 * Saves the copy that is being edited in the filter of the view over the quick filter it is a
+			 * copy of, with the keyboard alone: goes to the button that saves over key by key, presses
+			 * it, saves under the caption that is filled in with the key that confirms, and, asked
+			 * whether to replace, goes to the button that replaces and presses it.
+			 */
+			async saveCopyOverWithKeyboard(): Promise<void> {
+				await obsidian.saveCopyOverByKeyboard(base, view);
 			},
 
 			/**

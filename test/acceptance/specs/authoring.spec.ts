@@ -743,4 +743,55 @@ describe('Changing a quick filter by editing a copy of it in the filter of a vie
 		await bases.view('Unavailable since', 'Everything').shouldHaveNoFilterOfItsOwn();
 		await quickFilters.inView('Unavailable since', 'Everything').shouldNotSayItIsEditing();
 	});
+
+	it('should open the actions of the quick filter picked out in the list with the keyboard alone, say the key for it in the list, and take one', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.createTagged('Beta', 'client');
+		await bases.create('By keyboard', {
+			quickFilters: [
+				{ caption: 'Project', criteria: 'file.hasTag("project")' },
+				{ caption: 'Client', criteria: 'file.hasTag("client")' },
+			],
+			views: [
+				{
+					name: 'Everything',
+					offers: [
+						{ caption: 'Project', pinned: true },
+						{ caption: 'Client', pinned: true },
+					],
+				},
+			],
+		});
+		await bases.view('By keyboard', 'Everything').shouldShow('Alpha', 'Beta');
+		await quickFilters.inView('By keyboard', 'Everything').openListWithKeyboard();
+		await quickFilters.inView('By keyboard', 'Everything').shouldSayInListWhichKeyOpensActions();
+
+		await quickFilters.inView('By keyboard', 'Everything').openActionsWithKeyboardOf('Client');
+		await quickFilters.actions.shouldOffer('Edit');
+		await quickFilters.actions.takeWithKeyboard('Edit');
+
+		await quickFilters.shouldShowNoList();
+		await quickFilters.inView('By keyboard', 'Everything').shouldSayItIsEditing('Client');
+		await bases.view('By keyboard', 'Everything').shouldHaveAsItsOwnFilter({ and: ['file.hasTag("client")'] });
+		await bases.view('By keyboard', 'Everything').shouldShow('Beta');
+	});
+
+	it('should save the copy over its quick filter with the keyboard alone, and leave the keyboard in the toolbar of the view', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('Saved by keyboard', {
+			quickFilters: [{ caption: 'Project', criteria: 'file.hasTag("project")' }],
+			views: [{ name: 'Everything', offers: [{ caption: 'Project', pinned: true }] }],
+		});
+		await quickFilters.inView('Saved by keyboard', 'Everything').edit('Project');
+		await quickFilters.inView('Saved by keyboard', 'Everything').shouldSayItIsEditing('Project');
+
+		await quickFilters.inView('Saved by keyboard', 'Everything').saveCopyOverWithKeyboard();
+
+		await bases.view('Saved by keyboard', 'Everything').shouldHaveNoFilterOfItsOwn();
+		await quickFilters.inView('Saved by keyboard', 'Everything').shouldShowAsOn('Project');
+		await quickFilters.inView('Saved by keyboard', 'Everything').shouldNotSayItIsEditing();
+		// The button the keyboard was on is gone with the edit: the keyboard is not left nowhere.
+		await quickFilters.inView('Saved by keyboard', 'Everything').shouldShowThatTheKeyboardIsOnTheListControl();
+	});
 });
