@@ -284,6 +284,9 @@ export interface ObsidianDriver {
 	/** Whether the toggle a view of a base shows for a quick filter is drawn as switched on. */
 	quickFilterShownAsOn(base: string, view: string, caption: string): Promise<boolean>;
 
+	/** Whether the toggle a view of a base shows for a quick filter is drawn as one that cannot be switched. */
+	quickFilterShownAsDisabled(base: string, view: string, caption: string): Promise<boolean>;
+
 	/**
 	 * Whether the toggle a view of a base shows for a quick filter is drawn as switched on, in each
 	 * pane the base is open in: one answer for each pane. None is brought to the front.

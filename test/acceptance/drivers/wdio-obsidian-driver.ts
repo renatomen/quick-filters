@@ -892,6 +892,16 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		return (await toggle.getAttribute('aria-pressed')) === 'true';
 	}
 
+	async quickFilterShownAsDisabled(base: string, view: string, caption: string): Promise<boolean> {
+		await this.showView(base, view);
+		// A toggle that cannot be switched says so to assistive technology; Obsidian draws such a button faded.
+		const toggle = browser.$(toggleOf(caption));
+		if (!(await toggle.isExisting())) {
+			throw new Error(`The view "${view}" of the base "${base}" shows no toggle for the quick filter "${caption}".`);
+		}
+		return (await toggle.getAttribute('aria-disabled')) === 'true';
+	}
+
 	async quickFilterShownAsOnInEachPaneOf(base: string, view: string, caption: string): Promise<boolean[]> {
 		const shownAsOn = await browser.executeObsidian(
 			({ app, obsidian }, path, viewName, shownCaption) =>

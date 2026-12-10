@@ -34,6 +34,14 @@ export const quickFilters = {
 				await obsidian.switchOffQuickFilter(base, view, caption);
 			},
 
+			/**
+			 * Clicks the toggle of the quick filter, which is all a user does to switch one on or off,
+			 * whatever the toggle shows and whether or not it lets itself be switched.
+			 */
+			async clickToggleOf(caption: string): Promise<void> {
+				await obsidian.switchOffQuickFilter(base, view, caption);
+			},
+
 			/** The view shows a toggle for each of the quick filters, in this order, and for no other. */
 			async shouldShowTogglesFor(...captions: string[]): Promise<void> {
 				await eventually(async () => {
@@ -74,6 +82,18 @@ export const quickFilters = {
 						said !== null && /unavailable/i.test(said),
 						`The view "${view}" of the base "${base}" does not say that quick filters are unavailable; it says ${said === null ? 'nothing' : `"${said}"`}`,
 					);
+				});
+			},
+
+			/** The toggle of each of the quick filters is there, and is drawn as one that cannot be switched. */
+			async shouldShowAsDisabled(...captions: string[]): Promise<void> {
+				await eventually(async () => {
+					for (const caption of captions) {
+						assert.ok(
+							await obsidian.quickFilterShownAsDisabled(base, view, caption),
+							`The view "${view}" of the base "${base}" does not show the quick filter "${caption}" as disabled`,
+						);
+					}
 				});
 			},
 

@@ -35,4 +35,46 @@ describe('A view quick filters cannot narrow', () => {
 		await bases.view('Fail safe', 'Everything').shouldGoOnShowing('Alpha', 'Beta');
 		await quickFilters.inView('Fail safe', 'Everything').shouldSayTheyAreUnavailable();
 	});
+
+	it('should disable its toggles and show none of them as on', async () => {
+		await notes.create('Alpha', { tags: ['project'], priority: 'high' });
+		await notes.create('Beta');
+		await bases.create('Disabled', {
+			quickFilters: [project, { caption: 'High', criteria: 'priority == "high"' }],
+			views: [{ name: 'Everything', offers: [...offeringProject, { caption: 'High', pinned: true }] }],
+		});
+		await quickFilters.inView('Disabled', 'Everything').switchOn('Project');
+		await quickFilters.inView('Disabled', 'Everything').shouldShowAsOn('Project');
+		await quickFilters.switchOff();
+		await places.tab('Disabled').makeNarrowingImpossible();
+
+		await quickFilters.switchBackOn();
+
+		await quickFilters.inView('Disabled', 'Everything').shouldSayTheyAreUnavailable();
+		await quickFilters.inView('Disabled', 'Everything').shouldShowAsDisabled('Project', 'High');
+		await quickFilters.inView('Disabled', 'Everything').shouldNotShowAsOn('Project');
+		await quickFilters.inView('Disabled', 'Everything').shouldNotShowAsOn('High');
+	});
+
+	it('should leave its switches as they were remembered when one of its disabled toggles is clicked', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('Clicked', {
+			quickFilters: [project],
+			views: [{ name: 'Everything', offers: offeringProject }],
+		});
+		await quickFilters.inView('Clicked', 'Everything').switchOn('Project');
+		await bases.view('Clicked', 'Everything').shouldShow('Alpha');
+		await quickFilters.switchOff();
+		await places.tab('Clicked').makeNarrowingImpossible();
+		await quickFilters.switchBackOn();
+		await quickFilters.inView('Clicked', 'Everything').shouldSayTheyAreUnavailable();
+
+		await quickFilters.inView('Clicked', 'Everything').clickToggleOf('Project');
+
+		// Opened anew, the base is shown at a place that can be narrowed: what is remembered shows there.
+		await bases.close('Clicked');
+		await bases.view('Clicked', 'Everything').shouldShow('Alpha');
+		await quickFilters.inView('Clicked', 'Everything').shouldShowAsOn('Project');
+	});
 });
