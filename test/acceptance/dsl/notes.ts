@@ -6,6 +6,11 @@ export const notes = {
 		await obsidian.createNote(name, properties);
 	},
 
+	/** Creates a note that carries the given tags. */
+	async createTagged(name: string, ...tags: string[]): Promise<void> {
+		await obsidian.createNote(name, { tags });
+	},
+
 	/** Creates a note that holds the given parts in order: text, embedded bases, bases written in the note. */
 	async createHolding(name: string, ...parts: NotePart[]): Promise<void> {
 		await obsidian.createNote(name, {}, parts);

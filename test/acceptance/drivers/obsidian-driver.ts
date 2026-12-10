@@ -1,5 +1,5 @@
-/** The properties of a note, by name. */
-export type NoteProperties = Record<string, string | number>;
+/** The properties of a note, by name. The property `tags` holds the tags of the note. */
+export type NoteProperties = Record<string, string | number | string[]>;
 
 /** One thing a note holds below its properties: some text, an embedded base, or a base written in the note itself. */
 export type NotePart = { text: string } | { embed: string } | { base: BaseDescription };
@@ -173,4 +173,7 @@ export interface ObsidianDriver {
 
 	/** What the file of a base holds right now. */
 	storedBase(base: string): Promise<StoredBase>;
+
+	/** Switches a quick filter on in a view of a base, with the toggle the view shows for it. */
+	switchOnQuickFilter(base: string, view: string, caption: string): Promise<void>;
 }

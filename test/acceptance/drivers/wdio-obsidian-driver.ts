@@ -605,6 +605,19 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		};
 	}
 
+	async switchOnQuickFilter(base: string, view: string, caption: string): Promise<void> {
+		if (caption.includes('"')) {
+			throw new Error(`The driver cannot look up a quick filter whose caption holds a double quote: ${caption}`);
+		}
+		await this.showView(base, view);
+		// The toggle is a button of the plugin, named by the caption, in the toolbar of the base in front.
+		await click(
+			'//div[contains(@class,"workspace-leaf") and contains(@class,"mod-active")]//div[contains(@class,"bases-header")]' +
+				`//button[contains(@class,"quick-filters-toggle")][normalize-space()="${caption}"]`,
+			`The view "${view}" of the base "${base}" shows no toggle for the quick filter "${caption}".`,
+		);
+	}
+
 	async openBase(base: string): Promise<void> {
 		const path = basePath(base);
 		const activePath = await browser.executeObsidian(({ app }) => app.workspace.getActiveFile()?.path);

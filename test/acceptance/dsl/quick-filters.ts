@@ -11,4 +11,14 @@ export const quickFilters = {
 	async switchOff(): Promise<void> {
 		await obsidian.switchOffQuickFilters();
 	},
+
+	/** The quick filters a view of a base offers, where that view is on screen. */
+	inView(base: string, view: string) {
+		return {
+			/** Switches the quick filter on with its toggle in the view, the way a user does. */
+			async switchOn(caption: string): Promise<void> {
+				await obsidian.switchOnQuickFilter(base, view, caption);
+			},
+		};
+	},
 };
