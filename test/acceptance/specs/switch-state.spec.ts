@@ -32,4 +32,25 @@ describe('The quick filters that are switched on in a view', () => {
 
 		await bases.view('Two views', 'Second').shouldShow('Alpha', 'Beta');
 	});
+
+	it('should still be switched on when the base comes back to the view from another of its views', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('There and back', {
+			quickFilters: [project],
+			views: [
+				{ name: 'First', offers: offeringProject },
+				{ name: 'Second', offers: offeringProject },
+			],
+		});
+		await quickFilters.inView('There and back', 'First').switchOn('Project');
+		await bases.view('There and back', 'First').shouldShow('Alpha');
+		await places.tab('There and back').switchTo('Second');
+		await bases.view('There and back', 'Second').shouldShow('Alpha', 'Beta');
+
+		await places.tab('There and back').switchTo('First');
+
+		await bases.view('There and back', 'First').shouldShow('Alpha');
+		await quickFilters.inView('There and back', 'First').shouldShowAsOn('Project');
+	});
 });

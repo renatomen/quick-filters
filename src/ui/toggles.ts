@@ -1,38 +1,39 @@
 import type { QuickFilterDefinition } from '../definitions/model';
 
 /**
+ * Shows which quick filters are switched on, by caption. A toggle whose quick filter is not among
+ * them stops being shown as on at once. A toggle whose quick filter is among them is shown as on
+ * only when the view is known to be `narrowed` by them; until then it stays as it is drawn.
+ */
+export type ShowSwitchedOn = (switchedOn: string[], narrowed: boolean) => void;
+
+/**
  * Draws one toggle for each quick filter, none shown as on, in place of whatever the host held
- * before. Each click switches a quick filter on or off and reports the ones that are switched on now.
- *
- * A toggle is shown as on only once the view is known to be narrowed: the report comes with
- * `showAsOn`, to be called when the view has been seen to show only notes that meet every quick
- * filter reported. Only the latest report may be answered. A toggle switched off stops being
- * shown as on at the click.
+ * before. A click on a toggle is reported with its quick filter; what is switched on is not kept
+ * here. The toggles are told what to show with what is returned.
  */
 export function drawToggles(
 	host: HTMLElement,
 	quickFilters: QuickFilterDefinition[],
-	onSwitch: (switchedOn: QuickFilterDefinition[], showAsOn: () => void) => void,
-): void {
+	onClick: (quickFilter: QuickFilterDefinition) => void,
+): ShowSwitchedOn {
 	host.empty();
-	const switchedOn = new Map<QuickFilterDefinition, HTMLElement>();
-	for (const quickFilter of quickFilters) {
+	const toggles = quickFilters.map((quickFilter) => {
 		const toggle = host.createEl('button', {
 			cls: 'quick-filters-toggle',
 			text: quickFilter.caption,
 			attr: { 'aria-pressed': 'false' },
 		});
-		toggle.addEventListener('click', () => {
-			if (switchedOn.delete(quickFilter)) {
+		toggle.addEventListener('click', () => onClick(quickFilter));
+		return { caption: quickFilter.caption, toggle };
+	});
+	return (switchedOn, narrowed) => {
+		for (const { caption, toggle } of toggles) {
+			if (!switchedOn.includes(caption)) {
 				toggle.setAttribute('aria-pressed', 'false');
-			} else {
-				switchedOn.set(quickFilter, toggle);
+			} else if (narrowed) {
+				toggle.setAttribute('aria-pressed', 'true');
 			}
-			onSwitch([...switchedOn.keys()], () => {
-				for (const confirmed of switchedOn.values()) {
-					confirmed.setAttribute('aria-pressed', 'true');
-				}
-			});
-		});
-	}
+		}
+	};
 }

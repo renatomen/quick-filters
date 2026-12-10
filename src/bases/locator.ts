@@ -1,4 +1,5 @@
 import { Component, type App, type EventRef, type TFile } from 'obsidian';
+import type { Place } from '../state/place-key';
 import { readCriteria } from './evaluator';
 import type { BasesController } from './internals';
 import { narrow, release } from './overlay';
@@ -6,6 +7,8 @@ import { removeToggleHost, toggleHostOf } from './toolbar-host';
 
 /** A view of a base that is live in Obsidian, as the rest of the plugin sees it. */
 export interface ViewHandle {
+	/** Where the base on screen is shown; null while the place shows no base. */
+	readonly place: Place | null;
 	/** The file of the base on screen; null while the place shows no base. */
 	readonly baseFile: TFile | null;
 	/** The name of the view on screen; empty while the place shows no view. */
@@ -61,6 +64,10 @@ export class ViewLocator extends Component {
 				continue;
 			}
 			const view: ViewHandle = {
+				get place() {
+					const base = controller.query?.file?.path;
+					return base === undefined ? null : { base };
+				},
 				get baseFile() {
 					return controller.query?.file ?? null;
 				},
