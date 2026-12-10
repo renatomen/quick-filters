@@ -50,6 +50,14 @@ function at(place: Place, description: string) {
 		},
 
 		/**
+		 * Undoes `makeNarrowingImpossible`: from now on narrowing can be applied to the base at the place
+		 * again, as it could at first. Nothing tells quick filters, and the base draws nothing anew for it.
+		 */
+		async makeNarrowingPossibleAgain(): Promise<void> {
+			await obsidian.makeNarrowingPossibleAgainAt(place);
+		},
+
+		/**
 		 * From now on Obsidian works out which notes the base at the place shows in a way narrowing has
 		 * no part in, as a later version of Obsidian might: what quick filters narrow with is still
 		 * there and can be used, and nothing comes of using it.

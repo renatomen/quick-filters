@@ -10,7 +10,7 @@ interface Overlay {
 	tests: EntryTest[];
 	/** The entries that passed, the last time the step ran with the tests of now; absent until it has. */
 	kept?: Set<BasesEntry>;
-	/** To be told how the view stands with the tests of now, at the first drawing that shows it. */
+	/** To be told how the view stands with the tests of now, until a drawing has shown it. */
 	tell?: (state: ViewState) => void;
 	/** The step that narrows, once it is in place on the results; absent while they do not take it. */
 	step?: TakeEntries;
@@ -31,7 +31,9 @@ const overlays = new WeakMap<BasesController, Overlay>();
  *
  * `tell` is told how the view stands with this narrowing, once that is known:
  *
- * - `unavailable`, at once, when the results do not take the step. The view is left as Bases makes it.
+ * - `unavailable`, at once, when the results do not take the step. The view is left as Bases makes
+ *   it. The step is tried again each time the view has drawn, for as long as these tests are what
+ *   was asked last; once the results take it, the view is narrowed and told as below.
  * - `available`, once the view has drawn after the step ran with these tests, and every entry it
  *   was given is one that passed them. That the step ran does not show the view is narrowed:
  *   something else may sit on the same step, or between it and the view.
@@ -51,22 +53,34 @@ export function narrow(controller: BasesController, tests: EntryTest[], tell?: (
 	delete overlay.kept;
 	delete overlay.tell;
 	if (tests.length > 0) {
+		if (tell) {
+			overlay.tell = tell;
+			// The drawing is watched apart from the step, so also where the step cannot be put.
+			watchDrawing(controller, (shown) => drawn(controller, overlay, shown));
+		}
 		if (!overlay.step && !putInPlace(controller, overlay)) {
 			tell?.('unavailable');
 			return;
-		}
-		if (tell) {
-			overlay.tell = tell;
-			watchDrawing(controller, (shown) => drawn(controller, overlay, shown));
 		}
 	}
 	controller.requestNotifyView();
 }
 
-/** Called each time the view of a narrowed place has drawn: tells, once, whether it is seen to be narrowed. */
+/**
+ * Called each time the view of a place that was asked to narrow has drawn, until it is told how it
+ * stands: tells, once, whether it is seen to be narrowed.
+ */
 function drawn(controller: BasesController, overlay: Overlay, shown: BasesEntry[]): void {
 	const { kept, tell } = overlay;
 	if (!tell) {
+		return;
+	}
+	if (!overlay.step) {
+		// The results did not take the step when the place was asked to narrow, and this drawing was
+		// made without it. They may take it by now; the drawing that follows then shows how the view stands.
+		if (putInPlace(controller, overlay)) {
+			controller.requestNotifyView();
+		}
 		return;
 	}
 	delete overlay.tell;

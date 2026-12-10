@@ -308,6 +308,12 @@ export interface ObsidianDriver {
 	makeNarrowingImpossibleAt(place: Place): Promise<void>;
 
 	/**
+	 * Undoes `makeNarrowingImpossibleAt`: the base on screen at the place can be narrowed again, as it
+	 * could at first. Nothing is told to quick filters, and the base is not made to draw.
+	 */
+	makeNarrowingPossibleAgainAt(place: Place): Promise<void>;
+
+	/**
 	 * From now on Obsidian works out which notes the base on screen at a place shows without the
 	 * step narrowing is applied at, as a later version of Obsidian might. The step stays where it is
 	 * and can be used as before; nothing comes of using it.

@@ -963,13 +963,29 @@ export class WdioObsidianDriver implements ObsidianDriver {
 			}
 			// Quick filters narrow by putting a step of their own where Bases takes the notes out of its
 			// results. The step Bases has there is not taken away, since Bases calls it itself: it is
-			// fixed where it is, so that nothing can be put in its place.
+			// fixed where it is, so that nothing can be put in its place. What fixes it can be taken
+			// off again, by this driver; putting a step there, as quick filters do, cannot do that.
 			const step: unknown = Reflect.get(results, 'values');
-			Object.defineProperty(results, 'values', { value: step, writable: false, configurable: false });
+			Object.defineProperty(results, 'values', { value: step, writable: false, configurable: true });
 			return true;
 		}, found);
 		if (!done) {
 			throw new Error(`${describePlace(place)} is already set up for narrowing, or has no notes to narrow.`);
+		}
+	}
+
+	async makeNarrowingPossibleAgainAt(place: Place): Promise<void> {
+		const found = await this.onScreenAt(place);
+		const done = await browser.execute((position) => {
+			const results = (window as unknown as PageMemory).basesFound?.[position]?.results;
+			// Only what `makeNarrowingImpossibleAt` put there is taken off: a step fixed in its place.
+			if (!results || Object.getOwnPropertyDescriptor(results, 'values')?.writable !== false) {
+				return false;
+			}
+			return Reflect.deleteProperty(results, 'values');
+		}, found);
+		if (!done) {
+			throw new Error(`Narrowing was not made impossible at ${describePlace(place)}.`);
 		}
 	}
 

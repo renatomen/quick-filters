@@ -85,6 +85,14 @@ export const quickFilters = {
 				});
 			},
 
+			/** The view says nothing about quick filters being unavailable in it. */
+			async shouldNotSayTheyAreUnavailable(): Promise<void> {
+				await eventually(async () => {
+					const said = await obsidian.unavailabilitySaidIn(base, view);
+					assert.equal(said, null, `The view "${view}" of the base "${base}" says that quick filters are unavailable`);
+				});
+			},
+
 			/** The toggle of each of the quick filters is there, and is drawn as one that cannot be switched. */
 			async shouldShowAsDisabled(...captions: string[]): Promise<void> {
 				await eventually(async () => {
