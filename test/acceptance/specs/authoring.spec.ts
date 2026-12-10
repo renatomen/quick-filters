@@ -397,4 +397,28 @@ describe('Making a quick filter from the filter of a view', () => {
 		await bases.view('By keyboard', 'Everything').shouldGoOnShowing('Alpha');
 		await quickFilters.inView('By keyboard', 'Everything').shouldShowThatTheKeyboardIsOnTheActions();
 	});
+
+	it('should show the view unfiltered, and offer the quick filter switched off, where the base is opened on another device', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('Carried', { views: [{ name: 'Everything', filter: 'file.hasTag("project")' }] });
+		await bases.view('Carried', 'Everything').shouldShow('Alpha');
+		await quickFilters.inView('Carried', 'Everything').saveFilterAs('Project');
+		await quickFilters.inView('Carried', 'Everything').shouldShowAsOn('Project');
+		await bases.close('Carried');
+
+		// Another device has the vault, and so the file of the base, and nothing of what this device remembers.
+		await devices.rememberNoSwitches();
+		await devices.restartObsidian();
+
+		await bases.view('Carried', 'Everything').shouldGoOnShowing('Alpha', 'Beta');
+		await quickFilters.inView('Carried', 'Everything').shouldOffer('Project');
+		await quickFilters.inView('Carried', 'Everything').shouldShowTogglesFor('Project');
+		await quickFilters.inView('Carried', 'Everything').shouldShowAsOff('Project');
+		await bases.view('Carried', 'Everything').shouldHaveNoFilterOfItsOwn();
+		await bases.base('Carried').shouldDefineQuickFilters({ caption: 'Project', criteria: 'file.hasTag("project")' });
+		// The file carries the filter as a quick filter: switched on there, it narrows as the filter of the view did here.
+		await quickFilters.inView('Carried', 'Everything').switchOn('Project');
+		await bases.view('Carried', 'Everything').shouldShow('Alpha');
+	});
 });
