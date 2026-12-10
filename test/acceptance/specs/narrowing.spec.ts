@@ -198,6 +198,33 @@ describe('Narrowing a view with quick filters', () => {
 		await bases.view('One left on', 'Everything').shouldShow('Alpha', 'Delta');
 	});
 
+	it('should show an empty view, not a problem, when no note meets every quick filter that is switched on', async () => {
+		await notes.create('Alpha', { tags: ['project'], priority: 'high' });
+		await notes.create('Beta');
+		await notes.create('Delta', { tags: ['project'], priority: 'low' });
+		await bases.create('Nothing in common', {
+			quickFilters: [
+				{ caption: 'High', criteria: 'priority == "high"' },
+				{ caption: 'Low', criteria: 'priority == "low"' },
+			],
+			views: [
+				{
+					name: 'Everything',
+					offers: [
+						{ caption: 'High', pinned: true },
+						{ caption: 'Low', pinned: true },
+					],
+				},
+			],
+		});
+		await bases.view('Nothing in common', 'Everything').shouldShow('Alpha', 'Beta', 'Delta');
+
+		await quickFilters.inView('Nothing in common', 'Everything').switchOn('High');
+		await quickFilters.inView('Nothing in common', 'Everything').switchOn('Low');
+
+		await bases.view('Nothing in common', 'Everything').shouldShowNoNotesAndNoProblem();
+	});
+
 	describe('the toggles of a view', () => {
 		const offeringProject = {
 			quickFilters: [{ caption: 'Project', criteria: 'file.hasTag("project")' }],

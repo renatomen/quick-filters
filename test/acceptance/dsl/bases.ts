@@ -113,6 +113,19 @@ export const bases = {
 				});
 			},
 
+			/**
+			 * The view is on screen with no note in it, and Obsidian shows nothing that has gone wrong
+			 * with the base: the view is empty, it has not failed.
+			 */
+			async shouldShowNoNotesAndNoProblem(): Promise<void> {
+				await eventually(async () => {
+					assert.deepEqual(await obsidian.notesShownIn(base, view), [], `The view "${view}" of the base "${base}" shows notes`);
+				});
+				// One look, with no second try: a problem Bases reports is on screen by the time the view
+				// is drawn, and a notice goes away by itself, so waiting for none to be there proves nothing.
+				assert.deepEqual(await obsidian.problemsShownWith(base), [], `Obsidian shows a problem with the base "${base}"`);
+			},
+
 			/** Opens a note the view lists, by its link there: the note takes the place of the base in its tab. */
 			async openListedNote(note: string): Promise<void> {
 				await obsidian.openNoteListedIn(base, view, note);

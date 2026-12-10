@@ -159,6 +159,12 @@ export interface ObsidianDriver {
 	notesShownIn(base: string, view: string): Promise<string[]>;
 
 	/**
+	 * What Obsidian shows as gone wrong with a base in its tab: what Bases puts in the place of the
+	 * view when it cannot show the base, and every notice on screen. Empty when it shows nothing of the kind.
+	 */
+	problemsShownWith(base: string): Promise<string[]>;
+
+	/**
 	 * The names of the notes of an open view that meet the criteria, judged by Bases' own
 	 * evaluator against the entries the view holds right now.
 	 */

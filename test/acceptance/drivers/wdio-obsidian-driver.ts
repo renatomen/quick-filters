@@ -465,6 +465,23 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		return noteNames(shownFiles);
 	}
 
+	async problemsShownWith(base: string): Promise<string[]> {
+		await this.openBase(base);
+		// Bases reports a base it cannot read in an element of its own, which it shows in the place of
+		// the view, and a filter that fails on a note in a notice. Both in one step, as for the notes.
+		return browser.execute((tab) => {
+			const problems: string[] = [];
+			const inPlaceOfView = document.querySelector<HTMLElement>(`${tab} .bases-error`);
+			if (inPlaceOfView?.isShown()) {
+				problems.push(inPlaceOfView.innerText.trim());
+			}
+			for (const notice of Array.from(document.querySelectorAll<HTMLElement>('.notice-container .notice'))) {
+				problems.push(notice.innerText.trim());
+			}
+			return problems;
+		}, ACTIVE_TAB);
+	}
+
 	async openNoteListedIn(base: string, view: string, note: string): Promise<void> {
 		await this.showView(base, view);
 		// A click on the link of a note opens the note in the same tab.
