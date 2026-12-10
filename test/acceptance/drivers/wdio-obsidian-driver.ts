@@ -110,6 +110,8 @@ interface PageMemory {
 	freezeWatch?: PerformanceObserver;
 	/** The controllers the latest search for live views found, in the order it reported them. */
 	basesFound?: BasesController[];
+	/** The control of the list of quick filters a place showed before its view was changed, while the change is waited for. */
+	listControlBefore?: Element | null;
 	/** For each controller held back from working out its notes: how it is asked to, and whether it was asked since. */
 	basesHeldBack?: WeakMap<BasesController, { ask: () => void; asked: boolean }>;
 	/** What each watched controller has signalled; the files a view held are kept by path. */
@@ -471,9 +473,35 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		}
 		const control = browser.$(viewsButton);
 		await control.waitForClickable({ timeout: CONTROL_TIMEOUT_MS, timeoutMsg: `The list of views of ${where} cannot be opened.` });
+		// Quick filters draw their controls for the view changed to once Bases tells of the change, and close a list
+		// that is open then: one opened before that is the list of the view before. So the change is waited for.
+		const drawnBefore = await browser.execute(
+			(position, selector) => {
+				const memory = window as unknown as PageMemory;
+				memory.listControlBefore = memory.basesFound?.[position]?.viewHeaderEl?.querySelector(selector) ?? null;
+				return memory.listControlBefore !== null;
+			},
+			found,
+			LIST_CONTROL_IN_TOOLBAR,
+		);
 		await control.click();
 		await click(rowOfView(view), `${where} has no view "${view}" to change to.`);
 		await closeMenus();
+		if (drawnBefore) {
+			await browser.waitUntil(
+				() =>
+					browser.execute(
+						(position, selector) => {
+							const memory = window as unknown as PageMemory;
+							const now = memory.basesFound?.[position]?.viewHeaderEl?.querySelector(selector) ?? null;
+							return now !== null && now !== memory.listControlBefore;
+						},
+						found,
+						LIST_CONTROL_IN_TOOLBAR,
+					),
+				{ timeout: CONTROL_TIMEOUT_MS, timeoutMsg: `${where} did not draw its quick filters for the view "${view}" it changed to.` },
+			);
+		}
 	}
 
 	async switchViewByKeyboard(place: Place, view: string): Promise<void> {
@@ -2097,8 +2125,11 @@ const UNAVAILABLE_WORDS = '.quick-filters-unavailable';
 /** The tab that is in front in the main area. */
 const ACTIVE_TAB = '.workspace-leaf.mod-active';
 
-/** The control that opens the list of quick filters of the base in front: a button of the plugin in the toolbar of the base. */
-const LIST_CONTROL = `${ACTIVE_TAB} .bases-header .bases-toolbar button.quick-filters-list-control`;
+/** The control that opens the list of quick filters of a base, in the toolbar of the base: a button of the plugin. */
+const LIST_CONTROL_IN_TOOLBAR = '.bases-toolbar button.quick-filters-list-control';
+
+/** The control that opens the list of quick filters of the base in front. */
+const LIST_CONTROL = `${ACTIVE_TAB} .bases-header ${LIST_CONTROL_IN_TOOLBAR}`;
 
 /** The list of quick filters, open over the window: one of Obsidian's own lists to choose from, which the plugin marks as its own. */
 const QUICK_FILTER_LIST = '.prompt.quick-filters-list';
