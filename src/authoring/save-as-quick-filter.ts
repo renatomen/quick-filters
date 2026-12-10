@@ -26,6 +26,23 @@ const REFUSALS: Record<Refusal, string> = {
 	unreadable: 'Nothing was saved: the file of this base cannot be read.',
 };
 
+/** Why nothing is saved in a view where quick filters are unavailable: the quick filter made of its filter could not narrow it. */
+export const NOT_WHILE_UNAVAILABLE = 'Quick filters are unavailable in this view.';
+
+/**
+ * Why the filter of a view of a base cannot be saved as a quick filter right now, in words, as far
+ * as the file of the base tells: the view has no filter of its own that asks anything. The filter
+ * of the base itself is not the filter of a view. Nothing when there is something to save.
+ */
+export async function whyNothingToSave(app: App, baseFile: TFile, viewName: string): Promise<string | null> {
+	try {
+		const filter = readViewFilter(parseYaml(await app.vault.cachedRead(baseFile)), viewName);
+		return savableOf(filter).length === 0 ? 'This view has no filter of its own.' : null;
+	} catch {
+		return 'The file of this base cannot be read.';
+	}
+}
+
 /**
  * Saves the filter a view of a base has of its own as a quick filter: reads the filter from the
  * file of the base, asks for a caption, and has the file written, once. What is saved is what the

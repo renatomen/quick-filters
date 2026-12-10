@@ -1,6 +1,7 @@
 import { bases } from '../dsl/bases';
 import { devices } from '../dsl/devices';
 import { notes } from '../dsl/notes';
+import { places } from '../dsl/places';
 import { quickFilters } from '../dsl/quick-filters';
 import { vault } from '../dsl/vault';
 
@@ -114,6 +115,38 @@ describe('Making a quick filter from the filter of a view', () => {
 			criteria: { or: ['file.hasTag("project")', 'priority == "high"'] },
 		});
 		await bases.view('Any of', 'Everything').shouldHaveNoFilterOfItsOwn();
+	});
+
+	it('should offer nothing to save in a view with no filter of its own, whatever the filter of its base, and say why', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		// The filter of the base is not the filter of a view: it is not for saving.
+		await bases.create('No filter', { filter: 'file.hasTag("project")', views: [{ name: 'Everything' }] });
+		await bases.view('No filter', 'Everything').shouldShow('Alpha');
+		const base = await bases.base('No filter').rememberedAsItIs();
+
+		await quickFilters.inView('No filter', 'Everything').shouldWithholdSavingFilter(/no filter of its own/i);
+
+		await base.shouldBeExactlyAsItWas();
+	});
+
+	it('should offer nothing to save in a view where quick filters are unavailable, and say why', async () => {
+		await notes.create('Alpha', { tags: ['project'], priority: 'high' });
+		await notes.create('Beta', { tags: ['project'] });
+		await bases.create('Unavailable', {
+			quickFilters: [{ caption: 'High', criteria: 'priority == "high"' }],
+			views: [{ name: 'Everything', filter: 'file.hasTag("project")', offers: [{ caption: 'High', pinned: true }] }],
+		});
+		await bases.view('Unavailable', 'Everything').shouldShow('Alpha', 'Beta');
+		await places.tab('Unavailable').keepEveryNoteWhateverNarrowsIt();
+		await quickFilters.inView('Unavailable', 'Everything').switchOn('High');
+		await quickFilters.inView('Unavailable', 'Everything').shouldSayTheyAreUnavailable();
+		const base = await bases.base('Unavailable').rememberedAsItIs();
+
+		// A filter saved here would stop narrowing the view: the quick filter made of it could not be applied.
+		await quickFilters.inView('Unavailable', 'Everything').shouldWithholdSavingFilter(/unavailable in this view/i);
+
+		await base.shouldBeExactlyAsItWas();
 	});
 
 	it('should save nothing, and say why, when the filter of the view is no longer the one it was asked to save', async () => {

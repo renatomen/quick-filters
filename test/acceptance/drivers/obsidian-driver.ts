@@ -333,6 +333,17 @@ export interface ObsidianDriver {
 	askToSaveViewFilter(base: string, view: string, condition?: string): Promise<void>;
 
 	/**
+	 * Opens the actions of quick filters of a view of a base and looks at the one that saves the
+	 * filter of the view: whether it shows as one that cannot be taken, and what is said with it,
+	 * in words, about why; null when nothing is said. Then presses it all the same, as a user may
+	 * who does not read, and returns at once. Fails when the actions do not show it at all.
+	 */
+	tryToSaveViewFilter(base: string, view: string): Promise<{ withheld: boolean; says: string | null }>;
+
+	/** Whether something that asks, a dialog or a list to choose from, is open over the window right now. */
+	somethingAsks(): Promise<boolean>;
+
+	/**
 	 * Asks to save the filter of a view of a base as a quick filter, as `askToSaveViewFilter` does,
 	 * as far as the first thing that is asked, and leaves that open. Returns what is offered to
 	 * save, each thing as it is written there and in the order it is listed, when it is asked what

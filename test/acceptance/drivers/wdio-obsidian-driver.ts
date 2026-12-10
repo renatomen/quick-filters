@@ -926,6 +926,35 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		);
 	}
 
+	async tryToSaveViewFilter(base: string, view: string): Promise<{ withheld: boolean; says: string | null }> {
+		const where = await this.openQuickFilterActions(base, view);
+		const shown = await browser.execute(
+			(menu, title) => {
+				const entries = Array.from(document.querySelectorAll<HTMLElement>(`${menu} .menu-item`));
+				const action = entries.find((entry) => entry.querySelector('.menu-item-title')?.textContent.trim() === title);
+				if (!action) {
+					return null;
+				}
+				// Why an action cannot be taken is said in words right under it, in an entry that is words only.
+				const under = action.nextElementSibling;
+				const words = under instanceof HTMLElement && under.matches('.menu-item.is-label') ? under.innerText.trim() : '';
+				return { withheld: action.matches('.is-disabled'), says: words === '' ? null : words };
+			},
+			ACTIONS_MENU,
+			SAVE_FILTER_ACTION,
+		);
+		if (!shown) {
+			throw new Error(`The actions of quick filters of ${where} do not show the one that saves its filter.`);
+		}
+		// Pressed all the same, as by a user who does not read.
+		await click(menuItem(SAVE_FILTER_ACTION), `The action that saves the filter of ${where} cannot be pressed.`);
+		return shown;
+	}
+
+	async somethingAsks(): Promise<boolean> {
+		return browser.execute(() => document.querySelector('body > .modal-container') !== null);
+	}
+
 	async whatToSaveAskedOfViewFilter(base: string, view: string): Promise<string[] | null> {
 		const where = await this.takeActionThatSavesFilter(base, view);
 		await browser.waitUntil(async () => (await atRest(PART_CHOOSER)) || (await captionAsked()), {
@@ -941,6 +970,17 @@ export class WdioObsidianDriver implements ObsidianDriver {
 	 * whoever has to say what went wrong after.
 	 */
 	private async takeActionThatSavesFilter(base: string, view: string): Promise<string> {
+		const where = await this.openQuickFilterActions(base, view);
+		await click(menuItem(SAVE_FILTER_ACTION), `The actions of quick filters of ${where} do not offer to save its filter.`);
+		return where;
+	}
+
+	/**
+	 * Opens the actions of quick filters of a view with their button in its toolbar, as a user
+	 * does, and waits for the menu to come to rest. Returns the view in words, for whoever has to
+	 * say what went wrong after.
+	 */
+	private async openQuickFilterActions(base: string, view: string): Promise<string> {
 		const where = `the view "${view}" of the base "${base}"`;
 		await this.showView(base, view);
 		await click(ACTIONS_BUTTON, `The view "${view}" of the base "${base}" shows no button that opens the actions of quick filters.`);
@@ -950,7 +990,6 @@ export class WdioObsidianDriver implements ObsidianDriver {
 			timeout: CONTROL_TIMEOUT_MS,
 			timeoutMsg: `The button of the actions of quick filters of ${where} opened no menu.`,
 		});
-		await click(menuItem(SAVE_FILTER_ACTION), `The actions of quick filters of ${where} do not offer to save its filter.`);
 		return where;
 	}
 

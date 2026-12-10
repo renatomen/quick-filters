@@ -1,5 +1,5 @@
 import { parseYaml, Plugin, type TFile } from 'obsidian';
-import { SAVE_FILTER, saveFilterAsQuickFilter } from './authoring/save-as-quick-filter';
+import { NOT_WHILE_UNAVAILABLE, SAVE_FILTER, saveFilterAsQuickFilter, whyNothingToSave } from './authoring/save-as-quick-filter';
 import type { ViewState } from './bases/capability';
 import { ViewLocator, type ViewHandle } from './bases/locator';
 import type { QuickFilterDefinition } from './definitions/model';
@@ -94,10 +94,25 @@ export default class QuickFiltersPlugin extends Plugin {
 		};
 		// How each quick filter the view offers is drawn right now, as a toggle and as a row of the list.
 		let looks: ReadonlyMap<string, Look> = new Map();
+		// How the view last said it stands with narrowing.
+		let standing: ViewState = 'pending';
 		// The control of the list is there whatever the view offers: a view that offers nothing has an empty list.
 		const list = drawListControl(this.app, host, offered, ({ caption }) => looks.get(caption) ?? 'off', flip);
 		// What can be done about the quick filters of the view as a whole, in a menu beside the control of the list.
-		drawActionsControl(host, baseFile ? [{ title: SAVE_FILTER, icon: 'filter', take: () => void this.saveFilter(view, baseFile, viewName) }] : []);
+		drawActionsControl(
+			host,
+			baseFile
+				? [
+						{
+							title: SAVE_FILTER,
+							icon: 'filter',
+							// A filter saved where quick filters cannot narrow would stop narrowing the view at all.
+							withheld: async () => (standing === 'unavailable' ? NOT_WHILE_UNAVAILABLE : whyNothingToSave(this.app, baseFile, viewName)),
+							take: () => void this.saveFilter(view, baseFile, viewName),
+						},
+					]
+				: [],
+		);
 		// A pinned quick filter has a toggle, and one that is not pinned has one while it narrows the view.
 		const toggles = drawToggles(host, offered, flip);
 		const narrowBySwitchedOn = (): void => {
@@ -107,6 +122,7 @@ export default class QuickFiltersPlugin extends Plugin {
 			const narrowing = offered.filter(({ caption }) => switchedOn.includes(caption));
 			const captions = narrowing.map(({ caption }) => caption);
 			const show = (state: ViewState): void => {
+				standing = state;
 				looks = looksOf(
 					looks,
 					offered.map(({ caption }) => caption),

@@ -189,6 +189,21 @@ export const quickFilters = {
 			},
 
 			/**
+			 * The actions of quick filters of the view show saving its filter as something that cannot
+			 * be done, and say why with it, in words that match; and pressing it all the same asks
+			 * nothing, watched for a moment.
+			 */
+			async shouldWithholdSavingFilter(why: RegExp): Promise<void> {
+				const where = `the view "${view}" of the base "${base}"`;
+				const shown = await obsidian.tryToSaveViewFilter(base, view);
+				assert.ok(shown.withheld, `The actions of quick filters of ${where} offer to save its filter`);
+				assert.match(shown.says ?? '', why, `The actions of quick filters of ${where} do not say why its filter cannot be saved`);
+				await steadily(async () => {
+					assert.equal(await obsidian.somethingAsks(), false, `Something asks after saving the filter of ${where} was pressed`);
+				}, QUESTION_WINDOW_MS);
+			},
+
+			/**
 			 * Asking to save the filter of the view, the way a user does, asks for the caption straight
 			 * away: it is not asked what of the filter to save, so the whole filter is all there is to
 			 * save. The question for the caption is left open, with nothing typed.
