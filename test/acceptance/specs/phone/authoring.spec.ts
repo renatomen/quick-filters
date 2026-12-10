@@ -36,3 +36,48 @@ describe('Making a quick filter from the filter of a view, on a phone', () => {
 		await bases.base('Saved on a phone').shouldDefineQuickFilters({ caption: 'Project', criteria: 'file.hasTag("project")' });
 	});
 });
+
+describe('Pinning a quick filter in a view, on a phone', () => {
+	before(async () => {
+		await devices.shouldBeAPhone();
+	});
+
+	// As above: each specification starts with neither notes nor switches.
+	beforeEach(async () => {
+		await vault.empty();
+		await devices.rememberNoSwitches();
+	});
+
+	afterEach(async () => {
+		await quickFilters.dismissList();
+	});
+
+	// U21.3, at phone size: an action taken in a row closes the list, which slides away to the bottom edge.
+	it('should give a quick filter a toggle when it is pinned from its row of the list, and take the toggle away when it is unpinned', async () => {
+		await notes.create('Alpha', { tags: ['project'], priority: 'high' });
+		await notes.createTagged('Beta', 'project');
+		await bases.create('Pinned on a phone', {
+			quickFilters: [
+				{ caption: 'Project', criteria: 'file.hasTag("project")' },
+				{ caption: 'High', criteria: 'priority == "high"' },
+			],
+			views: [
+				{
+					name: 'Everything',
+					offers: [
+						{ caption: 'High', pinned: false },
+						{ caption: 'Project', pinned: true },
+					],
+				},
+			],
+		});
+		await bases.view('Pinned on a phone', 'Everything').shouldShow('Alpha', 'Beta');
+
+		await quickFilters.inView('Pinned on a phone', 'Everything').pin('High');
+		await quickFilters.inView('Pinned on a phone', 'Everything').shouldShowTogglesFor('High', 'Project');
+		await quickFilters.inView('Pinned on a phone', 'Everything').unpin('High');
+
+		await quickFilters.inView('Pinned on a phone', 'Everything').shouldShowTogglesFor('Project');
+		await bases.view('Pinned on a phone', 'Everything').shouldOffer({ caption: 'High', pinned: false }, { caption: 'Project', pinned: true });
+	});
+});

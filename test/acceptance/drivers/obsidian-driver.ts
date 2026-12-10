@@ -444,7 +444,8 @@ export interface ObsidianDriver {
 	/**
 	 * Takes an action on a quick filter a view of a base offers, the way a user does: opens the list
 	 * of quick filters of the view when it is not open, presses the button of the actions in the
-	 * row of the quick filter, and chooses the action from the menu that opens. Returns at once.
+	 * row of the quick filter, and chooses the action from the menu that opens. Returns once the
+	 * list has gone, as it goes when an action is taken; what the action does then is not waited for.
 	 */
 	takeActionOnQuickFilter(base: string, view: string, caption: string, action: QuickFilterAction): Promise<void>;
 

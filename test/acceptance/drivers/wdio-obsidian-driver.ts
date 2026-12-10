@@ -1261,6 +1261,12 @@ export class WdioObsidianDriver implements ObsidianDriver {
 			menuItem(QUICK_FILTER_ACTIONS[action]),
 			`The actions of the quick filter "${caption}" in the view "${view}" of the base "${base}" do not offer to ${action} it.`,
 		);
+		// An action taken closes the list first. At the size of a phone Obsidian slides the list away, and while it goes
+		// it is still there: a next step would take it for a list that is open, and look in it for rows that are going.
+		await browser.waitUntil(async () => !(await this.quickFilterListOpen()), {
+			timeout: CONTROL_TIMEOUT_MS,
+			timeoutMsg: `The list of quick filters stayed open after the action to ${action} the quick filter "${caption}" was taken.`,
+		});
 	}
 
 	async discardCopy(base: string, view: string): Promise<void> {
