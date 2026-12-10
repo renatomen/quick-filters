@@ -1898,6 +1898,29 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		}
 	}
 
+	async makeEvaluatorFailAt(place: Place): Promise<void> {
+		const found = await this.onScreenAt(place);
+		const done = await browser.execute((position) => {
+			const query = (window as unknown as PageMemory).basesFound?.[position]?.query;
+			if (!query) {
+				return false;
+			}
+			// Where quick filters reach the parser, as with `takeEvaluatorAwayAt`, one that reads anything
+			// and makes a filter that fails on every note. Bases goes on with its own.
+			const failing = {
+				hasError: () => false,
+				test: () => {
+					throw new Error('This evaluator fails on every note.');
+				},
+			};
+			Object.defineProperty(query, 'constructor', { value: { parse: () => ({ filters: failing }) }, configurable: true });
+			return true;
+		}, found);
+		if (!done) {
+			throw new Error(`${describePlace(place)} shows no base whose evaluator could be made to fail.`);
+		}
+	}
+
 	async leaveNarrowingWithoutEffectAt(place: Place): Promise<void> {
 		const found = await this.onScreenAt(place);
 		await browser.execute((position) => {

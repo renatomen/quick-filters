@@ -85,6 +85,15 @@ function at(place: Place, description: string) {
 		},
 
 		/**
+		 * From now on the evaluator quick filters find at the place fails on every note, whatever the
+		 * criteria, as one might in a version of Obsidian that changed it. The base goes on showing its
+		 * notes as it always does. Quick filters have to be switched off while this is done.
+		 */
+		async makeTheEvaluatorFail(): Promise<void> {
+			await obsidian.makeEvaluatorFailAt(place);
+		},
+
+		/**
 		 * From now on Obsidian works out which notes the base at the place shows in a way narrowing has
 		 * no part in, as a later version of Obsidian might: what quick filters narrow with is still
 		 * there and can be used, and nothing comes of using it.

@@ -689,6 +689,14 @@ export interface ObsidianDriver {
 	takeEvaluatorAwayAt(place: Place): Promise<void>;
 
 	/**
+	 * From now on the evaluator quick filters find at a place fails, whatever the criteria: it reads
+	 * them, and throws for every note it is asked to judge, as one might in a version of Obsidian that
+	 * changed it. The base goes on working out and showing its notes with its own filters as it always
+	 * does. It has to be done before quick filters act on the place.
+	 */
+	makeEvaluatorFailAt(place: Place): Promise<void>;
+
+	/**
 	 * From now on Obsidian works out which notes the base on screen at a place shows without the
 	 * step narrowing is applied at, as a later version of Obsidian might. The step stays where it is
 	 * and can be used as before; nothing comes of using it.

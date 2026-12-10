@@ -14,12 +14,21 @@ export function readCriteria(query: BasesQuery, criteria: Criteria): EntryTest {
 	return (entry) => filters.test(entry);
 }
 
+/** Criteria every note meets, judged before any others, as a check that Bases' evaluator works at all. */
+const KNOWN_GOOD = 'file.name == file.name';
+
 /**
- * Whether Bases has, for a base, the parser that reads criteria, and so the evaluator it makes:
- * without it no criteria can be judged there, and none can be said to be invalid.
+ * Whether Bases' parser and evaluator work for a base: whether criteria every note meets are read,
+ * and met by each of the entries given. Where they are not, because the parser is not there or what
+ * it makes fails, no criteria can be judged there, and none can be said to be invalid.
  */
-export function canEvaluate(query: BasesQuery): boolean {
-	return typeof (query.constructor as unknown as Partial<BasesQueryClass> | undefined)?.parse === 'function';
+export function canEvaluate(query: BasesQuery, entries: readonly BasesEntry[]): boolean {
+	try {
+		const { filters } = parse(query, KNOWN_GOOD);
+		return entries.every((entry) => filters.test(entry));
+	} catch {
+		return false;
+	}
 }
 
 /** What a view says when Bases cannot read the criteria of a quick filter. */

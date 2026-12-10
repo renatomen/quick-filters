@@ -721,6 +721,28 @@ describe('A view whose quick filters Bases has no means to judge', () => {
 		await quickFilters.inView('No evaluator', 'Everything').openList();
 		await quickFilters.inView('No evaluator', 'Everything').shouldListAsUnavailable('Broken', 'Project');
 	});
+
+	it('should be unavailable, and mark none of its quick filters invalid, when Bases fails to judge any criteria, the simplest included', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('Failing evaluator', {
+			quickFilters: [broken, project],
+			views: [{ name: 'Everything', offers: offeringBoth }],
+		});
+		await quickFilters.inView('Failing evaluator', 'Everything').switchOn('Project');
+		await bases.view('Failing evaluator', 'Everything').shouldShow('Alpha');
+		await quickFilters.switchOff();
+		await places.tab('Failing evaluator').makeTheEvaluatorFail();
+
+		await quickFilters.switchBackOn();
+
+		await bases.view('Failing evaluator', 'Everything').shouldGoOnShowing('Alpha', 'Beta');
+		await quickFilters.inView('Failing evaluator', 'Everything').shouldSayTheyAreUnavailable();
+		await quickFilters.inView('Failing evaluator', 'Everything').shouldDescribeAsUnavailable('Broken');
+		await quickFilters.inView('Failing evaluator', 'Everything').shouldDescribeAsUnavailable('Project');
+		await quickFilters.inView('Failing evaluator', 'Everything').openList();
+		await quickFilters.inView('Failing evaluator', 'Everything').shouldListAsUnavailable('Broken', 'Project');
+	});
 });
 
 describe('A quick filter whose criteria name a property no note has', () => {

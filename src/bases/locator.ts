@@ -98,7 +98,7 @@ export class ViewLocator extends Component {
 				toggleHost: () => toggleHostOf(controller),
 				narrowBy: (criteria, tell) => {
 					const { query } = controller;
-					if (query && criteria.length > 0 && !canEvaluate(query)) {
+					if (query && criteria.length > 0 && !canEvaluate(query, entriesOf(controller))) {
 						// Criteria cannot be judged here: that is evidence, and the view shows its notes as Bases makes them.
 						narrow(controller, []);
 						tell?.('unavailable');
@@ -109,11 +109,10 @@ export class ViewLocator extends Component {
 				holdsUnsavedChange: () => holdsUnsavedChange(this.app, controller),
 				whyInvalid: (criteria) => {
 					const { query } = controller;
-					if (!query || !canEvaluate(query)) {
+					const entries = entriesOf(controller);
+					if (!query || !canEvaluate(query, entries)) {
 						return criteria.map(() => null);
 					}
-					// Every entry of the results, past any step put where Bases takes them out, this plugin's included.
-					const entries = Array.from(Map.prototype.values.call(controller.results) as IterableIterator<BasesEntry>);
 					return criteria.map((one) => whyInvalid(query, one, entries));
 				},
 			};
@@ -137,6 +136,11 @@ function baseTabControllers(app: App): BasesController[] {
 		.filter(isController)
 		// A base shown inside a note sits in an element Bases marks as an embed.
 		.filter((controller) => !controller.viewContainerEl.closest('.bases-embed'));
+}
+
+/** Every entry of the results of a place, past any step put where Bases takes them out, this plugin's included. */
+function entriesOf(controller: BasesController): BasesEntry[] {
+	return Array.from(Map.prototype.values.call(controller.results) as IterableIterator<BasesEntry>);
 }
 
 /** Whether the tab a controller runs holds a change of its base that it has not written to the file yet. */
