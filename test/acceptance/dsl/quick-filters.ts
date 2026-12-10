@@ -278,6 +278,33 @@ export const quickFilters = {
 				await obsidian.saveViewFilterAsQuickFilterByKeyboard(base, view, caption, condition);
 			},
 
+			/**
+			 * Starts editing the quick filter in the view, the way a user does: opens the list of the
+			 * quick filters of the view, opens the actions of the quick filter in its row there, and
+			 * chooses to edit it.
+			 */
+			async edit(caption: string): Promise<void> {
+				await obsidian.takeActionOnQuickFilter(base, view, caption, 'edit');
+			},
+
+			/**
+			 * Saves the copy that is being edited in the filter of the view over the quick filter it is
+			 * a copy of, the way a user does: presses the button that saves over where the view says the
+			 * quick filter is being edited, saves under the caption that is filled in where the caption
+			 * is asked for, and, asked whether to replace that quick filter, replaces it.
+			 */
+			async saveCopyOver(caption: string): Promise<void> {
+				await obsidian.askToSaveCopyOver(base, view);
+				await eventually(async () => {
+					const asked = await obsidian.captionAsked();
+					assert.ok(asked, 'Nothing asks for the caption to save the copy of a quick filter under');
+					assert.equal(asked.holds, caption, 'What asks for the caption to save the copy of a quick filter under does not have the caption of that quick filter filled in');
+				});
+				await obsidian.saveCaptionAsked();
+				await quickFilters.replacingQuestion.shouldAskAbout(caption);
+				await obsidian.answerReplacing('replace');
+			},
+
 			/** Switches the quick filter on with its toggle in the view, the way a user does. */
 			async switchOn(caption: string): Promise<void> {
 				await obsidian.switchOnQuickFilter(base, view, caption);

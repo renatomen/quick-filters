@@ -16,6 +16,7 @@ import type {
 	ObsidianDriver,
 	OfferedQuickFilter,
 	Place,
+	QuickFilterAction,
 	QuickFilterDefinition,
 	StoredBase,
 	ToggleDrawing,
@@ -876,6 +877,47 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		await closeMenus();
 	}
 
+	async changeTagAskedForInViewFilter(base: string, view: string, tag: string, newTag: string): Promise<void> {
+		const where = `the view "${view}" of the base "${base}"`;
+		await this.showView(base, view);
+		// Bases' own controls: the Filter button of the toolbar, and in the editor it opens the part for
+		// this view, which comes second; there a condition on tags shows each tag as a pill, beside a box to type another in.
+		await click(`${ACTIVE_TAB} .bases-toolbar-filter-menu .text-icon-button`, `The filter editor of ${where} was not found.`);
+		const rows = '.menu.bases-toolbar-filter-menu .bases-toolbar-section:nth-child(2) .filter-row';
+		await browser.$(rows).waitForExist({ timeout: CONTROL_TIMEOUT_MS, timeoutMsg: `The filter editor of ${where} shows no condition of the view.` });
+		const position = await browser.execute(
+			(selector, wanted) =>
+				Array.from(document.querySelectorAll(selector)).findIndex((row) =>
+					Array.from(row.querySelectorAll('.multi-select-pill-content')).some((pill) => pill.textContent.trim() === wanted),
+				),
+			rows,
+			tag,
+		);
+		if (position < 0) {
+			throw new Error(`The filter editor of ${where} shows no condition that asks for the tag "${tag}".`);
+		}
+		const row = `(//div[contains(@class,"bases-toolbar-filter-menu")]//div[contains(@class,"bases-toolbar-section")][2]//div[contains(@class,"filter-row")])[${position + 1}]`;
+		await click(
+			`${row}//div[contains(@class,"multi-select-pill")][.//span[normalize-space()="${tag}"]]//div[contains(@class,"multi-select-pill-remove-button")]`,
+			`The tag "${tag}" cannot be taken out of the condition in the filter editor of ${where}.`,
+		);
+		await click(`${row}//div[contains(@class,"multi-select-input")]`, `The condition in the filter editor of ${where} has no box to type a tag in.`);
+		for (const key of newTag) {
+			await browser.keys(key);
+		}
+		await browser.keys(ENTER_KEY);
+		await browser.waitUntil(
+			() =>
+				browser.execute(
+					(selector, wanted) => Array.from(document.querySelectorAll(`${selector} .multi-select-pill-content`)).some((pill) => pill.textContent.trim() === wanted),
+					rows,
+					newTag,
+				),
+			{ timeout: CONTROL_TIMEOUT_MS, timeoutMsg: `The filter editor of ${where} did not take the tag "${newTag}".` },
+		);
+		await closeMenus();
+	}
+
 	async storedBase(base: string): Promise<StoredBase> {
 		const file = await browser.executeObsidian(async ({ app, obsidian }, path) => {
 			// Read from disk, not from what an open tab holds in memory.
@@ -1036,7 +1078,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		await click(`${CAPTION_PROMPT} button.mod-cta`, 'Nothing asks for the caption of a quick filter with a button that saves.');
 	}
 
-	async captionAsked(): Promise<{ says: string | null } | null> {
+	async captionAsked(): Promise<{ says: string | null; holds: string } | null> {
 		return browser.execute(
 			(prompt, problem) => {
 				const asking = document.querySelector(prompt);
@@ -1046,11 +1088,39 @@ export class WdioObsidianDriver implements ObsidianDriver {
 				// What is said is what is drawn: words that are there and hidden are not said.
 				const said = asking.querySelector<HTMLElement>(problem);
 				const words = said?.isShown() ? said.innerText.trim() : '';
-				return { says: words === '' ? null : words };
+				return { says: words === '' ? null : words, holds: asking.querySelector<HTMLInputElement>('input[type="text"]')?.value ?? '' };
 			},
 			CAPTION_PROMPT,
 			CAPTION_PROBLEM,
 		);
+	}
+
+	async takeActionOnQuickFilter(base: string, view: string, caption: string, action: QuickFilterAction): Promise<void> {
+		const where = `the quick filter "${caption}" in the view "${view}" of the base "${base}"`;
+		if (!(await this.quickFilterListOpen())) {
+			await this.openQuickFilterList(base, view);
+		}
+		// The button of the actions is in the row of the quick filter, which moves while the list does.
+		const button = `${rowOfQuickFilter(caption)}//button[contains(@class,"quick-filters-row-actions")]`;
+		const problem = `The list of quick filters shows no actions for ${where}.`;
+		await browser.waitUntil(() => atRest(button), { timeout: CONTROL_TIMEOUT_MS, timeoutMsg: problem });
+		await click(button, problem);
+		// At the size of a phone Obsidian slides a menu up from the bottom edge: a click meant for an entry while it moves lands somewhere else.
+		await browser.waitUntil(() => atRest(ACTIONS_MENU), {
+			timeout: CONTROL_TIMEOUT_MS,
+			timeoutMsg: `The button of the actions of ${where} opened no menu.`,
+		});
+		await click(menuItem(QUICK_FILTER_ACTIONS[action]), `The actions of ${where} do not offer to ${action} it.`);
+	}
+
+	async askToSaveCopyOver(base: string, view: string): Promise<void> {
+		const where = `the view "${view}" of the base "${base}"`;
+		await this.showView(base, view);
+		await click(`${EDITING_BANNER} button.quick-filters-editing-save`, `The view "${view}" of the base "${base}" shows no button that saves a copy over the quick filter that is being edited.`);
+		await browser.waitUntil(async () => (await atRest(PART_CHOOSER)) || (await captionAsked()), {
+			timeout: CONTROL_TIMEOUT_MS,
+			timeoutMsg: `Nothing asked what to save of the filter of ${where}, or for the caption to save it as.`,
+		});
 	}
 
 	async replacingAsked(): Promise<string | null> {
@@ -1907,6 +1977,12 @@ const ACTIONS_BUTTON = `${ACTIVE_TAB} .bases-header .bases-toolbar button.quick-
 
 /** The menu Obsidian has open over the window. */
 const ACTIONS_MENU = 'body > .menu';
+
+/** What each action on one quick filter is called in the menu of the actions of its row. */
+const QUICK_FILTER_ACTIONS: Record<QuickFilterAction, string> = { edit: 'Edit' };
+
+/** Where the base in front says that a quick filter is being edited in its view, with the buttons that end the editing. */
+const EDITING_BANNER = `${ACTIVE_TAB} .quick-filters-editing`;
 
 /** What the action that saves the filter of a view is called in the actions of quick filters. */
 const SAVE_FILTER_ACTION = 'Save filter as quick filter';

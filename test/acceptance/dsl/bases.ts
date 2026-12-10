@@ -349,6 +349,20 @@ export const bases = {
 				});
 			},
 
+			/**
+			 * Changes, through Bases' own filter editor, the condition of the filter of the view that asks
+			 * for a tag to ask for another tag, and waits until Bases has saved the base with the change.
+			 */
+			async changeTagAskedForThroughBases(tag: string, newTag: string): Promise<void> {
+				await obsidian.changeTagAskedForInViewFilter(base, view, tag, newTag);
+				await storedView(base, view, (stored) => {
+					assert.ok(
+						JSON.stringify(stored.filter).includes(JSON.stringify(`file.hasTag("${newTag}")`)),
+						`Bases has not saved the filter of the view "${view}" of the base "${base}" asking for the tag "${newTag}"`,
+					);
+				});
+			},
+
 			/** The file of the base holds this as the filter the view has of its own, as the file writes a filter. */
 			async shouldHaveAsItsOwnFilter(filter: Filter): Promise<void> {
 				await storedView(base, view, (stored) => {

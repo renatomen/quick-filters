@@ -73,6 +73,9 @@ export interface ToggleDrawing {
 	disabled: boolean;
 }
 
+/** Something a user can do about one quick filter, from the actions in its row of the list of quick filters. */
+export type QuickFilterAction = 'edit';
+
 /** How a view lays out its notes. */
 export type Layout = 'table' | 'cards';
 
@@ -320,6 +323,13 @@ export interface ObsidianDriver {
 	/** Deletes a view, using Bases' own view settings. */
 	deleteView(base: string, view: string): Promise<void>;
 
+	/**
+	 * Changes the condition of the filter of a view of a base that asks for a tag to ask for another
+	 * tag, with Bases' own filter editor, the way a user does. Returns once the editor is closed
+	 * again; Bases saves the base in its own time.
+	 */
+	changeTagAskedForInViewFilter(base: string, view: string, tag: string, newTag: string): Promise<void>;
+
 	/** What the file of a base holds right now. */
 	storedBase(base: string): Promise<StoredBase>;
 
@@ -371,9 +381,23 @@ export interface ObsidianDriver {
 
 	/**
 	 * What asks for the caption of a quick filter right now: what it says against the caption in
-	 * its box, in the words it shows, or null when it says nothing. Null when nothing asks.
+	 * its box, in the words it shows, or null when it says nothing; and what its box holds. Null when nothing asks.
 	 */
-	captionAsked(): Promise<{ says: string | null } | null>;
+	captionAsked(): Promise<{ says: string | null; holds: string } | null>;
+
+	/**
+	 * Takes an action on a quick filter a view of a base offers, the way a user does: opens the list
+	 * of quick filters of the view when it is not open, presses the button of the actions in the
+	 * row of the quick filter, and chooses the action from the menu that opens. Returns at once.
+	 */
+	takeActionOnQuickFilter(base: string, view: string, caption: string, action: QuickFilterAction): Promise<void>;
+
+	/**
+	 * Asks to save the copy of a quick filter that is being edited in a view of a base over that
+	 * quick filter, the way a user does: presses the button that saves over, where the view says the
+	 * quick filter is being edited. Returns once something asks: what of the filter to save, or the caption.
+	 */
+	askToSaveCopyOver(base: string, view: string): Promise<void>;
 
 	/**
 	 * What asks whether to replace a quick filter says right now, title and words, once it has come
