@@ -1257,4 +1257,31 @@ describe('Renaming a quick filter, deleting it, and choosing which views offer i
 
 		await quickFilters.actions.shouldWithhold('Add quick filter to this view', /no other quick filter to add to this view/);
 	});
+
+	it('should offer every action on a quick filter and on the view in a view where quick filters are unavailable, but editing and saving, and say why those are withheld', async () => {
+		await notes.create('Alpha', { tags: ['project'], priority: 'high' });
+		await notes.create('Beta', { tags: ['project'] });
+		await bases.create('Managed while unavailable', {
+			quickFilters: [
+				{ caption: 'High', criteria: 'priority == "high"' },
+				{ caption: 'Project', criteria: 'file.hasTag("project")' },
+			],
+			views: [{ name: 'Everything', offers: [{ caption: 'High', pinned: true }] }],
+		});
+		await bases.view('Managed while unavailable', 'Everything').shouldShow('Alpha', 'Beta');
+		await places.tab('Managed while unavailable').keepEveryNoteWhateverNarrowsIt();
+		await quickFilters.inView('Managed while unavailable', 'Everything').switchOn('High');
+		await quickFilters.inView('Managed while unavailable', 'Everything').shouldSayTheyAreUnavailable();
+
+		await quickFilters.inView('Managed while unavailable', 'Everything').openActionsOf('High');
+
+		await quickFilters.actions.shouldOffer('Rename', 'Unpin', 'Remove from this view', 'Delete');
+		await quickFilters.actions.shouldWithhold('Edit', /unavailable in this view/i);
+		await quickFilters.actions.dismiss();
+		await quickFilters.dismissList();
+		await quickFilters.inView('Managed while unavailable', 'Everything').openActions();
+		await quickFilters.actions.shouldOffer('Add quick filter to this view');
+		await quickFilters.actions.shouldWithhold('Save filter as quick filter', /unavailable in this view/i);
+		await quickFilters.actions.dismiss();
+	});
 });
