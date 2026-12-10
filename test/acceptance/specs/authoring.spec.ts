@@ -1,5 +1,6 @@
 import { bases } from '../dsl/bases';
 import { devices } from '../dsl/devices';
+import { expectedFailure } from './expected-failure';
 import { notes } from '../dsl/notes';
 import { places } from '../dsl/places';
 import { quickFilters } from '../dsl/quick-filters';
@@ -980,5 +981,43 @@ describe('Renaming a quick filter, deleting it, and choosing which views offer i
 		await quickFilters.inView('Renamed while edited', 'Everything').shouldNotSayItIsEditing();
 		await bases.base('Renamed while edited').shouldDefineQuickFilters({ caption: 'Projects', criteria: 'file.hasTag("project")' });
 		await bases.view('Renamed while edited', 'Everything').shouldHaveNoFilterOfItsOwn();
+	});
+
+	// AE17
+	expectedFailure('should forget a deleted quick filter everywhere it was switched on', 'do not offer to delete it', async () => {
+		await notes.create('Alpha', { tags: ['project'], priority: 'high' });
+		await notes.create('Beta');
+		await bases.create('Deleted', {
+			quickFilters: [
+				{ caption: 'Project', criteria: 'file.hasTag("project")' },
+				{ caption: 'High', criteria: 'priority == "high"' },
+			],
+			views: [
+				{
+					name: 'Everything',
+					offers: [
+						{ caption: 'Project', pinned: true },
+						{ caption: 'High', pinned: true },
+					],
+				},
+				{ name: 'Mine', offers: [{ caption: 'Project', pinned: true }] },
+			],
+		});
+		await quickFilters.inView('Deleted', 'Everything').switchOn('Project');
+		await bases.view('Deleted', 'Everything').shouldShow('Alpha');
+		await places.tab('Deleted').switchTo('Mine');
+		await quickFilters.inView('Deleted', 'Mine').switchOn('Project');
+		await bases.view('Deleted', 'Mine').shouldShow('Alpha');
+
+		await quickFilters.inView('Deleted', 'Mine').delete('Project');
+
+		await bases.view('Deleted', 'Mine').shouldShow('Alpha', 'Beta');
+		await quickFilters.inView('Deleted', 'Mine').shouldShowTogglesFor();
+		await places.tab('Deleted').switchTo('Everything');
+		await bases.view('Deleted', 'Everything').shouldShow('Alpha', 'Beta');
+		await quickFilters.inView('Deleted', 'Everything').shouldShowTogglesFor('High');
+		await bases.base('Deleted').shouldDefineQuickFilters({ caption: 'High', criteria: 'priority == "high"' });
+		await bases.view('Deleted', 'Everything').shouldOffer({ caption: 'High', pinned: true });
+		await bases.view('Deleted', 'Mine').shouldOffer();
 	});
 });

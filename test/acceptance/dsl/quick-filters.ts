@@ -200,6 +200,40 @@ export const quickFilters = {
 		},
 	},
 
+	/** What asks whether to delete a quick filter, open over the window. */
+	deletingQuestion: {
+		/**
+		 * It is asked whether to delete a quick filter; what asks names the quick filter by its
+		 * caption, in quotes, and says how many views of the base offer it.
+		 */
+		async shouldAskAbout(caption: string, views: number): Promise<void> {
+			await eventually(async () => {
+				const asked = await obsidian.whetherAsked();
+				assert.ok(asked !== null, 'Nothing asks whether to delete a quick filter');
+				assert.ok(/delete/i.test(asked) && asked.includes(`"${caption}"`), `What asks does not ask whether to delete the quick filter "${caption}"; it says "${asked}"`);
+				assert.match(asked, new RegExp(`\\b${views} views? `), `What asks does not say that ${views} of the views of the base offer the quick filter "${caption}"; it says "${asked}"`);
+			});
+		},
+
+		/** Presses the button that does not delete, the way a user does who thinks better of it. */
+		async decline(): Promise<void> {
+			await obsidian.answerWhether('cancel');
+		},
+
+		/** Presses the button that deletes, the way a user does who means it. */
+		async confirm(): Promise<void> {
+			await obsidian.answerWhether('go ahead');
+		},
+
+		/**
+		 * Presses the key that confirms as the question opens, the way a user does who types on
+		 * without reading: wherever the keyboard starts in the question is what gets pressed.
+		 */
+		async pressTheKeyThatConfirms(): Promise<void> {
+			await obsidian.answerWhether('key that confirms');
+		},
+	},
+
 	/** The menu of actions that is open over the window: the actions of one quick filter, or of the quick filters of a view. */
 	actions: {
 		/** The menu offers each of these actions, by what it is called there, as one that can be taken. */
@@ -409,6 +443,21 @@ export const quickFilters = {
 					assert.equal(asked.holds, caption, 'What asks for the caption to rename a quick filter to does not have its present caption filled in');
 				});
 				await obsidian.typeCaptionAskedInPlace(to);
+			},
+
+			/**
+			 * Deletes the quick filter, the way a user does: opens the list of the quick filters of the
+			 * view, opens the actions of the quick filter in its row there, chooses to delete it, and,
+			 * asked whether to delete it, says yes.
+			 */
+			async delete(caption: string): Promise<void> {
+				await this.askToDelete(caption);
+				await obsidian.answerWhether('go ahead');
+			},
+
+			/** Deletes the quick filter as `delete` does, as far as the question whether to delete it, which is left open. */
+			async askToDelete(caption: string): Promise<void> {
+				await obsidian.takeActionOnQuickFilter(base, view, caption, 'delete');
 			},
 
 			/**

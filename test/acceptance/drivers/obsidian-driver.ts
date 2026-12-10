@@ -74,7 +74,7 @@ export interface ToggleDrawing {
 }
 
 /** Something a user can do about one quick filter, from the actions in its row of the list of quick filters. */
-export type QuickFilterAction = 'edit' | 'rename';
+export type QuickFilterAction = 'edit' | 'rename' | 'delete';
 
 /** How a view lays out its notes. */
 export type Layout = 'table' | 'cards';
