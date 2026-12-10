@@ -151,6 +151,68 @@ export function withFilterSaved(base: unknown, request: SaveRequest): Saved | { 
 	};
 }
 
+/** Editing a quick filter in a view: a copy of its criteria put into the filter of the view. */
+export interface CopyRequest {
+	/** The name of the view whose filter gets the copy. */
+	view: string;
+	/** The caption of the quick filter that is edited. */
+	caption: string;
+}
+
+/** A base with a copy of the criteria of a quick filter in the filter of one of its views. */
+export interface Copied extends Changed {
+	/** The caption of the quick filter, as the base spells it. */
+	caption: string;
+	/** Where the copy was put: which of the conditions the filter of the view then requires, counted from 0. */
+	at: number;
+	/** The filter the view had of its own before, as the file held it; undefined when its entry held none. */
+	before: unknown;
+}
+
+/**
+ * A base with a copy of the criteria of one of its quick filters in the filter of one of its
+ * views, as one more condition the view requires: a filter that requires all of its conditions
+ * gets one more, after the ones it has; any other filter becomes all of what it was and the copy;
+ * a view with no filter that asks anything gets the copy as the one condition it requires. The
+ * copy is there to be changed with Bases' own editor. The quick filter is left as it is, and so
+ * is everything else, in the order it was given. What was given is not changed.
+ *
+ * Refused, with the base left as it is: `view-gone`, the base has no view of that name;
+ * `not-defined`, the base defines no quick filter with that caption that has criteria to copy.
+ */
+export function withCriteriaCopied(base: unknown, request: CopyRequest): Copied | { refused: 'view-gone' | 'not-defined' } {
+	const file = mapOf(base);
+	const views = listOf(file?.views) ?? [];
+	const position = views.findIndex((entry) => mapOf(entry)?.name === request.view);
+	const view = mapOf(views[position]);
+	if (!file || !view) {
+		return { refused: 'view-gone' };
+	}
+	const held = mapOf((listOf(file.quickFilters) ?? []).find((definition) => sameCaption(mapOf(definition)?.caption, request.caption)));
+	const criteria = held?.criteria;
+	// What the reader takes as criteria: an expression with something in it, or a group with something in it.
+	if (!held || !(typeof criteria === 'string' ? criteria.trim() !== '' : Object.keys(mapOf(criteria) ?? {}).length > 0)) {
+		return { refused: 'not-defined' };
+	}
+	const before = view.filters;
+	// What the view requires so far: the conditions of a filter that requires all of them, or its filter as one condition, when it asks anything.
+	const required = requiredBy(before) ?? (criteriaOf(before) === undefined ? [] : [before]);
+	const filters = { and: [...required, copyOf(criteria)] };
+	// The filter stays where it was among the keys of the view; a view that had none gets it where Bases writes one, after the name.
+	const entries = Object.entries(view).flatMap(([key, value]): [string, unknown][] => {
+		if (key === 'filters') {
+			return [[key, filters]];
+		}
+		return key === 'name' && !('filters' in view) ? [[key, value], ['filters', filters]] : [[key, value]];
+	});
+	return {
+		caption: String(held.caption).trim(),
+		at: required.length,
+		before,
+		base: { ...file, views: views.map((other, at) => (at === position ? Object.fromEntries(entries) : other)) },
+	};
+}
+
 /**
  * The caption, as the base spells it, of the quick filter a base already defines with a caption,
  * whatever its capitals; nothing when it defines none. This is what saving with that caption would
@@ -234,6 +296,16 @@ function same(one: unknown, other: unknown): boolean {
 		return !!map && !!otherMap && keys.length === Object.keys(otherMap).length && keys.every((key) => key in otherMap && same(map[key], otherMap[key]));
 	}
 	return one === other;
+}
+
+/** A value read from a file, once more: lists and maps of its own, holding the same. Nothing of it is shared with the value given. */
+function copyOf(value: unknown): unknown {
+	const list = listOf(value);
+	if (list) {
+		return list.map(copyOf);
+	}
+	const map = mapOf(value);
+	return map ? Object.fromEntries(Object.entries(map).map(([key, held]) => [key, copyOf(held)])) : value;
 }
 
 /** A value read from a file, as a map of keys to values; nothing when it is not a map. */

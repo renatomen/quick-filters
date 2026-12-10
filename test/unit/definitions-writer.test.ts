@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { captionTaken, savableOf, withFilterSaved } from '../../src/definitions/writer';
+import { captionTaken, savableOf, withCriteriaCopied, withFilterSaved } from '../../src/definitions/writer';
 
 const tagged = 'file.hasTag("project")';
 const high = 'priority == "high"';
@@ -479,5 +479,100 @@ describe('what saving the filter of a view leaves alone', () => {
 		};
 		expect(JSON.stringify((saved as { base: unknown }).base)).toBe(JSON.stringify(expected));
 		expect((saved as { base: { filters: unknown } }).base.filters).toBe(base.filters);
+	});
+});
+
+describe('editing a quick filter: a copy of its criteria put into the filter of a view', () => {
+	const either = { or: [tagged, high] };
+	const defining = (view: Record<string, unknown>): Record<string, unknown> => ({
+		quickFilters: [
+			{ caption: 'Project', criteria: tagged },
+			{ caption: 'Either', criteria: either, note: 'kept' },
+		],
+		views: [{ type: 'table', name: 'Other', filters: high }, view],
+	});
+	const viewAfter = (copied: unknown): Record<string, unknown> => (copied as { base: { views: Record<string, unknown>[] } }).base.views[1] ?? {};
+
+	it('should give a view with no filter the copy as the one condition it requires, where Bases writes the filter of a view', () => {
+		const base = defining({ type: 'table', name: 'Everything', order: ['file.name'], quickFilters: [{ caption: 'Project', pinned: true }] });
+
+		const copied = withCriteriaCopied(base, { view: 'Everything', caption: 'Project' });
+
+		expect(copied).toEqual({
+			caption: 'Project',
+			at: 0,
+			before: undefined,
+			base: defining({ type: 'table', name: 'Everything', filters: { and: [tagged] }, order: ['file.name'], quickFilters: [{ caption: 'Project', pinned: true }] }),
+		});
+		expect(Object.keys(viewAfter(copied))).toEqual(['type', 'name', 'filters', 'order', 'quickFilters']);
+	});
+
+	it('should count a filter that asks nothing as no filter, and remember it as it was', () => {
+		for (const nothing of [null, '', '  ', { and: [] }]) {
+			const copied = withCriteriaCopied(defining({ type: 'table', name: 'Everything', filters: nothing, limit: 5 }), { view: 'Everything', caption: 'Project' });
+
+			expect(copied).toMatchObject({ at: 0, before: nothing });
+			expect(viewAfter(copied)).toEqual({ type: 'table', name: 'Everything', filters: { and: [tagged] }, limit: 5 });
+		}
+	});
+
+	it('should add the copy after the conditions of a filter that requires all of its conditions', () => {
+		const copied = withCriteriaCopied(defining({ type: 'table', name: 'Everything', filters: { and: [high, 'status == "open"'] }, limit: 5 }), { view: 'Everything', caption: 'Project' });
+
+		expect(copied).toMatchObject({ at: 2, before: { and: [high, 'status == "open"'] } });
+		expect(viewAfter(copied)).toEqual({ type: 'table', name: 'Everything', filters: { and: [high, 'status == "open"', tagged] }, limit: 5 });
+		expect(withCriteriaCopied(defining({ type: 'table', name: 'Everything', filters: { and: [high] } }), { view: 'Everything', caption: 'Project' })).toMatchObject({ at: 1 });
+	});
+
+	it('should have any other filter become all of what it was and the copy', () => {
+		for (const filter of [high, { or: [high, 'status == "open"'] }, { not: [high] }, { and: [high], or: [tagged] }]) {
+			const copied = withCriteriaCopied(defining({ type: 'table', name: 'Everything', filters: filter }), { view: 'Everything', caption: 'Project' });
+
+			expect(copied).toMatchObject({ at: 1, before: filter });
+			expect(viewAfter(copied).filters).toEqual({ and: [filter, tagged] });
+		}
+	});
+
+	it('should copy criteria that are a group, and leave the quick filter what it was', () => {
+		const base = defining({ type: 'table', name: 'Everything', filters: { and: [high] } });
+
+		const copied = withCriteriaCopied(base, { view: 'Everything', caption: 'Either' });
+
+		const filters = viewAfter(copied).filters as { and: unknown[] };
+		expect(filters).toEqual({ and: [high, either] });
+		// A copy: what is changed in the view is not the criteria of the quick filter, and a file names nothing twice.
+		expect(filters.and[1]).not.toBe(either);
+		expect((copied as { base: { quickFilters: unknown[] } }).base.quickFilters).toEqual(base.quickFilters);
+	});
+
+	it('should find the quick filter whatever the capitals of the caption, and answer with the caption as the base spells it', () => {
+		const copied = withCriteriaCopied(defining({ type: 'table', name: 'Everything' }), { view: 'Everything', caption: ' project ' });
+
+		expect(copied).toMatchObject({ caption: 'Project', at: 0 });
+	});
+
+	it('should refuse when the base has no such view, or defines no such quick filter with criteria to copy', () => {
+		const base = defining({ type: 'table', name: 'Everything' });
+
+		expect(withCriteriaCopied(base, { view: 'Gone', caption: 'Project' })).toEqual({ refused: 'view-gone' });
+		expect(withCriteriaCopied(null, { view: 'Everything', caption: 'Project' })).toEqual({ refused: 'view-gone' });
+		expect(withCriteriaCopied(base, { view: 'Everything', caption: 'High' })).toEqual({ refused: 'not-defined' });
+		expect(withCriteriaCopied({ quickFilters: 'Project', views: [{ type: 'table', name: 'Everything' }] }, { view: 'Everything', caption: 'Project' })).toEqual({ refused: 'not-defined' });
+		for (const criteria of [undefined, null, '', '  ', {}, [tagged], 7]) {
+			const without = { quickFilters: [{ caption: 'Project', criteria }], views: [{ type: 'table', name: 'Everything' }] };
+			expect(withCriteriaCopied(without, { view: 'Everything', caption: 'Project' })).toEqual({ refused: 'not-defined' });
+		}
+	});
+
+	it('should leave what it was given as it was, and everything else in the base as it was given, in its order', () => {
+		const base = { filters: 'file.ext == "md"', formulas: { letters: 'file.name.length' }, somethingElse: { kept: true }, ...defining({ type: 'table', name: 'Everything', filters: high }) };
+		const before = structuredClone(base);
+
+		const copied = withCriteriaCopied(base, { view: 'Everything', caption: 'Project' });
+
+		expect(base).toEqual(before);
+		expect(JSON.stringify((copied as { base: unknown }).base)).toEqual(
+			JSON.stringify({ ...before, views: [{ type: 'table', name: 'Other', filters: high }, { type: 'table', name: 'Everything', filters: { and: [high, tagged] } }] }),
+		);
 	});
 });
