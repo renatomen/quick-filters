@@ -107,4 +107,28 @@ describe('The quick filters that are switched on in a view', () => {
 		await bases.view('Restarted', 'Everything').shouldShow('Alpha');
 		await quickFilters.inView('Restarted', 'Everything').shouldShowAsOn('Project');
 	});
+
+	it('should forget a switch, and say nothing, once the view no longer offers its quick filter', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('Withdrawn', {
+			quickFilters: [project],
+			views: [{ name: 'Everything', offers: offeringProject }],
+		});
+		await quickFilters.inView('Withdrawn', 'Everything').switchOn('Project');
+		await bases.view('Withdrawn', 'Everything').shouldShow('Alpha');
+		await bases.close('Withdrawn');
+
+		await bases.base('Withdrawn').writeFile({ quickFilters: [project], views: [{ name: 'Everything' }] });
+		await bases.view('Withdrawn', 'Everything').shouldGoOnShowing('Alpha', 'Beta');
+		await bases.base('Withdrawn').shouldShowNoProblem();
+		await bases.close('Withdrawn');
+		await bases.base('Withdrawn').writeFile({
+			quickFilters: [project],
+			views: [{ name: 'Everything', offers: offeringProject }],
+		});
+
+		await bases.view('Withdrawn', 'Everything').shouldGoOnShowing('Alpha', 'Beta');
+		await quickFilters.inView('Withdrawn', 'Everything').shouldNotShowAsOn('Project');
+	});
 });

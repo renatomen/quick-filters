@@ -18,6 +18,12 @@ import { steadily } from './steadily';
  */
 const SAVE_WINDOW_MS = 4000;
 
+/**
+ * How long a view is watched for notes going from it after it came on screen. A remembered switch
+ * narrows a view within a tenth of a second of that, so a view still whole after this time stays whole.
+ */
+const NARROWING_WINDOW_MS = 1000;
+
 /** What a base is to hold: either one plain view by name, or its views spelled out. */
 type NewBase = Omit<BaseDescription, 'views'> & ({ view: string } | { views: ViewDescription[] });
 
@@ -86,6 +92,11 @@ export const bases = {
 				};
 			},
 
+			/** Obsidian shows nothing that has gone wrong with the base, in its tab or as a notice, right now. */
+			async shouldShowNoProblem(): Promise<void> {
+				assert.deepEqual(await obsidian.problemsShownWith(name), [], `Obsidian shows a problem with the base "${name}"`);
+			},
+
 			async shouldHaveViews(...views: string[]): Promise<void> {
 				await eventually(async () => {
 					const stored = await obsidian.storedBase(name);
@@ -134,6 +145,15 @@ export const bases = {
 						`The view "${view}" of the base "${base}" does not show the expected notes`,
 					);
 				});
+			},
+
+			/** The view shows these notes, and goes on showing every one of them: nothing narrows it a moment later. */
+			async shouldGoOnShowing(...notes: string[]): Promise<void> {
+				await this.shouldShow(...notes);
+				await steadily(async () => {
+					const shown = await obsidian.notesShownIn(base, view);
+					assert.deepEqual([...shown].sort(), [...notes].sort(), `The view "${view}" of the base "${base}" did not go on showing its notes`);
+				}, NARROWING_WINDOW_MS);
 			},
 
 			/** The view shows exactly this many notes, every one of them among the given notes. */

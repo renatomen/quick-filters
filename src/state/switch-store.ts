@@ -47,6 +47,22 @@ export class SwitchStore {
 		switches.set(key, views);
 		this.storage.write(documentOf(switches));
 	}
+
+	/**
+	 * Forgets, for a view of a place, every switch whose quick filter is not among the captions
+	 * given: the ones the view offers now. A switch forgotten this way stays off when its quick
+	 * filter is offered again.
+	 */
+	keepOnly(place: Place, view: string, offered: string[]): void {
+		const switches = switchesIn(this.storage.read());
+		const views = switches.get(placeKey(place));
+		const on = views?.get(view) ?? [];
+		const stillOffered = on.filter((caption) => offered.includes(caption));
+		if (views && stillOffered.length < on.length) {
+			views.set(view, stillOffered);
+			this.storage.write(documentOf(switches));
+		}
+	}
 }
 
 /**

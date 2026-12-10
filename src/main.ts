@@ -52,6 +52,12 @@ export default class QuickFiltersPlugin extends Plugin {
 			return;
 		}
 		const offered = readOffered(base, viewName);
+		// A switch for a quick filter the view has stopped offering is forgotten for good, and nothing is said about it.
+		this.switches.keepOnly(
+			place,
+			viewName,
+			offered.map(({ caption }) => caption),
+		);
 		const show = drawToggles(host, offered, ({ caption }) => {
 			this.switches.flip(place, viewName, caption);
 			this.followSwitches(place, viewName);
