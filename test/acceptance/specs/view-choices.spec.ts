@@ -15,6 +15,7 @@ describe('The quick filters a view chooses to offer', () => {
 
 	const project = { caption: 'Project', criteria: 'file.hasTag("project")' };
 	const high = { caption: 'High', criteria: 'priority == "high"' };
+	const low = { caption: 'Low', criteria: 'priority == "low"' };
 
 	// AE9
 	it('should offer a view only the quick filters it has opted into', async () => {
@@ -132,6 +133,60 @@ describe('The quick filters a view chooses to offer', () => {
 			await places.tab('Ringed').workOutItsNotesAgain();
 			await quickFilters.inView('Ringed', 'Everything').shouldShowAsOn('Project');
 			await quickFilters.inView('Ringed', 'Everything').shouldShowThatTheKeyboardIsOn('Project');
+		});
+
+		it('should have a toggle each, in the order the view lists them, with none for a quick filter that is offered but not pinned', async () => {
+			await bases.create('Some pinned', {
+				quickFilters: [project, high, low],
+				views: [
+					{
+						name: 'Everything',
+						offers: [
+							{ caption: 'Low', pinned: true },
+							{ caption: 'High', pinned: false },
+							{ caption: 'Project', pinned: true },
+						],
+					},
+				],
+			});
+
+			await bases.open('Some pinned');
+
+			await quickFilters.inView('Some pinned', 'Everything').shouldShowTogglesFor('Low', 'Project');
+		});
+
+		it('should not narrow a view by a quick filter that was switched on there and is no longer pinned, until it is pinned again', async () => {
+			const offering = (projectPinned: boolean) => ({
+				quickFilters: [project, high],
+				views: [
+					{
+						name: 'Everything',
+						offers: [
+							{ caption: 'Project', pinned: projectPinned },
+							{ caption: 'High', pinned: true },
+						],
+					},
+				],
+			});
+			await notes.createTagged('Alpha', 'project');
+			await notes.create('Beta');
+			await bases.create('Unpinned later', offering(true));
+			await quickFilters.inView('Unpinned later', 'Everything').switchOn('Project');
+			await bases.view('Unpinned later', 'Everything').shouldShow('Alpha');
+			await bases.close('Unpinned later');
+
+			// As someone who edits the file of the base by hand does, or a device that syncs it.
+			await bases.base('Unpinned later').writeFile(offering(false));
+
+			// Nothing in the view could show why it is narrowed, so it is not.
+			await bases.view('Unpinned later', 'Everything').shouldGoOnShowing('Alpha', 'Beta');
+			await quickFilters.inView('Unpinned later', 'Everything').shouldShowTogglesFor('High');
+			await bases.base('Unpinned later').shouldShowNoProblem();
+			// The switch is still remembered: pinned again, the quick filter is on as it was left.
+			await bases.close('Unpinned later');
+			await bases.base('Unpinned later').writeFile(offering(true));
+			await bases.view('Unpinned later', 'Everything').shouldShow('Alpha');
+			await quickFilters.inView('Unpinned later', 'Everything').shouldShowAsOn('Project');
 		});
 	});
 });

@@ -95,7 +95,8 @@ export const quickFilters = {
 
 			/**
 			 * Whoever looks for quick filters in the view is offered these, in this order, and no other.
-			 * A view offers a quick filter by showing a toggle for it: that is the only way to find one so far.
+			 * A toggle is the only way to find a quick filter in a view so far, so this reads the toggles:
+			 * a quick filter the view offers without pinning it cannot be found there yet.
 			 */
 			async shouldOffer(...captions: string[]): Promise<void> {
 				await eventually(async () => {

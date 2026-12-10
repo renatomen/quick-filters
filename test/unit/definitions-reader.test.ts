@@ -51,9 +51,26 @@ describe('reading the quick filters a view of a base offers', () => {
 		],
 	};
 
-	it('should return the definitions of the quick filters the view offers, in the order the view lists them', () => {
-		expect(readOffered(base, 'Everything')).toEqual([high, project]);
-		expect(readOffered(base, 'Urgent')).toEqual([high]);
+	it('should return the definitions of the quick filters the view offers, in the order the view lists them, each with whether the view pins it', () => {
+		expect(readOffered(base, 'Everything')).toEqual([
+			{ ...high, pinned: true },
+			{ ...project, pinned: false },
+		]);
+		expect(readOffered(base, 'Urgent')).toEqual([{ ...high, pinned: true }]);
+	});
+
+	it('should take a quick filter as pinned only when the choice of the view says so in so many words', () => {
+		const choices = [
+			{ caption: 'Project', pinned: true },
+			{ caption: 'Project', pinned: false },
+			{ caption: 'Project' },
+			{ caption: 'Project', pinned: 'true' },
+			{ caption: 'Project', pinned: 1 },
+			{ caption: 'Project', pinned: null },
+		];
+		const handWritten = { quickFilters: [project], views: [{ type: 'table', name: 'Everything', quickFilters: choices }] };
+
+		expect(readOffered(handWritten, 'Everything').map(({ pinned }) => pinned)).toEqual([true, false, false, false, false, false]);
 	});
 
 	it('should leave out a quick filter the view offers but the base does not define', () => {
@@ -62,7 +79,7 @@ describe('reading the quick filters a view of a base offers', () => {
 			views: [{ type: 'table', name: 'Everything', quickFilters: [{ caption: 'Gone', pinned: true }, { caption: 'Project', pinned: true }] }],
 		};
 
-		expect(readOffered(offersUndefined, 'Everything')).toEqual([project]);
+		expect(readOffered(offersUndefined, 'Everything')).toEqual([{ ...project, pinned: true }]);
 	});
 
 	it('should return none for a view that offers none, and for a view the base does not have', () => {

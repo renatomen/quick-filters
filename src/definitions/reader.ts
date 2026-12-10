@@ -1,4 +1,4 @@
-import type { QuickFilterDefinition } from './model';
+import type { OfferedQuickFilter, QuickFilterDefinition } from './model';
 
 /**
  * Both readers take what a base file holds once parsed. A base may be written by hand,
@@ -20,15 +20,17 @@ export function readDefinitions(base: unknown): QuickFilterDefinition[] {
 /**
  * The quick filters a view of a base offers, in the order the view lists them: the `quickFilters`
  * list inside the view's own entry names them by caption. A caption the base does not define is left out.
+ * A quick filter is pinned when its entry there says `pinned: true`, and not pinned otherwise.
  */
-export function readOffered(base: unknown, viewName: string): QuickFilterDefinition[] {
+export function readOffered(base: unknown, viewName: string): OfferedQuickFilter[] {
 	const definitions = readDefinitions(base);
 	const view = listAt(base, 'views').find((entry) => mapOf(entry).name === viewName);
-	const offered: QuickFilterDefinition[] = [];
+	const offered: OfferedQuickFilter[] = [];
 	for (const entry of listAt(view, 'quickFilters')) {
-		const definition = definitions.find(({ caption }) => caption === mapOf(entry).caption);
+		const { caption, pinned } = mapOf(entry);
+		const definition = definitions.find((candidate) => candidate.caption === caption);
 		if (definition) {
-			offered.push(definition);
+			offered.push({ ...definition, pinned: pinned === true });
 		}
 	}
 	return offered;
