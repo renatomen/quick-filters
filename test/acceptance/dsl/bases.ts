@@ -15,7 +15,7 @@ type NewBase = Omit<BaseDescription, 'views'> & ({ view: string } | { views: Vie
 
 async function write(name: string, base: NewBase): Promise<void> {
 	const views = 'views' in base ? base.views : [{ name: base.view }];
-	await obsidian.writeBase(name, { views, quickFilters: base.quickFilters });
+	await obsidian.writeBase(name, { views, quickFilters: base.quickFilters, formulas: base.formulas });
 }
 
 /** Waits until the file of a base holds an entry for a view, and until that entry meets a condition if one is given. */
@@ -77,6 +77,22 @@ export const bases = {
 						`The view "${view}" of the base "${base}" does not show the expected notes`,
 					);
 				});
+			},
+
+			/** Criteria as a quick filter would hold them, judged by Bases itself against the notes the open view holds. */
+			criteria(criteria: string) {
+				return {
+					async shouldBeMetBy(...notes: string[]): Promise<void> {
+						await eventually(async () => {
+							const met = await obsidian.notesMeeting(base, view, criteria);
+							assert.deepEqual(
+								[...met].sort(),
+								[...notes].sort(),
+								`Bases does not find the criteria ${criteria} met by the expected notes of the view "${view}" of the base "${base}"`,
+							);
+						});
+					},
+				};
 			},
 
 			/** Sorts the view through Bases, and waits until Bases has saved the base with the new order. */

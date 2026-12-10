@@ -1,3 +1,6 @@
+/** The properties of a note, by name. */
+export type NoteProperties = Record<string, string | number>;
+
 /** A quick filter as a base defines it: a caption and the criteria a note must meet. */
 export interface QuickFilterDefinition {
 	caption: string;
@@ -19,6 +22,8 @@ export interface BaseDescription {
 	views: ViewDescription[];
 	/** The quick filters it defines. */
 	quickFilters?: QuickFilterDefinition[];
+	/** Its formulas, by name, in Bases' formula syntax. */
+	formulas?: Record<string, string>;
 }
 
 export interface ViewDescription {
@@ -56,8 +61,8 @@ export interface ObsidianDriver {
 	/** Switches the quick filters plugin off, as on a device that does not have it. */
 	switchOffQuickFilters(): Promise<void>;
 
-	/** Creates an empty note. */
-	createNote(name: string): Promise<void>;
+	/** Creates a note with no text, with the given properties if any. */
+	createNote(name: string, properties?: NoteProperties): Promise<void>;
 
 	/**
 	 * Writes the file of a base, creating the base when it does not exist yet.
@@ -67,6 +72,12 @@ export interface ObsidianDriver {
 
 	/** The names of the notes a view of a base shows right now. */
 	notesShownIn(base: string, view: string): Promise<string[]>;
+
+	/**
+	 * The names of the notes of an open view that meet the criteria, judged by Bases' own
+	 * evaluator against the entries the view holds right now.
+	 */
+	notesMeeting(base: string, view: string, criteria: string): Promise<string[]>;
 
 	/** Sorts a view by note name, using Bases' own sort control. */
 	sortViewByNoteName(base: string, view: string): Promise<void>;

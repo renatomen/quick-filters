@@ -51,3 +51,19 @@ The key name is a proposal; the plan does not fix it. Constraints found so far a
 - **Probed by hand, not in a specification:** a write that lands inside the two seconds between a change through Bases and its save wins: the file kept the written content and the unsaved change through Bases (a sort) was lost.
 - **Source:** a base tab is a text file view; on a file change it parses the file again and hands the controller a new query object. An embedded base listens for the vault's modify event on its file and does the same.
 - **Means for KTD8:** authoring can write the base with `vault.process` while the base is open; Bases picks the change up and does not overwrite it later from a stale copy. A view handle must not hold on to a query object across a file change.
+
+## U2.5 Bases' own evaluator judges hand-written criteria against a live view's entries
+
+- **Done:** a base with a formula (`isCheap: price < 3`) was open in a tab, its view holding two notes. Three hand-written expressions were turned into filters by Bases' own parser and tested against the entries the live controller holds: `kind == "project"`, `formula.isCheap`, and `this.file.basename.contains(file.basename)`.
+- **Result on 1.15.1:** each expression was met by exactly the expected note. The evaluator works on a live view; the formula resolved against the base's formulas and `this` against the view's current file. The probe only parses and tests; it does not write the base or re-run the view.
+- **How it is reached** (all undocumented):
+
+  ```js
+  const Query = controller.query.constructor;                  // class of the parsed base
+  const filter = Query.parse({ filters: criteria }).filters;   // criteria: a string, or { and | or | not: [...] }
+  for (const [file, entry] of controller.results) filter.test(entry);   // true or false
+  ```
+
+  `controller.results` is a `Map` from file to entry, holding what the base's and the view's own filters let through. An entry carries its context (`entry.ctx`), which holds the base's formulas and the current file, so a filter built apart from the query still sees both.
+- **Source:** the entries the controller passes to `applySearchQuery(entries, order)` are these same entry objects, so the same `filter.test(entry)` can run inside a wrapper of that step. `Query.parse` adds a default view when given none, which is harmless here; with empty criteria it returns no `filters` at all. In a tab of its own the current file follows the active file (the base itself while its tab is active) unless the tab is pinned or linked; a change of current file re-runs the query.
+- **Means for KTD1:** the primary route's evaluator exists and works on a live view. U3 can evaluate quick filter criteria with it inside the pre-sort search step.

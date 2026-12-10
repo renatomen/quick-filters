@@ -117,4 +117,31 @@ describe('Bases, with quick filters switched off', () => {
 			await bases.view('Written while open', 'Everything').shouldShow('Written first');
 		});
 	});
+
+	describe('criteria judged by Bases itself, against the notes of an open view', () => {
+		const board = bases.view('Board for Judged alpha', 'Everything');
+
+		before(async () => {
+			await notes.create('Judged alpha', { kind: 'project', price: 5 });
+			await notes.create('Judged beta', { kind: 'area', price: 2 });
+			await bases.create('Board for Judged alpha', {
+				formulas: { isCheap: 'price < 3' },
+				views: [{ name: 'Everything', filter: 'file.name.contains("Judged")' }],
+			});
+			await board.shouldShow('Judged alpha', 'Judged beta');
+		});
+
+		it('should tell which notes meet criteria on a property', async () => {
+			await board.criteria('kind == "project"').shouldBeMetBy('Judged alpha');
+		});
+
+		it('should tell which notes meet criteria that use a formula of the base', async () => {
+			await board.criteria('formula.isCheap').shouldBeMetBy('Judged beta');
+		});
+
+		it('should tell which notes meet criteria that refer to the current file', async () => {
+			// In a tab of its own, the current file of a base is the base.
+			await board.criteria('this.file.basename.contains(file.basename)').shouldBeMetBy('Judged alpha');
+		});
+	});
 });

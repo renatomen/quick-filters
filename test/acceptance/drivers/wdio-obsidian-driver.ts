@@ -1,8 +1,10 @@
 import { browser } from '@wdio/globals';
+import type { TFile } from 'obsidian';
 import { obsidianPage } from 'wdio-obsidian-service';
 import type {
 	BaseDescription,
 	Layout,
+	NoteProperties,
 	ObsidianDriver,
 	OfferedQuickFilter,
 	QuickFilterDefinition,
@@ -21,6 +23,7 @@ const CONTROL_TIMEOUT_MS = 3000;
 interface BaseFile {
 	/** Top-level section: the quick filters the base defines. */
 	quickFilters?: QuickFilterDefinition[];
+	formulas?: Record<string, string>;
 	views?: BaseFileView[];
 }
 
@@ -32,6 +35,30 @@ interface BaseFileView {
 	/** Inside a view entry: the quick filters the view offers. */
 	quickFilters?: OfferedQuickFilter[];
 }
+
+/**
+ * The undocumented parts of Bases this driver reaches into, under the names Obsidian 1.15.1 gives them.
+ * A base tab keeps its controller in `controller`.
+ */
+interface BasesController {
+	/** The name of the view the controller shows. */
+	viewName: string;
+	/** The parsed base; replaced whenever the file changes. */
+	query: object | null;
+	/** The files the base's and the view's own filters let through, each with the entry expressions are evaluated against. */
+	results: Map<TFile, BasesEntry>;
+}
+
+/** The class of a parsed base. Its parser also turns a filter in file syntax into a filter Bases can evaluate. */
+interface BasesQueryClass {
+	parse(file: { filters: string }): { filters: BasesFilter };
+}
+
+interface BasesFilter {
+	test(entry: BasesEntry): boolean;
+}
+
+type BasesEntry = object;
 
 /** The icon Bases shows for each layout; labels follow the system language, icons do not. */
 const LAYOUT_ICON: Record<Layout, string> = {
@@ -74,14 +101,19 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		}
 	}
 
-	async createNote(name: string): Promise<void> {
-		await obsidianPage.write(notePath(name), '');
+	async createNote(name: string, properties: NoteProperties = {}): Promise<void> {
+		const text = await browser.executeObsidian(
+			({ obsidian }, data) => (Object.keys(data).length > 0 ? `---\n${obsidian.stringifyYaml(data)}---\n` : ''),
+			properties,
+		);
+		await obsidianPage.write(notePath(name), text);
 	}
 
 	async writeBase(name: string, base: BaseDescription): Promise<void> {
 		// The table layout with no column choice shows one column, the file name.
 		const file: BaseFile = {
 			...(base.quickFilters ? { quickFilters: base.quickFilters } : {}),
+			...(base.formulas ? { formulas: base.formulas } : {}),
 			views: base.views.map(({ name: viewName, filter, offers }) => ({
 				type: 'table',
 				name: viewName,
@@ -127,8 +159,38 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		if (shownFiles === null) {
 			throw new Error(`The view "${view}" of the base "${base}" is not on screen.`);
 		}
-		// A base lists files of every kind, itself included; only notes are reported.
-		return shownFiles.filter((file) => file.endsWith('.md')).map((file) => file.slice(file.lastIndexOf('/') + 1, -'.md'.length));
+		return noteNames(shownFiles);
+	}
+
+	async notesMeeting(base: string, view: string, criteria: string): Promise<string[]> {
+		await this.showBase(base);
+
+		const met = await browser.executeObsidian(
+			({ app, obsidian }, viewName, expression) => {
+				const tab = app.workspace.getActiveViewOfType(obsidian.ItemView) as { controller?: BasesController } | null;
+				const controller = tab?.controller;
+				if (!controller?.query || controller.viewName !== viewName) {
+					return null;
+				}
+				// Bases' own evaluator: its parser turns the criteria into a filter, and the filter
+				// judges the very entries the live view holds, with the base's formulas and current file.
+				const filter = (controller.query.constructor as unknown as BasesQueryClass).parse({ filters: expression }).filters;
+				const files: string[] = [];
+				for (const [file, entry] of controller.results) {
+					if (filter.test(entry)) {
+						files.push(file.path);
+					}
+				}
+				return files;
+			},
+			view,
+			criteria,
+		);
+
+		if (met === null) {
+			throw new Error(`The view "${view}" of the base "${base}" is not on screen.`);
+		}
+		return noteNames(met);
 	}
 
 	async sortViewByNoteName(base: string, view: string): Promise<void> {
@@ -301,6 +363,11 @@ async function closeMenus(): Promise<void> {
 		},
 		{ timeout: CONTROL_TIMEOUT_MS, timeoutMsg: 'A menu of Bases stayed open.' },
 	);
+}
+
+/** A base lists files of every kind, itself included; only notes are reported, by name. */
+function noteNames(files: string[]): string[] {
+	return files.filter((file) => file.endsWith('.md')).map((file) => file.slice(file.lastIndexOf('/') + 1, -'.md'.length));
 }
 
 function notePath(name: string): string {
