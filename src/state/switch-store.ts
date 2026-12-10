@@ -1,4 +1,4 @@
-import { afterMove, names, placeKey, placeOf, type Place } from './place-key';
+import { afterMove, names, placeKey, placeOf, shows, type Place } from './place-key';
 
 /** The version of the layout of the switch document, as written today. */
 const VERSION = 1;
@@ -92,6 +92,37 @@ export class SwitchStore {
 		}
 	}
 
+	/**
+	 * Has the switches of a quick filter go with it when it is renamed in the file of its base: in
+	 * every view of every place that shows that base, in a tab or embedded in a note, the switch is
+	 * kept under the new caption, in the place the old one had among the ones that are on.
+	 */
+	renamed(base: string, from: string, to: string): void {
+		this.changeIn(base, (on) => (on.includes(from) ? unique(on.map((caption) => (caption === from ? to : caption))) : on));
+	}
+
+	/** Changes what is kept as on in every view of every place that shows the base of a file, and writes the document when that changed anything. */
+	private changeIn(base: string, change: (on: string[]) => string[]): void {
+		const switches = switchesIn(this.storage.read());
+		let changed = false;
+		for (const [key, views] of switches) {
+			const place = placeOf(key);
+			if (!place || !shows(place, base)) {
+				continue;
+			}
+			for (const [view, on] of views) {
+				const now = change(on);
+				if (now !== on) {
+					views.set(view, now);
+					changed = true;
+				}
+			}
+		}
+		if (changed) {
+			this.storage.write(documentOf(switches));
+		}
+	}
+
 	/** Forgets the switches of every place that is known by a file, once the file is deleted. */
 	deleted(path: string): void {
 		const switches = switchesIn(this.storage.read());
@@ -133,6 +164,11 @@ function switchesIn(kept: unknown): Switches {
 		switches.set(place, views);
 	}
 	return switches;
+}
+
+/** Captions, each once, where it came first. */
+function unique(captions: string[]): string[] {
+	return captions.filter((caption, at) => captions.indexOf(caption) === at);
 }
 
 /** The switches as the document a device keeps. A view may have any name, so none is set as a property by assignment. */

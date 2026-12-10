@@ -77,3 +77,8 @@ export function names(place: Place, path: string): boolean {
 			return place.note === path;
 	}
 }
+
+/** Whether a place shows the base a file holds: in a tab of its own, or embedded in a note. A base written in a note is no file. */
+export function shows(place: Place, base: string): boolean {
+	return place.kind !== 'written' && place.base === base;
+}

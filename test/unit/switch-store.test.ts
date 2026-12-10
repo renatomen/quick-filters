@@ -274,3 +274,67 @@ describe('a quick filter that is switched on because it was just made in a view'
 		expect(onThisDevice.writes).toBe(0);
 	});
 });
+
+describe('the switches of a quick filter that is renamed in its base', () => {
+	const projects: Place = { kind: 'tab', base: 'Projects.base' };
+	const tasks: Place = { kind: 'tab', base: 'Tasks.base' };
+	const embedded: Place = { kind: 'embed', note: 'Home.md', base: 'Projects.base' };
+	const written: Place = { kind: 'written', note: 'Projects.base', block: 0 };
+
+	it('should be kept under the new caption, in the place it had among the ones that are on, in every view of the base', () => {
+		const onThisDevice = device();
+		const store = new SwitchStore(onThisDevice);
+		for (const caption of ['High', 'Project', 'Urgent']) {
+			store.flip(projects, 'Everything', caption);
+		}
+		store.flip(projects, 'Mine', 'Project');
+		store.flip(projects, 'Others', 'High');
+
+		store.renamed('Projects.base', 'Project', 'Projects');
+
+		expect(store.switchedOn(projects, 'Everything')).toEqual(['High', 'Projects', 'Urgent']);
+		expect(store.switchedOn(projects, 'Mine')).toEqual(['Projects']);
+		expect(store.switchedOn(projects, 'Others')).toEqual(['High']);
+		expect(new SwitchStore(onThisDevice).switchedOn(projects, 'Mine')).toEqual(['Projects']);
+		expect(JSON.stringify(onThisDevice.kept)).not.toContain('"Project"');
+	});
+
+	it('should follow wherever the base is embedded, and nowhere a base of another file is shown', () => {
+		const store = new SwitchStore(device());
+		for (const place of [projects, tasks, embedded, written]) {
+			store.flip(place, 'Everything', 'Project');
+		}
+
+		store.renamed('Projects.base', 'Project', 'Projects');
+
+		expect(store.switchedOn(projects, 'Everything')).toEqual(['Projects']);
+		expect(store.switchedOn(embedded, 'Everything')).toEqual(['Projects']);
+		expect(store.switchedOn(tasks, 'Everything')).toEqual(['Project']);
+		// A base written in a note is no file of its own: the note of that path is another thing.
+		expect(store.switchedOn(written, 'Everything')).toEqual(['Project']);
+	});
+
+	it('should be one switch where the new caption was kept as on already', () => {
+		const store = new SwitchStore(device());
+		for (const caption of ['Projects', 'Project', 'High']) {
+			store.flip(projects, 'Everything', caption);
+		}
+
+		store.renamed('Projects.base', 'Project', 'Projects');
+
+		expect(store.switchedOn(projects, 'Everything')).toEqual(['Projects', 'High']);
+	});
+
+	it('should stay as they are, with nothing written to the device, where the quick filter is not on', () => {
+		const onThisDevice = device();
+		const store = new SwitchStore(onThisDevice);
+		store.flip(projects, 'Everything', 'High');
+		store.flip(tasks, 'Everything', 'Project');
+		onThisDevice.writes = 0;
+
+		store.renamed('Projects.base', 'Project', 'Projects');
+
+		expect(store.switchedOn(projects, 'Everything')).toEqual(['High']);
+		expect(onThisDevice.writes).toBe(0);
+	});
+});
