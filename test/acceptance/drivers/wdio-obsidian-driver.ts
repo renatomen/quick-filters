@@ -928,6 +928,21 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		return (await toggle.getAttribute('aria-pressed')) === 'true';
 	}
 
+	async quickFilterMarkedAsOn(base: string, view: string, caption: string): Promise<boolean> {
+		await this.showView(base, view);
+		// The mark is a sign of its own inside the toggle, in front of the caption. It counts when it is
+		// drawn and takes room there; a toggle that is not on holds it without drawing it.
+		const marked = await browser.execute((xpath) => {
+			const toggle = document.evaluate(xpath, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE).singleNodeValue as Element | null;
+			const mark = toggle?.querySelector<HTMLElement>('.quick-filters-toggle-mark');
+			return toggle && !!mark && mark.isShown() && mark.getBoundingClientRect().width > 0;
+		}, toggleOf(caption));
+		if (marked === null) {
+			throw new Error(`The view "${view}" of the base "${base}" shows no toggle for the quick filter "${caption}".`);
+		}
+		return marked;
+	}
+
 	async quickFilterShownAsDisabled(base: string, view: string, caption: string): Promise<boolean> {
 		await this.showView(base, view);
 		// A toggle that cannot be switched says so to assistive technology; Obsidian draws such a button faded.

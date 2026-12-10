@@ -1,3 +1,4 @@
+import { setIcon } from 'obsidian';
 import type { ViewState } from '../bases/capability';
 import type { ToggleHost } from '../bases/toolbar-host';
 import type { QuickFilterDefinition } from '../definitions/model';
@@ -43,9 +44,12 @@ export function drawToggles(
 	const toggles = quickFilters.map((quickFilter) => {
 		const toggle = host.toggles.createEl('button', {
 			cls: 'quick-filters-toggle',
-			text: quickFilter.caption,
 			attr: { 'aria-pressed': 'false' },
 		});
+		// The mark of on, in front of the caption: the styles draw it on a toggle that says it is pressed,
+		// so that on is not told by colour alone. Assistive technology is told by the pressed state, not by the mark.
+		setIcon(toggle.createSpan({ cls: 'quick-filters-toggle-mark', attr: { 'aria-hidden': 'true' } }), 'check');
+		toggle.appendText(quickFilter.caption);
 		toggle.addEventListener('click', () => {
 			if (toggle.getAttribute('aria-disabled') !== 'true') {
 				onClick(quickFilter);

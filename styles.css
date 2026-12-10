@@ -28,6 +28,18 @@
 	background-color: var(--interactive-accent-hover);
 }
 
+/* The check mark of a toggle. It is drawn only on a toggle that is on: on is told by more than colour. */
+.quick-filters-toggle-mark {
+	display: none;
+	margin-inline-end: var(--size-2-2);
+	--icon-size: var(--icon-xs);
+	--icon-stroke: var(--icon-xs-stroke-width);
+}
+
+.quick-filters-toggle[aria-pressed='true'] .quick-filters-toggle-mark {
+	display: inline-flex;
+}
+
 /* A toggle that is applying: its quick filter is switched on, and the notes are not known to be narrowed by it yet. */
 .quick-filters-toggle[aria-busy='true'] {
 	box-shadow: inset 0 0 0 var(--border-width) var(--interactive-accent);

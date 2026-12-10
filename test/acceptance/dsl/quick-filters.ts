@@ -142,6 +142,29 @@ export const quickFilters = {
 			},
 
 			/**
+			 * The toggle of the quick filter carries the mark of a quick filter that is on: a sign drawn
+			 * with its caption, which tells on from off to someone who cannot tell the colours apart.
+			 */
+			async shouldCarryTheMarkOfOn(caption: string): Promise<void> {
+				await eventually(async () => {
+					assert.ok(
+						await obsidian.quickFilterMarkedAsOn(base, view, caption),
+						`The view "${view}" of the base "${base}" does not mark the quick filter "${caption}" as on with more than colour`,
+					);
+				});
+			},
+
+			/** The toggle of the quick filter is there, and does not carry the mark of a quick filter that is on. */
+			async shouldNotCarryTheMarkOfOn(caption: string): Promise<void> {
+				await eventually(async () => {
+					assert.ok(
+						!(await obsidian.quickFilterMarkedAsOn(base, view, caption)),
+						`The view "${view}" of the base "${base}" marks the quick filter "${caption}" as on`,
+					);
+				});
+			},
+
+			/**
 			 * The toggle of the quick filter is drawn as applying: its quick filter is switched on, and
 			 * the notes are not known to be narrowed by it yet. It is not drawn as on, and not as disabled.
 			 */

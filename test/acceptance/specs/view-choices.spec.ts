@@ -103,5 +103,18 @@ describe('The quick filters a view chooses to offer', () => {
 			await bases.view('Keys only', 'Everything').shouldShow('Alpha');
 			await quickFilters.inView('Keys only', 'Everything').shouldShowAsOn('Project');
 		});
+
+		it('should be marked as on with more than colour', async () => {
+			await notes.createTagged('Alpha', 'project');
+			await notes.create('Beta');
+			await bases.create('Marked', pinningProjectOnly);
+			await bases.view('Marked', 'Everything').shouldShow('Alpha', 'Beta');
+			await quickFilters.inView('Marked', 'Everything').shouldNotCarryTheMarkOfOn('Project');
+
+			await quickFilters.inView('Marked', 'Everything').switchOn('Project');
+
+			await quickFilters.inView('Marked', 'Everything').shouldShowAsOn('Project');
+			await quickFilters.inView('Marked', 'Everything').shouldCarryTheMarkOfOn('Project');
+		});
 	});
 });
