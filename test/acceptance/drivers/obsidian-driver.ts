@@ -84,6 +84,8 @@ export interface BaseDescription {
 
 export interface ViewDescription {
 	name: string;
+	/** How the view lays out its notes; as a table when nothing is said. */
+	layout?: Layout;
 	/** The view's own filter, in Bases' filter syntax; without one the view lists every file in the vault. */
 	filter?: string;
 	/** The quick filters the view offers. */
@@ -224,6 +226,13 @@ export interface ObsidianDriver {
 
 	/** Changes the base on screen at a place to another of its views, through the list of views of Bases. */
 	switchView(place: Place, view: string): Promise<void>;
+
+	/**
+	 * Changes the base on screen at a place, which has to be in front, to another of its views with
+	 * key presses alone: Obsidian's command palette, its command that changes the view of a base, and
+	 * the name of the view. Clicks nothing and sets the keyboard nowhere.
+	 */
+	switchViewByKeyboard(place: Place, view: string): Promise<void>;
 
 	/**
 	 * Writes the file of a base, creating the base when it does not exist yet.

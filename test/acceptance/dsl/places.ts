@@ -111,6 +111,15 @@ function at(place: Place, description: string) {
 			await obsidian.switchView(place, view);
 		},
 
+		/**
+		 * Changes the base at the place, which is in front, to another of its views with the keyboard
+		 * alone, through Obsidian's command for it. Nothing is clicked, so the keyboard is afterwards
+		 * where Obsidian leaves it: where it was before the command was asked for.
+		 */
+		async switchToWithKeyboard(view: string): Promise<void> {
+			await obsidian.switchViewByKeyboard(place, view);
+		},
+
 		/** The latest drawing the place signalled was of the named view, holding exactly the given notes. */
 		async shouldHaveDrawn(view: string, ...notes: string[]): Promise<void> {
 			await eventually(async () => {

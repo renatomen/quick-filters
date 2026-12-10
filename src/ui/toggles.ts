@@ -33,12 +33,16 @@ export interface Toggles {
  * Draws one toggle for each quick filter, none shown as on, in place of whatever the host held
  * and said before. A click on a toggle that is not disabled is reported with its quick filter; what
  * is switched on is not kept here. The toggles are told what to show with what is returned.
+ *
+ * When one of the toggles the host held had the keyboard, the toggle drawn for the quick filter of
+ * the same caption has it afterwards; when none is drawn for it, the keyboard is left to Obsidian.
  */
 export function drawToggles(
 	host: ToggleHost,
 	quickFilters: QuickFilterDefinition[],
 	onClick: (quickFilter: QuickFilterDefinition) => void,
 ): Toggles {
+	const hadKeyboard = captionWithKeyboard(host);
 	host.toggles.empty();
 	host.words.empty();
 	const toggles = quickFilters.map((quickFilter) => {
@@ -55,8 +59,10 @@ export function drawToggles(
 				onClick(quickFilter);
 			}
 		});
+		captions.set(toggle, quickFilter.caption);
 		return { caption: quickFilter.caption, toggle };
 	});
+	toggles.find(({ caption }) => caption === hadKeyboard)?.toggle.focus();
 	let unavailable: HTMLElement | null = null;
 	return {
 		show(switchedOn, state) {
@@ -84,6 +90,16 @@ export function drawToggles(
 			}
 		},
 	};
+}
+
+/** The caption of the quick filter each toggle on screen was drawn for. */
+const captions = new WeakMap<Element, string>();
+
+/** The caption of the quick filter whose toggle in a host has the keyboard, when one of them has it. */
+function captionWithKeyboard(host: ToggleHost): string | undefined {
+	// The host may be in a window of its own, which has its own keyboard focus.
+	const active = host.toggles.doc.activeElement;
+	return active && host.toggles.contains(active) ? captions.get(active) : undefined;
 }
 
 /** How many times a view has started saying why quick filters are unavailable in it, wherever it is on screen. */

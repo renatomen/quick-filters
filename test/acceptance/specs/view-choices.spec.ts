@@ -220,5 +220,44 @@ describe('The quick filters a view chooses to offer', () => {
 			await quickFilters.inView('Three views', 'First').shouldShowAsOn('Project');
 			await bases.view('Three views', 'First').shouldShow('Alpha');
 		});
+
+		it('should keep the keyboard on the toggle of a quick filter when the base is changed, with the keyboard, to another view that pins it', async () => {
+			await bases.create('Keys across views', {
+				quickFilters: [project, high],
+				views: [
+					{ name: 'First', offers: [{ caption: 'Project', pinned: true }] },
+					{
+						name: 'Second',
+						offers: [
+							{ caption: 'High', pinned: true },
+							{ caption: 'Project', pinned: true },
+						],
+					},
+				],
+			});
+			await quickFilters.inView('Keys across views', 'First').switchWithKeyboard('Project');
+			await quickFilters.inView('Keys across views', 'First').shouldShowThatTheKeyboardIsOn('Project');
+
+			await places.tab('Keys across views').switchToWithKeyboard('Second');
+
+			await quickFilters.inView('Keys across views', 'Second').shouldShowTogglesFor('High', 'Project');
+			await quickFilters.inView('Keys across views', 'Second').shouldShowThatTheKeyboardIsOn('Project');
+		});
+
+		it('should keep the keyboard on the toggle of a quick filter when the file of the base changes underneath and its toggles are drawn again', async () => {
+			const laidOutAs = (layout: 'table' | 'cards', ...pinned: string[]) => ({
+				quickFilters: [project, high],
+				views: [{ name: 'Everything', layout, offers: pinned.map((caption) => ({ caption, pinned: true })) }],
+			});
+			await bases.create('Changed underneath', laidOutAs('table', 'Project'));
+			await quickFilters.inView('Changed underneath', 'Everything').switchWithKeyboard('Project');
+			await quickFilters.inView('Changed underneath', 'Everything').shouldShowThatTheKeyboardIsOn('Project');
+
+			// As a sync brings it from another device: the view laid out another way, and one more quick filter pinned.
+			await bases.base('Changed underneath').writeFile(laidOutAs('cards', 'High', 'Project'));
+
+			await quickFilters.inView('Changed underneath', 'Everything').shouldShowTogglesFor('High', 'Project');
+			await quickFilters.inView('Changed underneath', 'Everything').shouldShowThatTheKeyboardIsOn('Project');
+		});
 	});
 });

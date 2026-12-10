@@ -34,6 +34,7 @@ const CONTROL_KEY = '\uE009';
 const END_KEY = '\uE010';
 const SHIFT_KEY = '\uE008';
 const TAB_KEY = '\uE004';
+const ENTER_KEY = '\uE007';
 
 /** The most presses of a key spent on going to something with the keyboard: more stops than a toolbar of Bases has. */
 const MOST_KEY_PRESSES = 12;
@@ -470,6 +471,23 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		await control.click();
 		await click(rowOfView(view), `${where} has no view "${view}" to change to.`);
 		await closeMenus();
+	}
+
+	async switchViewByKeyboard(place: Place, view: string): Promise<void> {
+		const where = describePlace(place);
+		await this.onScreenAt(place);
+		// The command is typed by the name it goes by in the language Obsidian runs in.
+		const command = await browser.executeObsidian(({ app }) => {
+			const commands = (app as unknown as { commands: { findCommand(id: string): { name: string } | undefined } }).commands;
+			return commands.findCommand('bases:change-view')?.name ?? null;
+		});
+		if (command === null) {
+			throw new Error('Obsidian has no command that changes the view of a base.');
+		}
+		// Obsidian's hotkey for its command palette; the command then asks for the view in a list of its own.
+		await browser.keys([CONTROL_KEY, 'p']);
+		await chooseByKeyboard(command, `The command palette does not offer "${command}".`);
+		await chooseByKeyboard(view, `${where} has no view "${view}" to change to.`);
 	}
 
 	/** The position, in the page's memory, of the controller of the one base on screen at a place. */
@@ -1448,6 +1466,36 @@ async function click(selector: string, problem: string): Promise<void> {
 	await control.click();
 }
 
+/**
+ * Chooses from the list Obsidian has just opened over the window, with the keyboard alone: waits
+ * for an empty box to type in, types the words key by key, and presses Enter once the list offers,
+ * first of all, the thing that goes by those words. Fails with the given problem otherwise.
+ */
+async function chooseByKeyboard(words: string, problem: string): Promise<void> {
+	await browser.waitUntil(
+		() =>
+			browser.execute(() => {
+				const box = document.activeElement;
+				return box instanceof HTMLInputElement && box.matches('.prompt .prompt-input') && box.value === '';
+			}),
+		{ timeout: CONTROL_TIMEOUT_MS, timeoutMsg: 'Obsidian opened no list to choose from with the keyboard in it.' },
+	);
+	for (const key of words) {
+		await browser.keys(key);
+	}
+	// The list draws a name in pieces, without the colon and spaces between them, and may add a badge after it.
+	await browser.waitUntil(
+		() =>
+			browser.execute((wanted) => {
+				const lettersOf = (text: string): string => text.replace(/[^\p{L}\p{N}]/gu, '');
+				const first = document.querySelector('.prompt .suggestion-item.is-selected')?.textContent ?? '';
+				return lettersOf(first).startsWith(lettersOf(wanted));
+			}, words),
+		{ timeout: CONTROL_TIMEOUT_MS, timeoutMsg: problem },
+	);
+	await browser.keys(ENTER_KEY);
+}
+
 /** Whether the keyboard is on the toggle of a quick filter in the base in front: what a key pressed now would go to. */
 function keyboardIsOnToggle(caption: string): Promise<boolean> {
 	return browser.execute((xpath) => {
@@ -1524,8 +1572,8 @@ function baseFileOf(base: BaseDescription): BaseFile {
 		...(base.quickFilters ? { quickFilters: base.quickFilters } : {}),
 		...(base.formulas ? { formulas: base.formulas } : {}),
 		...(base.filter ? { filters: { and: [base.filter] } } : {}),
-		views: base.views.map(({ name, filter, offers, countsNotes, groupedBy, limit }) => ({
-			type: 'table',
+		views: base.views.map(({ name, layout, filter, offers, countsNotes, groupedBy, limit }) => ({
+			type: layout ?? 'table',
 			name,
 			...(filter ? { filters: { and: [filter] } } : {}),
 			...(limit ? { limit } : {}),
