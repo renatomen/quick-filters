@@ -43,6 +43,8 @@ interface BaseFileView {
 	name: string;
 	filters?: { and: string[] };
 	sort?: unknown[];
+	/** The summary the view shows below each column, by property: the name of one of Bases' summaries. */
+	summaries?: Record<string, string>;
 	/** Inside a view entry: the quick filters the view offers. */
 	quickFilters?: OfferedQuickFilter[];
 }
@@ -465,6 +467,24 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		return noteNames(shownFiles);
 	}
 
+	async resultCountShownIn(base: string, view: string): Promise<number> {
+		await this.showView(base, view);
+		// The second item of the toolbar of a base: a button whose label is the count with a word after it.
+		return numberShownIn(
+			`${ACTIVE_TAB} .bases-toolbar-result-count .text-button-label`,
+			`The view "${view}" of the base "${base}" shows no number of results.`,
+		);
+	}
+
+	async noteCountShownIn(base: string, view: string): Promise<number> {
+		await this.showView(base, view);
+		// The last row of the table holds the summaries of the whole view, one for each column.
+		return numberShownIn(
+			`${ACTIVE_TAB} .bases-view[data-view-name=${JSON.stringify(view)}] .bases-table-footer .summary-function-value`,
+			`The view "${view}" of the base "${base}" shows no count of its notes.`,
+		);
+	}
+
 	async problemsShownWith(base: string): Promise<string[]> {
 		await this.openBase(base);
 		// Bases reports a base it cannot read in an element of its own, which it shows in the place of
@@ -703,10 +723,11 @@ export class WdioObsidianDriver implements ObsidianDriver {
 				return;
 			}
 			// What another plugin might do: put a step of its own in the place of the one that applies
-			// the search, and have it work on every note of the view whatever it is given.
+			// the search, and have it work on every note of the view whatever it is given. The notes
+			// are read from the results one by one, which no narrowing of what Bases takes out can change.
 			const step = controller.applySearchQuery;
 			controller.applySearchQuery = function (this: BasesController, _entries: BasesEntry[], order: unknown) {
-				return step.call(this, Array.from(this.results.values()), order);
+				return step.call(this, Array.from(this.results, ([, entry]) => entry), order);
 			};
 		}, found);
 	}
@@ -776,6 +797,20 @@ async function click(selector: string, problem: string): Promise<void> {
 	await control.click();
 }
 
+/** The first number an element on screen shows; the words around a number follow the language of Obsidian. */
+async function numberShownIn(selector: string, problem: string): Promise<number> {
+	const shown = browser.$(selector);
+	if (!(await shown.isDisplayed())) {
+		throw new Error(problem);
+	}
+	const text = await shown.getText();
+	const digits = /\d+/.exec(text);
+	if (!digits) {
+		throw new Error(`${problem} It shows "${text}".`);
+	}
+	return Number(digits[0]);
+}
+
 /** The toggle of a quick filter: a button of the plugin, named by the caption, in the toolbar of the base in front. */
 function toggleOf(caption: string): string {
 	if (caption.includes('"')) {
@@ -829,10 +864,12 @@ function baseFileOf(base: BaseDescription): BaseFile {
 		...(base.quickFilters ? { quickFilters: base.quickFilters } : {}),
 		...(base.formulas ? { formulas: base.formulas } : {}),
 		...(base.filter ? { filters: { and: [base.filter] } } : {}),
-		views: base.views.map(({ name, filter, offers }) => ({
+		views: base.views.map(({ name, filter, offers, countsNotes }) => ({
 			type: 'table',
 			name,
 			...(filter ? { filters: { and: [filter] } } : {}),
+			// Every note has a name, so the number of names that are filled in is the number of notes.
+			...(countsNotes ? { summaries: { 'file.name': 'Filled' } } : {}),
 			...(offers ? { quickFilters: offers } : {}),
 		})),
 	};

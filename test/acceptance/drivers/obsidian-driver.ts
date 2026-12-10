@@ -78,6 +78,8 @@ export interface ViewDescription {
 	filter?: string;
 	/** The quick filters the view offers. */
 	offers?: OfferedQuickFilter[];
+	/** Whether the view counts its notes: it then shows, below them, how many they are. */
+	countsNotes?: boolean;
 }
 
 /** What a base file holds right now, as last saved. */
@@ -157,6 +159,12 @@ export interface ObsidianDriver {
 
 	/** The names of the notes a view of a base shows right now. */
 	notesShownIn(base: string, view: string): Promise<string[]>;
+
+	/** How many results a view of a base says it has, where Bases shows that for every view. */
+	resultCountShownIn(base: string, view: string): Promise<number>;
+
+	/** How many notes a view of a base that counts its notes says it has, below its notes. */
+	noteCountShownIn(base: string, view: string): Promise<number>;
 
 	/**
 	 * What Obsidian shows as gone wrong with a base in its tab: what Bases puts in the place of the

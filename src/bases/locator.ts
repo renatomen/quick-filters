@@ -99,7 +99,7 @@ function isController(candidate: unknown): candidate is BasesController {
 	const controller = candidate as Partial<BasesController> | null | undefined;
 	return (
 		!!controller &&
-		typeof controller.applySearchQuery === 'function' &&
+		typeof controller.requestNotifyView === 'function' &&
 		controller.results instanceof Map &&
 		// Elements are told by what is asked of them: one in another window of Obsidian is no HTMLElement of this one.
 		typeof controller.viewContainerEl?.closest === 'function' &&

@@ -13,30 +13,38 @@ export interface BasesController {
 	/** The parsed base, replaced whenever its file changes; null while there is none. */
 	query: BasesQuery | null;
 	/** The files the base's and the view's own filters let through, each with its entry. */
-	results: Map<TFile, BasesEntry>;
+	results: BasesResults;
 	/** The header of the place, which holds its toolbar. */
 	viewHeaderEl: HTMLElement;
 	/** The element the view is drawn in, below the header. */
 	viewContainerEl: HTMLElement;
 	/** Tells with "view-changed" that the place shows another view, another base, or none. */
 	events: Events;
-	/**
-	 * The step that applies the search box: it is given the entries of `results` and returns the ones
-	 * to show. Bases calls it each time it works out what to show, before it sorts, limits, groups
-	 * and summarises. It is a method of the class, shared by every controller.
-	 */
-	applySearchQuery: (entries: BasesEntry[], order: unknown) => BasesEntry[];
 	/** Has the place work out what to show again, shortly. */
 	requestNotifyView: () => void;
 	/** The view on screen, replaced by a new object when its layout changes; null while there is none. */
 	view: BasesLiveView | null;
 }
 
+/**
+ * The results of a place: a map from each file to its entry, and the same object for as long as
+ * its controller lives. Only the way Bases takes the entries out of it is named here.
+ */
+export interface BasesResults {
+	/**
+	 * Hands out the entries. It is the method every map has. Bases calls it each time it works out
+	 * what to show, and makes everything else of what it gets: the count of results in the toolbar,
+	 * then what the search box leaves, sorted, cut to the view's limit, grouped and summarised.
+	 */
+	values: () => IterableIterator<BasesEntry>;
+}
+
 /** The view of a place: an object of Obsidian's view class for bases. */
 export interface BasesLiveView {
 	/**
-	 * What the view is to show. Its `data` is the entries the search step returned, sorted and cut
-	 * to the view's limit. Bases sets it each time it has worked out what to show.
+	 * What the view is to show. Its `data` is the entries Bases took out of the results, without
+	 * those the search box leaves out, sorted and cut to the view's limit. Bases sets it each time it
+	 * has worked out what to show.
 	 */
 	data: { data: BasesEntry[] };
 	/** Draws what `data` holds. Bases calls it right after setting `data`. It is a method of the class. */

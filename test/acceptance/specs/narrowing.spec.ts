@@ -273,6 +273,46 @@ describe('Narrowing a view with quick filters', () => {
 		await asItWas.shouldBeExactlyAsItWas();
 	});
 
+	// A base with no filter lists every file of the vault, its own file among them. A count is
+	// of notes only when the base lists nothing but notes.
+	const onlyNotes = 'file.ext == "md"';
+
+	// AE20
+	it('should count only the notes that meet a quick filter that is switched on, in a view that counts its notes', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await notes.createTagged('Gamma', 'project');
+		await notes.createTagged('Delta', 'project');
+		await bases.create('Counted', {
+			filter: onlyNotes,
+			quickFilters: [{ caption: 'Project', criteria: 'file.hasTag("project")' }],
+			views: [{ name: 'Everything', countsNotes: true, offers: [{ caption: 'Project', pinned: true }] }],
+		});
+		await bases.view('Counted', 'Everything').shouldCountItsNotesAs(4);
+
+		await quickFilters.inView('Counted', 'Everything').switchOn('Project');
+
+		await bases.view('Counted', 'Everything').shouldCountItsNotesAs(3);
+	});
+
+	// AE20, for the count every view shows
+	it('should report as its results only the notes that meet a quick filter that is switched on', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await notes.createTagged('Gamma', 'project');
+		await notes.createTagged('Delta', 'project');
+		await bases.create('Reported', {
+			filter: onlyNotes,
+			quickFilters: [{ caption: 'Project', criteria: 'file.hasTag("project")' }],
+			views: [{ name: 'Everything', offers: [{ caption: 'Project', pinned: true }] }],
+		});
+		await bases.view('Reported', 'Everything').shouldReportResults(4);
+
+		await quickFilters.inView('Reported', 'Everything').switchOn('Project');
+
+		await bases.view('Reported', 'Everything').shouldReportResults(3);
+	});
+
 	describe('the toggles of a view', () => {
 		const offeringProject = {
 			quickFilters: [{ caption: 'Project', criteria: 'file.hasTag("project")' }],

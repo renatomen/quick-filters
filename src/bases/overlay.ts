@@ -1,17 +1,19 @@
 import type { EntryTest } from './evaluator';
-import type { BasesController, BasesEntry } from './internals';
+import type { BasesController, BasesEntry, BasesResults } from './internals';
 import { stopWatchingDrawing, watchDrawing } from './render-signal';
 
-/** What narrows one place: the wrapper put on its controller, and the tests an entry must pass right now. */
+type TakeEntries = BasesResults['values'];
+
+/** What narrows one place: the wrapper put on the results of its controller, and the tests an entry must pass right now. */
 interface Overlay {
 	tests: EntryTest[];
 	/** The entries that passed, the last time the wrapper ran with the tests of now; absent until it has. */
 	kept?: Set<BasesEntry>;
 	/** To be called once the view is seen to hold no entry but ones that passed the tests of now. */
 	whenNarrowed?: () => void;
-	wrapper: BasesController['applySearchQuery'];
-	/** What the controller itself held in the wrapper's place, when it held anything: another plugin's wrapper. */
-	replaced?: BasesController['applySearchQuery'];
+	wrapper: TakeEntries;
+	/** What the results themselves held in the wrapper's place, when they held anything: another plugin's wrapper. */
+	replaced?: TakeEntries;
 }
 
 const overlays = new WeakMap<BasesController, Overlay>();
@@ -20,8 +22,10 @@ const overlays = new WeakMap<BasesController, Overlay>();
  * Narrows the view of a place to the entries that pass every test, in memory: nothing is written.
  * With no tests the view shows what Bases gives it.
  *
- * The narrowing sits on the step where Bases applies its search box, which runs before Bases
- * sorts, limits, groups and summarises. A controller is wrapped the first time it is narrowed.
+ * The narrowing sits where Bases takes the entries out of the results of a place, each time it
+ * works out what to show. Everything Bases makes of them comes after: its count of results, its
+ * search box, sorting, the limit, groups and summaries. The step that applies the search box comes
+ * too late for the count. The results of a controller are wrapped the first time it is narrowed.
  *
  * That the wrapper ran does not show the view is narrowed: something else may sit on the same
  * step, or between it and the view. So `whenNarrowed` is called only once the view has drawn,
@@ -64,34 +68,36 @@ export function release(controller: BasesController): void {
 	overlay.tests = [];
 	delete overlay.kept;
 	delete overlay.whenNarrowed;
-	if (controller.applySearchQuery === overlay.wrapper) {
+	const { results } = controller;
+	if (results.values === overlay.wrapper) {
 		if (overlay.replaced) {
-			controller.applySearchQuery = overlay.replaced;
+			results.values = overlay.replaced;
 		} else {
-			delete (controller as Partial<BasesController>).applySearchQuery;
+			delete (results as Partial<BasesResults>).values;
 		}
 	}
 	controller.requestNotifyView();
 }
 
 function wrap(controller: BasesController): Overlay {
-	const original = controller.applySearchQuery;
+	const { results } = controller;
+	const original = results.values;
 	const overlay: Overlay = {
 		tests: [],
-		wrapper(this: BasesController, entries, order) {
+		wrapper() {
 			const { tests } = overlay;
 			if (tests.length === 0) {
-				return original.call(this, entries, order);
+				return original.call(results);
 			}
-			const kept = entries.filter((entry) => tests.every((test) => test(entry)));
+			const kept = Array.from(original.call(results)).filter((entry) => tests.every((test) => test(entry)));
 			overlay.kept = new Set(kept);
-			return original.call(this, kept, order);
+			return kept.values();
 		},
 	};
-	if (Object.prototype.hasOwnProperty.call(controller, 'applySearchQuery')) {
+	if (Object.prototype.hasOwnProperty.call(results, 'values')) {
 		overlay.replaced = original;
 	}
-	controller.applySearchQuery = overlay.wrapper;
+	results.values = overlay.wrapper;
 	overlays.set(controller, overlay);
 	return overlay;
 }

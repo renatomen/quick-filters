@@ -113,6 +113,28 @@ export const bases = {
 				});
 			},
 
+			/** The view says it has this many results, where Bases says so for every view. */
+			async shouldReportResults(count: number): Promise<void> {
+				await eventually(async () => {
+					assert.equal(
+						await obsidian.resultCountShownIn(base, view),
+						count,
+						`The view "${view}" of the base "${base}" does not report the expected number of results`,
+					);
+				});
+			},
+
+			/** The view counts its notes, and shows this many as their number. */
+			async shouldCountItsNotesAs(count: number): Promise<void> {
+				await eventually(async () => {
+					assert.equal(
+						await obsidian.noteCountShownIn(base, view),
+						count,
+						`The view "${view}" of the base "${base}" does not count its notes as expected`,
+					);
+				});
+			},
+
 			/**
 			 * The view is on screen with no note in it, and Obsidian shows nothing that has gone wrong
 			 * with the base: the view is empty, it has not failed.
