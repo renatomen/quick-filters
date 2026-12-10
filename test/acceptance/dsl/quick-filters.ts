@@ -176,6 +176,17 @@ export const quickFilters = {
 			});
 		},
 
+		/** The menu shows the action, by what it is called there, as one that cannot be taken, and says why with it, in words that match. */
+		async shouldWithhold(title: string, why: RegExp): Promise<void> {
+			await eventually(async () => {
+				const offered = await obsidian.actionsShown();
+				const action = offered.find((candidate) => candidate.title === title);
+				assert.ok(action, `No menu is open that shows "${title}"; what is shown: ${offered.map((candidate) => `"${candidate.title}"`).join(', ') || 'nothing'}`);
+				assert.ok(action.withheld, `The menu offers "${title}" as something that can be done`);
+				assert.match(action.says ?? '', why, `The menu does not say why "${title}" cannot be done`);
+			});
+		},
+
 		/** Dismisses the menu with the key that dismisses a menu, pressed once, as a user does who takes none of its actions. */
 		async dismiss(): Promise<void> {
 			await obsidian.dismissActionsShown();

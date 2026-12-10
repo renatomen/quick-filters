@@ -552,4 +552,32 @@ describe('Changing a quick filter by editing a copy of it in the filter of a vie
 		await bases.base('Named after').shouldDefineQuickFilters({ caption: 'Project', criteria: 'file.hasTag("project")' });
 		await quickFilters.inView('Named after', 'Everything').shouldNotSayItIsEditing();
 	});
+
+	it('should not offer to edit a quick filter in a view where one is being edited already, and say which', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.createTagged('Beta', 'client');
+		await bases.create('One at a time', {
+			quickFilters: [
+				{ caption: 'Project', criteria: 'file.hasTag("project")' },
+				{ caption: 'Client', criteria: 'file.hasTag("client")' },
+			],
+			views: [
+				{
+					name: 'Everything',
+					offers: [
+						{ caption: 'Project', pinned: true },
+						{ caption: 'Client', pinned: true },
+					],
+				},
+			],
+		});
+		await quickFilters.inView('One at a time', 'Everything').edit('Project');
+		await quickFilters.inView('One at a time', 'Everything').shouldSayItIsEditing('Project');
+
+		await quickFilters.inView('One at a time', 'Everything').openActionsOf('Client');
+
+		await quickFilters.actions.shouldWithhold('Edit', /"Project" is already being edited in this view/);
+		await quickFilters.actions.dismiss();
+		await bases.view('One at a time', 'Everything').shouldHaveAsItsOwnFilter({ and: ['file.hasTag("project")'] });
+	});
 });

@@ -80,7 +80,21 @@ export class Authoring {
 
 	/** What can be done about one quick filter a view offers, for the menu in its row of the list. */
 	actionsOfQuickFilter(offering: Offering, caption: string): ViewAction[] {
-		return [{ title: EDIT, icon: 'pencil', take: () => void this.edit(offering, caption) }];
+		return [
+			{
+				title: EDIT,
+				icon: 'pencil',
+				withheld: () => Promise.resolve(this.whyNotEdit(offering)),
+				take: () => void this.edit(offering, caption),
+			},
+		];
+	}
+
+	/** Why no quick filter can be edited in a view right now, in words; nothing when one can. */
+	private whyNotEdit({ baseFile, viewName }: Offering): string | null {
+		// One copy at a time in the filter of a view: which condition is the copy is remembered for one.
+		const edit = this.edits.of(baseFile.path, viewName);
+		return edit ? `"${edit.caption}" is already being edited in this view.` : null;
 	}
 
 	/**
@@ -125,7 +139,12 @@ export class Authoring {
 	 * Starts editing a quick filter in a view: a copy of its criteria goes into the filter of the
 	 * view, in the file of the base, and the edit is remembered here, in memory, until it ends.
 	 */
-	private async edit({ baseFile, viewName }: Offering, caption: string): Promise<void> {
+	private async edit(offering: Offering, caption: string): Promise<void> {
+		const { baseFile, viewName } = offering;
+		// Asked again: the menu may have been open for a while.
+		if (this.whyNotEdit(offering) !== null) {
+			return;
+		}
 		const edit = await editByCopy(this.toChange(baseFile), viewName, caption);
 		if (edit === null) {
 			return;
