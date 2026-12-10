@@ -96,6 +96,15 @@ export const quickFilters = {
 	/** The quick filters a view of a base offers, where that view is on screen. */
 	inView(base: string, view: string) {
 		return {
+			/**
+			 * Saves the filter of the view as a quick filter with the caption, the way a user does: opens
+			 * the actions of quick filters in the toolbar of the view, chooses to save the filter of the
+			 * view, types the caption where it is asked for, and saves.
+			 */
+			async saveFilterAs(caption: string): Promise<void> {
+				await obsidian.saveViewFilterAsQuickFilter(base, view, caption);
+			},
+
 			/** Switches the quick filter on with its toggle in the view, the way a user does. */
 			async switchOn(caption: string): Promise<void> {
 				await obsidian.switchOnQuickFilter(base, view, caption);

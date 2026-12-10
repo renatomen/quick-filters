@@ -907,6 +907,26 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		}
 	}
 
+	async saveViewFilterAsQuickFilter(base: string, view: string, caption: string): Promise<void> {
+		const where = `the view "${view}" of the base "${base}"`;
+		await this.showView(base, view);
+		await click(ACTIONS_BUTTON, `The view "${view}" of the base "${base}" shows no button that opens the actions of quick filters.`);
+		await click(menuItem(SAVE_FILTER_ACTION), `The actions of quick filters of ${where} do not offer to save its filter.`);
+		// What asks for the caption opens with the keyboard in the box the caption is typed in.
+		await browser.waitUntil(() => keyboardIsOn(CAPTION_BOX), {
+			timeout: CONTROL_TIMEOUT_MS,
+			timeoutMsg: `Nothing asked for the caption of the quick filter to save the filter of ${where} as.`,
+		});
+		for (const key of caption) {
+			await browser.keys(key);
+		}
+		await click(`${CAPTION_PROMPT} button.mod-cta`, 'What asks for the caption of a quick filter has no button that saves.');
+		await browser.waitUntil(async () => !(await browser.$(CAPTION_PROMPT).isExisting()), {
+			timeout: CONTROL_TIMEOUT_MS,
+			timeoutMsg: 'What asked for the caption of a quick filter stayed open after the button that saves.',
+		});
+	}
+
 	async switchOnQuickFilter(base: string, view: string, caption: string): Promise<void> {
 		await this.clickToggle(base, view, caption);
 	}
@@ -1656,6 +1676,23 @@ const QUICK_FILTER_LIST = '.prompt.quick-filters-list';
 
 /** The box of the open list of quick filters that what is searched for is typed in. */
 const QUICK_FILTER_LIST_SEARCH = `${QUICK_FILTER_LIST} .prompt-input`;
+
+/** The button that opens the actions of quick filters of the base in front: a button of the plugin in the toolbar of the base. */
+const ACTIONS_BUTTON = `${ACTIVE_TAB} .bases-header .bases-toolbar button.quick-filters-actions-button`;
+
+/** What the action that saves the filter of a view is called in the actions of quick filters. */
+const SAVE_FILTER_ACTION = 'Save filter as quick filter';
+
+/** What asks for the caption of a quick filter, open over the window: one of Obsidian's own dialogs, which the plugin marks as its own. */
+const CAPTION_PROMPT = '.modal.quick-filters-caption-prompt';
+
+/** The box of what asks for a caption that the caption is typed in. */
+const CAPTION_BOX = `${CAPTION_PROMPT} input[type="text"]`;
+
+/** An entry of the menu Obsidian has open over the window, by what it is called there. */
+function menuItem(title: string): string {
+	return `//div[contains(@class,"menu")]//div[contains(@class,"menu-item")][.//div[contains(@class,"menu-item-title")][normalize-space()="${title}"]]`;
+}
 
 /** Clicks a control once it can be clicked, or fails with the given problem. */
 async function click(selector: string, problem: string): Promise<void> {
