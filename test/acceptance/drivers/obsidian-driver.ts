@@ -383,6 +383,14 @@ export interface ObsidianDriver {
 	switchQuickFilterByKeyboard(base: string, view: string, caption: string): Promise<void>;
 
 	/**
+	 * What the control that opens the list of quick filters of a view of a base shows and says of how
+	 * many quick filters are on: the number drawn on it, null when it draws none; what it is called
+	 * to assistive technology; and whether it is in sight as the view stands, whole within the window
+	 * with nothing drawn over it. Fails when the view shows no such control.
+	 */
+	quickFilterListControlIn(base: string, view: string): Promise<{ number: number | null; name: string; inSight: boolean }>;
+
+	/**
 	 * Whether the toggle a view of a base shows for a quick filter is in sight as the view stands:
 	 * whole within the window and with nothing drawn over it. Nothing is scrolled to find out.
 	 */

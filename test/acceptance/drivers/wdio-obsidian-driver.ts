@@ -1063,6 +1063,33 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		}, LIST_CONTROL);
 	}
 
+	async quickFilterListControlIn(base: string, view: string): Promise<{ number: number | null; name: string; inSight: boolean }> {
+		await this.showView(base, view);
+		const control = await browser.execute((selector) => {
+			const button = document.querySelector<HTMLElement>(selector);
+			if (button === null) {
+				return null;
+			}
+			// What is drawn on the control beside its icon, when it is drawn and takes room there.
+			const drawn = Array.from(button.querySelectorAll<HTMLElement>('span'))
+				.filter((part) => part.isShown() && part.getBoundingClientRect().width > 0)
+				.map((part) => part.innerText.trim())
+				.join(' ');
+			const { left, right, top, bottom, width, height } = button.getBoundingClientRect();
+			const within = width > 0 && height > 0 && left >= 0 && top >= 0 && right <= window.innerWidth && bottom <= window.innerHeight;
+			// What a press in the middle of the control would land on.
+			const pressed = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+			return { drawn, name: button.getAttribute('aria-label') ?? '', inSight: within && pressed !== null && button.contains(pressed) };
+		}, LIST_CONTROL);
+		if (control === null) {
+			throw new Error(`The view "${view}" of the base "${base}" shows no control that opens its list of quick filters.`);
+		}
+		if (control.drawn !== '' && !/^\d+$/.test(control.drawn)) {
+			throw new Error(`The control of the list of quick filters of the view "${view}" of the base "${base}" shows "${control.drawn}", which is not a number.`);
+		}
+		return { number: control.drawn === '' ? null : Number(control.drawn), name: control.name, inSight: control.inSight };
+	}
+
 	async quickFilterToggleInSight(base: string, view: string, caption: string): Promise<boolean> {
 		await this.showView(base, view);
 		return browser.execute((xpath) => {

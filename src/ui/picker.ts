@@ -14,7 +14,10 @@ const STATES: Record<Look, string> = { off: 'Off', applying: 'Applying', on: 'On
 
 /** The control of the list of a view, as it is told that its quick filters are drawn another way. */
 export interface ListControl {
-	/** Has the list, when it is open, say of each quick filter in it how it is drawn now. */
+	/**
+	 * Has the control show how many quick filters are drawn as on now, and the list, when it is open,
+	 * say of each quick filter in it how it is drawn now.
+	 */
 	show(): void;
 }
 
@@ -24,6 +27,10 @@ export interface ListControl {
  * pinned or not. The list is searched by caption. Each of its rows says how its quick filter is
  * drawn, as `lookOf` tells it. A quick filter chosen from the list is reported, unless it is drawn
  * as disabled, and the list stays open: several can be chosen in one opening.
+ *
+ * The control shows how many of the quick filters are drawn as on, as a number beside its icon and
+ * in what it is called, so that it stays in sight how many are narrowing the view when not every
+ * toggle is. It counts the ones seen to narrow the view and no other, and shows no number for none.
  *
  * When the control the host held had the keyboard, the one drawn has it afterwards.
  */
@@ -43,6 +50,13 @@ export function drawListControl(
 		attr: { 'aria-label': LIST_CONTROL_NAME, 'aria-haspopup': 'dialog' },
 	});
 	setIcon(control, 'list-checks');
+	// The number is said in the name of the control; drawn, it is for the eye.
+	const count = control.createSpan({ cls: 'quick-filters-list-count', attr: { 'aria-hidden': 'true' } });
+	const showCount = (): void => {
+		const on = quickFilters.filter((quickFilter) => lookOf(quickFilter) === 'on').length;
+		count.setText(on > 0 ? String(on) : '');
+		control.setAttribute('aria-label', on > 0 ? `${LIST_CONTROL_NAME}: ${on} on` : LIST_CONTROL_NAME);
+	};
 	// The list this control opened, while it is open.
 	let mine: QuickFilterList | null = null;
 	control.addEventListener('click', () => {
@@ -59,7 +73,12 @@ export function drawListControl(
 	if (hadKeyboard) {
 		control.focus();
 	}
-	return { show: () => mine?.showLooks() };
+	return {
+		show() {
+			showCount();
+			mine?.showLooks();
+		},
+	};
 }
 
 /** Closes the list of quick filters, when one is open. */

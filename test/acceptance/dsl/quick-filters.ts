@@ -261,6 +261,44 @@ export const quickFilters = {
 				});
 			},
 
+			/**
+			 * The toggle of the quick filter is not in sight as the view stands: the view has it, and it
+			 * cannot be pressed where it is without scrolling or looking for it.
+			 */
+			async shouldHaveOutOfSight(caption: string): Promise<void> {
+				await eventually(async () => {
+					assert.ok(
+						!(await obsidian.quickFilterToggleInSight(base, view, caption)),
+						`The toggle of the quick filter "${caption}" is in sight in the view "${view}" of the base "${base}"`,
+					);
+				});
+			},
+
+			/**
+			 * The control that opens the list of quick filters is in sight and shows how many quick
+			 * filters are on in the view: that number is drawn on it, and it says the number where
+			 * assistive technology reads what it is called.
+			 */
+			async shouldShowOnTheListControlThatThisManyAreOn(howMany: number): Promise<void> {
+				await eventually(async () => {
+					const control = await obsidian.quickFilterListControlIn(base, view);
+					const of = `The control of the list of quick filters of the view "${view}" of the base "${base}"`;
+					assert.ok(control.inSight, `${of} is not in sight`);
+					assert.equal(control.number, howMany, `${of} does not show how many quick filters are on`);
+					assert.equal(control.name, `Quick filters: ${howMany} on`, `${of} does not say how many quick filters are on`);
+				});
+			},
+
+			/** The control that opens the list of quick filters shows no number, and says of itself only what it is. */
+			async shouldShowOnTheListControlThatNoneAreOn(): Promise<void> {
+				await eventually(async () => {
+					const control = await obsidian.quickFilterListControlIn(base, view);
+					const of = `The control of the list of quick filters of the view "${view}" of the base "${base}"`;
+					assert.equal(control.number, null, `${of} shows a number though no quick filter is on`);
+					assert.equal(control.name, 'Quick filters', `${of} says more than what it is though no quick filter is on`);
+				});
+			},
+
 			/** The view shows a toggle for each of the quick filters, in this order, and for no other. */
 			async shouldShowTogglesFor(...captions: string[]): Promise<void> {
 				await eventually(async () => {

@@ -61,6 +61,24 @@ describe('A view quick filters cannot narrow', () => {
 		await quickFilters.inView('Disabled', 'Everything').shouldNotShowAsOn('High');
 	});
 
+	it('should count none of its quick filters as on, on the control of its list, whatever is remembered as on', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('Counted all the same', {
+			quickFilters: [project],
+			views: [{ name: 'Everything', offers: offeringProject }],
+		});
+		await quickFilters.inView('Counted all the same', 'Everything').switchOn('Project');
+		await quickFilters.inView('Counted all the same', 'Everything').shouldShowOnTheListControlThatThisManyAreOn(1);
+		await quickFilters.switchOff();
+		await places.tab('Counted all the same').makeNarrowingImpossible();
+
+		await quickFilters.switchBackOn();
+
+		await quickFilters.inView('Counted all the same', 'Everything').shouldSayTheyAreUnavailable();
+		await quickFilters.inView('Counted all the same', 'Everything').shouldShowOnTheListControlThatNoneAreOn();
+	});
+
 	it('should leave its switches as they were remembered when one of its disabled toggles is clicked', async () => {
 		await notes.createTagged('Alpha', 'project');
 		await notes.create('Beta');
@@ -410,6 +428,22 @@ describe('A view Obsidian has not worked out yet', () => {
 		await places.tab('Shown while held back').workOutItsNotesAgain();
 		await bases.view('Shown while held back', 'Everything').shouldShow('Alpha');
 		await quickFilters.inView('Shown while held back', 'Everything').shouldShowAsOn('Project');
+	});
+
+	it('should not count a quick filter as on, on the control of the list, until the view is seen narrowed by it', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('Counted while held back', offeringProject);
+		await bases.view('Counted while held back', 'Everything').shouldShow('Alpha', 'Beta');
+		await places.tab('Counted while held back').holdBackWorkingOutItsNotes();
+
+		await quickFilters.inView('Counted while held back', 'Everything').switchOn('Project');
+
+		await quickFilters.inView('Counted while held back', 'Everything').shouldShowAsApplying('Project');
+		await quickFilters.inView('Counted while held back', 'Everything').shouldShowOnTheListControlThatNoneAreOn();
+		await places.tab('Counted while held back').workOutItsNotesAgain();
+		await bases.view('Counted while held back', 'Everything').shouldShow('Alpha');
+		await quickFilters.inView('Counted while held back', 'Everything').shouldShowOnTheListControlThatThisManyAreOn(1);
 	});
 
 	it('should switch a quick filter off again when its toggle is clicked while it is drawn as applying', async () => {

@@ -566,6 +566,30 @@ describe('The quick filters a view chooses to offer', () => {
 			await quickFilters.inView('Switched off in the list', 'Everything').shouldShowTogglesFor('Project');
 		});
 
+		it('should be counted, with the pinned ones that are on, on the control of the list', async () => {
+			await notes.create('Alpha', { tags: ['project'], priority: 'high' });
+			await notes.create('Beta');
+			await notes.create('Delta', { tags: ['project'], priority: 'low' });
+			await bases.create('Counted', offeringHighUnpinned);
+			await bases.view('Counted', 'Everything').shouldShow('Alpha', 'Beta', 'Delta');
+			await quickFilters.inView('Counted', 'Everything').shouldShowOnTheListControlThatNoneAreOn();
+
+			await quickFilters.inView('Counted', 'Everything').switchOn('Project');
+			await bases.view('Counted', 'Everything').shouldShow('Alpha', 'Delta');
+			await quickFilters.inView('Counted', 'Everything').shouldShowOnTheListControlThatThisManyAreOn(1);
+			await quickFilters.inView('Counted', 'Everything').openList();
+			await quickFilters.inView('Counted', 'Everything').chooseFromList('High');
+			await quickFilters.dismissList();
+			await bases.view('Counted', 'Everything').shouldShow('Alpha');
+			await quickFilters.inView('Counted', 'Everything').shouldShowOnTheListControlThatThisManyAreOn(2);
+
+			await quickFilters.inView('Counted', 'Everything').switchOff('Project');
+			await quickFilters.inView('Counted', 'Everything').switchOff('High');
+
+			await bases.view('Counted', 'Everything').shouldShow('Alpha', 'Beta', 'Delta');
+			await quickFilters.inView('Counted', 'Everything').shouldShowOnTheListControlThatNoneAreOn();
+		});
+
 		it('should be shown after the pinned ones, in the order the view offers them', async () => {
 			await notes.create('Alpha', { tags: ['project'], priority: 'high' });
 			await bases.create('In order', {
