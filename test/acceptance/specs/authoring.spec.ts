@@ -630,4 +630,34 @@ describe('Changing a quick filter by editing a copy of it in the filter of a vie
 		await asItWas.shouldBeExactlyAsItWas();
 		await quickFilters.inView('Copy gone', 'Everything').shouldNotSayItIsEditing();
 	});
+
+	it('should leave the quick filter with the criteria it had when its edit is abandoned, and keep nothing of the edit past a restart of Obsidian', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.createTagged('Beta', 'client');
+		await notes.createTagged('Gamma', 'project', 'client');
+		const project = { caption: 'Project', criteria: 'file.hasTag("project")' };
+		const everything = { type: 'table', name: 'Everything', quickFilters: [{ caption: 'Project', pinned: true }] };
+		await bases.createHolding('Abandoned', { quickFilters: [project], views: [everything] });
+		await bases.open('Abandoned');
+		const synced = await devices.whatQuickFiltersSyncRememberedAsItIs();
+		await quickFilters.inView('Abandoned', 'Everything').edit('Project');
+		await bases.view('Abandoned', 'Everything').changeTagAskedForThroughBases('project', 'client');
+		await bases.view('Abandoned', 'Everything').shouldShow('Beta', 'Gamma');
+		await quickFilters.inView('Abandoned', 'Everything').shouldSayItIsEditing('Project');
+
+		// Nothing is saved over and nothing is discarded: the user quits.
+		await devices.restartObsidian();
+
+		// The copy is a filter of the view like any other now. The base holds nothing else of the edit, and nothing is said of one.
+		await bases.base('Abandoned').shouldHold({
+			quickFilters: [project],
+			views: [{ type: 'table', name: 'Everything', filters: { and: ['file.hasTag("client")'] }, quickFilters: [{ caption: 'Project', pinned: true }] }],
+		});
+		await bases.view('Abandoned', 'Everything').shouldShow('Beta', 'Gamma');
+		await quickFilters.inView('Abandoned', 'Everything').shouldNotSayItIsEditing();
+		await synced.shouldBeExactlyAsItWas();
+		// "Project" asks for what it asked for before the edit.
+		await quickFilters.inView('Abandoned', 'Everything').switchOn('Project');
+		await bases.view('Abandoned', 'Everything').shouldShow('Gamma');
+	});
 });
