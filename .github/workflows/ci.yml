@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Build, lint, unit and acceptance (Linux)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22.x
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Unit tests
+        run: npm run test:unit
+
+      # wdio.conf.mts prints the Obsidian versions it resolved when CI is set. That line
+      # keys the cache, so a new public Obsidian release starts a fresh cache.
+      - name: Resolve Obsidian versions
+        run: |
+          npx tsx wdio.conf.mts | grep 'obsidian-cache-key:' > obsidian-versions-lock.txt
+          cat obsidian-versions-lock.txt
+          # Resolving creates the cache folder; remove it so the restore below starts clean.
+          rm -rf .obsidian-cache
+
+      - name: Cache Obsidian downloads
+        uses: actions/cache@v6
+        with:
+          path: .obsidian-cache
+          key: obsidian-cache-${{ runner.os }}-${{ hashFiles('obsidian-versions-lock.txt') }}
+
+      # Obsidian needs a display. Xvfb provides one and herbstluftwm manages its windows,
+      # which some Obsidian features rely on.
+      - name: Start a virtual display
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -q -y xvfb herbstluftwm
+          export DISPLAY=:99
+          echo "DISPLAY=$DISPLAY" >> "$GITHUB_ENV"
+          Xvfb "$DISPLAY" -screen 0 1280x1024x24 +extension GLX -noreset &
+          sleep 1
+          herbstluftwm &
+          sleep 1
+
+      - name: Acceptance tests
+        run: npm run test:acceptance
