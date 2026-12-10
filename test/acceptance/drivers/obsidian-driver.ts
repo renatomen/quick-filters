@@ -122,8 +122,26 @@ export interface ObsidianDriver {
 	/** Creates a note with the given properties, holding the given parts in order. */
 	createNote(name: string, properties?: NoteProperties, parts?: NotePart[]): Promise<void>;
 
+	/**
+	 * Creates this many notes, each with a line of text, named by the given name and a number, and
+	 * returns once Obsidian knows what each of them holds.
+	 */
+	createNotes(count: number, name: string): Promise<void>;
+
 	/** Opens a note in a tab of its own, for reading or for editing. */
 	openNote(note: string, mode: NoteMode): Promise<void>;
+
+	/** Opens a note for editing in a pane of its own, beside what is on screen, which stays on screen. */
+	openNoteBeside(note: string): Promise<void>;
+
+	/** Types text at the end of the note that is in front for editing, key by key, the way a user does. */
+	typeIntoNote(note: string, text: string): Promise<void>;
+
+	/** Starts watching for stretches of time in which Obsidian does not react to its user. */
+	watchFreezes(): Promise<void>;
+
+	/** The longest stretch, in milliseconds, in which Obsidian did not react since it was watched; 0 when it always did. */
+	longestFreeze(): Promise<number>;
 
 	/** Brings the tab of a base to the front, opening one when the base is not the file in front. */
 	openBase(base: string): Promise<void>;

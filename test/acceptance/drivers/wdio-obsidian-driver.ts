@@ -25,6 +25,13 @@ const PLUGIN_ID = 'quick-filters';
 /** The same id in the camelCase form wdio-obsidian-service lists plugins under. */
 const PLUGIN_KEY = 'quickFilters';
 
+/** The Control and End keys, as the WebDriver protocol names them. */
+const CONTROL_KEY = '\uE009';
+const END_KEY = '\uE010';
+
+/** How many notes one step sent to the page creates, when many are created. */
+const NOTES_PER_STEP = 500;
+
 /** How long a control of Bases may take to appear before a step gives up. */
 const CONTROL_TIMEOUT_MS = 3000;
 
@@ -81,6 +88,9 @@ interface BasesController {
 
 /** What the page keeps for this driver between two steps. */
 interface PageMemory {
+	/** How long each task took that held Obsidian up since freezes were watched, in milliseconds. */
+	freezes?: number[];
+	freezeWatch?: PerformanceObserver;
 	/** The controllers the latest search for live views found, in the order it reported them. */
 	basesFound?: BasesController[];
 	/** What each watched controller has signalled; the files a view held are kept by path. */
@@ -188,6 +198,37 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		await obsidianPage.write(notePath(name), text);
 	}
 
+	async createNotes(count: number, name: string): Promise<void> {
+		const digits = String(count).length;
+		// Some hundred notes for each step sent to the page, so that no step runs longer than the page is given.
+		for (let from = 1; from <= count; from += NOTES_PER_STEP) {
+			await browser.executeObsidian(
+				async ({ app }, first, last, baseName, width) => {
+					for (let start = first; start <= last; start += 100) {
+						const batch: Promise<unknown>[] = [];
+						for (let number = start; number < start + 100 && number <= last; number++) {
+							batch.push(app.vault.create(`${baseName} ${String(number).padStart(width, '0')}.md`, `Note ${number} of many.\n`));
+						}
+						await Promise.all(batch);
+					}
+				},
+				from,
+				Math.min(from + NOTES_PER_STEP - 1, count),
+				name,
+				digits,
+			);
+		}
+		// Obsidian reads what a new note holds a little later, and tells every open base each time it has read one.
+		await browser.waitUntil(
+			() =>
+				browser.executeObsidian(({ app }, baseName) => {
+					const created = app.vault.getMarkdownFiles().filter((file) => file.basename.startsWith(`${baseName} `));
+					return created.every((file) => app.metadataCache.getFileCache(file) !== null);
+				}, name),
+			{ timeout: 60 * 1000, interval: 250, timeoutMsg: `Obsidian has not read the ${count} notes "${name}" in a minute.` },
+		);
+	}
+
 	async openNote(note: string, mode: NoteMode): Promise<void> {
 		const opened = await browser.executeObsidian(
 			async ({ app }, path, viewMode) => {
@@ -206,6 +247,65 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		if (!opened) {
 			throw new Error(`There is no note "${note}" to open.`);
 		}
+	}
+
+	async openNoteBeside(note: string): Promise<void> {
+		const opened = await browser.executeObsidian(async ({ app }, path) => {
+			if (!app.vault.getFileByPath(path)) {
+				return false;
+			}
+			// A split: the tab in front stays where it is, and the note gets a pane of its own next to it.
+			const leaf = app.workspace.getLeaf('split');
+			await leaf.setViewState({ type: 'markdown', state: { file: path, mode: 'source', source: false }, active: true });
+			app.workspace.setActiveLeaf(leaf, { focus: true });
+			return true;
+		}, notePath(note));
+		if (!opened) {
+			throw new Error(`There is no note "${note}" to open.`);
+		}
+	}
+
+	async typeIntoNote(note: string, text: string): Promise<void> {
+		const inFront = await browser.executeObsidian(({ app }) => app.workspace.getActiveFile()?.path);
+		if (inFront !== notePath(note)) {
+			throw new Error(`The note "${note}" is not in front to be typed into.`);
+		}
+		await click(`${ACTIVE_TAB} .cm-content`, `The note "${note}" is not open for editing.`);
+		// To the end of the note, then one key after the other.
+		await browser.keys([CONTROL_KEY, END_KEY]);
+		for (const key of text) {
+			await browser.keys(key);
+		}
+	}
+
+	async watchFreezes(): Promise<void> {
+		await browser.execute(() => {
+			const memory = window as unknown as PageMemory;
+			memory.freezeWatch?.disconnect();
+			const freezes: number[] = (memory.freezes = []);
+			// The browser reports each task that kept the page from reacting for more than 50 milliseconds.
+			memory.freezeWatch = new PerformanceObserver((list) => {
+				for (const task of list.getEntries()) {
+					freezes.push(task.duration);
+				}
+			});
+			memory.freezeWatch.observe({ entryTypes: ['longtask'] });
+		});
+	}
+
+	async longestFreeze(): Promise<number> {
+		const freezes = await browser.execute(() => {
+			const memory = window as unknown as PageMemory;
+			// Reports the browser has made and not handed over yet.
+			for (const task of memory.freezeWatch?.takeRecords() ?? []) {
+				memory.freezes?.push(task.duration);
+			}
+			return memory.freezes ?? null;
+		});
+		if (freezes === null) {
+			throw new Error('Obsidian is not being watched for freezes.');
+		}
+		return Math.max(0, ...freezes);
 	}
 
 	async restoreTabs(): Promise<void> {
@@ -816,11 +916,12 @@ async function numberShownIn(selector: string, problem: string): Promise<number>
 		throw new Error(problem);
 	}
 	const text = await shown.getText();
-	const digits = /\d+/.exec(text);
+	// A number from a thousand up is shown with a mark between its groups of digits, which follows the language too.
+	const digits = /\d+(?:[^\d\p{L}]\d{3})*/u.exec(text);
 	if (!digits) {
 		throw new Error(`${problem} It shows "${text}".`);
 	}
-	return Number(digits[0]);
+	return Number(digits[0].replace(/\D/g, ''));
 }
 
 /** The toggle of a quick filter: a button of the plugin, named by the caption, in the toolbar of the base in front. */

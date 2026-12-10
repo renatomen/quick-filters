@@ -16,6 +16,21 @@ export const notes = {
 		await obsidian.createNote(name, {}, parts);
 	},
 
+	/** Creates this many notes, named by the given name and a number, each with a line of text. */
+	async createMany(count: number, name: string): Promise<void> {
+		await obsidian.createNotes(count, name);
+	},
+
+	/** Opens the note for editing in a pane beside what is on screen, which stays on screen. */
+	async openBeside(name: string): Promise<void> {
+		await obsidian.openNoteBeside(name);
+	},
+
+	/** Types the text at the end of the note, which is in front for editing, the way a user does. */
+	async typeInto(name: string, text: string): Promise<void> {
+		await obsidian.typeIntoNote(name, text);
+	},
+
 	/** Opens the note in a tab of its own, for reading or for editing. */
 	async open(name: string, mode: NoteMode): Promise<void> {
 		await obsidian.openNote(name, mode);
