@@ -103,6 +103,27 @@ describe('A view quick filters cannot narrow', () => {
 		await quickFilters.inView('Listed all the same', 'Everything').shouldListAsUnavailable('Project', 'High');
 	});
 
+	it('should show no toggle for a quick filter that is not pinned, though it is remembered as on: nothing is narrowing the view', async () => {
+		await notes.create('Alpha', { tags: ['project'], priority: 'high' });
+		await notes.create('Beta');
+		await bases.create('Not shown all the same', {
+			quickFilters: [project, { caption: 'High', criteria: 'priority == "high"' }],
+			views: [{ name: 'Everything', offers: [...offeringProject, { caption: 'High', pinned: false }] }],
+		});
+		await quickFilters.inView('Not shown all the same', 'Everything').openList();
+		await quickFilters.inView('Not shown all the same', 'Everything').chooseFromList('High');
+		await quickFilters.dismissList();
+		await bases.view('Not shown all the same', 'Everything').shouldShow('Alpha');
+		await quickFilters.switchOff();
+		await places.tab('Not shown all the same').makeNarrowingImpossible();
+
+		await quickFilters.switchBackOn();
+
+		await quickFilters.inView('Not shown all the same', 'Everything').shouldSayTheyAreUnavailable();
+		await bases.view('Not shown all the same', 'Everything').shouldGoOnShowing('Alpha', 'Beta');
+		await quickFilters.inView('Not shown all the same', 'Everything').shouldShowTogglesFor('Project');
+	});
+
 	it('should leave its switches as they were remembered when one of its quick filters is chosen from its list', async () => {
 		await notes.createTagged('Alpha', 'project');
 		await notes.create('Beta');

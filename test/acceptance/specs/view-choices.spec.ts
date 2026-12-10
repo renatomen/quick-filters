@@ -206,6 +206,7 @@ describe('The quick filters a view chooses to offer', () => {
 			await quickFilters.inView('Unpinned later', 'Everything').chooseFromList('Project');
 			await quickFilters.dismissList();
 			await bases.view('Unpinned later', 'Everything').shouldShow('Alpha', 'Beta');
+			await quickFilters.inView('Unpinned later', 'Everything').shouldShowTogglesFor('High');
 		});
 
 		it('should be there again, the ones of each view, when the base is changed to another view and back', async () => {
@@ -510,6 +511,59 @@ describe('The quick filters a view chooses to offer', () => {
 			await quickFilters.inView('Shown while on', 'Everything').shouldShowAsOn('High');
 			await quickFilters.inView('Shown while on', 'Everything').shouldCarryTheMarkOfOn('High');
 			await quickFilters.inView('Shown while on', 'Everything').shouldShowAsOff('Project');
+		});
+
+		it('should be switched off with a click on its toggle there, which restores the view and takes the toggle out of it', async () => {
+			await notes.create('Alpha', { tags: ['project'], priority: 'high' });
+			await notes.create('Beta');
+			await notes.create('Delta', { tags: ['project'], priority: 'low' });
+			await bases.create('Switched off there', offeringHighUnpinned);
+			await quickFilters.inView('Switched off there', 'Everything').openList();
+			await quickFilters.inView('Switched off there', 'Everything').chooseFromList('High');
+			await quickFilters.dismissList();
+			await bases.view('Switched off there', 'Everything').shouldShow('Alpha');
+			await quickFilters.inView('Switched off there', 'Everything').shouldShowTogglesFor('Project', 'High');
+
+			await quickFilters.inView('Switched off there', 'Everything').switchOff('High');
+
+			await bases.view('Switched off there', 'Everything').shouldShow('Alpha', 'Beta', 'Delta');
+			await quickFilters.inView('Switched off there', 'Everything').shouldShowTogglesFor('Project');
+			// It is still offered, where it was found.
+			await quickFilters.inView('Switched off there', 'Everything').openList();
+			await quickFilters.inView('Switched off there', 'Everything').shouldListAsOff('High');
+		});
+
+		it('should be switched off with the keyboard alone, which is on the control of the list once the toggle is gone', async () => {
+			await notes.create('Alpha', { tags: ['project'], priority: 'high' });
+			await notes.create('Beta');
+			await notes.create('Delta', { tags: ['project'], priority: 'low' });
+			await bases.create('Switched off by keys', offeringHighUnpinned);
+			await quickFilters.inView('Switched off by keys', 'Everything').openListWithKeyboard();
+			await quickFilters.inView('Switched off by keys', 'Everything').chooseFromListWithKeyboard('High');
+			await quickFilters.dismissList();
+			await bases.view('Switched off by keys', 'Everything').shouldShow('Alpha');
+
+			await quickFilters.inView('Switched off by keys', 'Everything').switchWithKeyboard('High');
+
+			await bases.view('Switched off by keys', 'Everything').shouldShow('Alpha', 'Beta', 'Delta');
+			await quickFilters.inView('Switched off by keys', 'Everything').shouldShowTogglesFor('Project');
+			await quickFilters.inView('Switched off by keys', 'Everything').shouldShowThatTheKeyboardIsOnTheListControl();
+		});
+
+		it('should be taken out of the view when it is switched off in the list', async () => {
+			await notes.create('Alpha', { tags: ['project'], priority: 'high' });
+			await notes.create('Beta');
+			await bases.create('Switched off in the list', offeringHighUnpinned);
+			await quickFilters.inView('Switched off in the list', 'Everything').openList();
+			await quickFilters.inView('Switched off in the list', 'Everything').chooseFromList('High');
+			await quickFilters.inView('Switched off in the list', 'Everything').shouldListAsOn('High');
+			await quickFilters.inView('Switched off in the list', 'Everything').shouldShowTogglesFor('Project', 'High');
+
+			await quickFilters.inView('Switched off in the list', 'Everything').chooseFromList('High');
+			await quickFilters.dismissList();
+
+			await bases.view('Switched off in the list', 'Everything').shouldShow('Alpha', 'Beta');
+			await quickFilters.inView('Switched off in the list', 'Everything').shouldShowTogglesFor('Project');
 		});
 
 		it('should be shown after the pinned ones, in the order the view offers them', async () => {

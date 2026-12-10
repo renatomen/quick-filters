@@ -10,9 +10,11 @@ const UNAVAILABLE = 'Quick filters are unavailable: this view cannot be narrowed
 export interface Toggles {
 	/**
 	 * Gives a toggle to each quick filter that is not pinned and is to be drawn as applying or as on,
-	 * after the toggles of the pinned ones and in the order the view offers them: a view shows every
-	 * quick filter that is narrowing it. Then draws each toggle as its quick filter is to be drawn,
-	 * by caption:
+	 * after the toggles of the pinned ones and in the order the view offers them, and takes the
+	 * toggle of one that is no longer to be drawn so out of the view: a view shows every quick filter
+	 * that is narrowing it, and of the ones that are not pinned no other. When a toggle taken out had
+	 * the keyboard, the control of the list of the view has it afterwards. Then draws each toggle as
+	 * its quick filter is to be drawn, by caption:
 	 *
 	 * - `off`: as not pressed.
 	 * - `applying`: as neither on nor off. It can be switched, and tells assistive technology that
@@ -77,14 +79,25 @@ export function drawToggles(
 	let unavailable: HTMLElement | null = null;
 	return {
 		show(looks) {
-			// A quick filter that is not pinned has a toggle while it narrows the view, or is about to.
+			// A quick filter that is not pinned has a toggle while it narrows the view, or is about to, and no longer.
 			const notPinned = quickFilters.filter((quickFilter) => !quickFilter.pinned);
 			notPinned.forEach((quickFilter, index) => {
 				const look = looks.get(quickFilter.caption);
-				if ((look === 'on' || look === 'applying') && !toggles.has(quickFilter)) {
+				const shown = look === 'on' || look === 'applying';
+				const toggle = toggles.get(quickFilter);
+				if (shown && !toggle) {
 					// In front of the toggle of the next one in the order of the view that has one.
 					const next = notPinned.slice(index + 1).find((later) => toggles.has(later));
 					draw(quickFilter, (next && toggles.get(next)) ?? null);
+				} else if (!shown && toggle) {
+					// The host may be in a window of its own, which has its own keyboard focus.
+					const hadKeyboard = toggle === host.toggles.doc.activeElement;
+					toggles.delete(quickFilter);
+					toggle.remove();
+					if (hadKeyboard) {
+						// The keyboard is not left nowhere: it goes to the control of the list, where the quick filter is still found.
+						host.controls.querySelector('button')?.focus();
+					}
 				}
 			});
 			keyboardFor = undefined;
