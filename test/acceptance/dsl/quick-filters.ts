@@ -371,6 +371,28 @@ export const quickFilters = {
 			},
 
 			/**
+			 * Renames the quick filter, the way a user does: opens the list of the quick filters of the
+			 * view, opens the actions of the quick filter in its row there, chooses to rename it, and,
+			 * where the caption is asked for with the present one filled in, types the new caption in
+			 * its place and saves.
+			 */
+			async rename(caption: string, to: string): Promise<void> {
+				await this.askToRename(caption, to);
+				await obsidian.saveCaptionAsked();
+			},
+
+			/** Renames the quick filter as `rename` does, as far as the new caption typed where the caption is asked for, which is left open. */
+			async askToRename(caption: string, to: string): Promise<void> {
+				await obsidian.takeActionOnQuickFilter(base, view, caption, 'rename');
+				await eventually(async () => {
+					const asked = await obsidian.captionAsked();
+					assert.ok(asked, 'Nothing asks for the caption to rename a quick filter to');
+					assert.equal(asked.holds, caption, 'What asks for the caption to rename a quick filter to does not have its present caption filled in');
+				});
+				await obsidian.typeCaptionAskedInPlace(to);
+			},
+
+			/**
 			 * Saves the copy that is being edited in the filter of the view over the quick filter it is
 			 * a copy of, the way a user does: presses the button that saves over where the view says the
 			 * quick filter is being edited, saves under the caption that is filled in where the caption

@@ -74,7 +74,7 @@ export interface ToggleDrawing {
 }
 
 /** Something a user can do about one quick filter, from the actions in its row of the list of quick filters. */
-export type QuickFilterAction = 'edit';
+export type QuickFilterAction = 'edit' | 'rename';
 
 /** How a view lays out its notes. */
 export type Layout = 'table' | 'cards';
@@ -375,6 +375,13 @@ export interface ObsidianDriver {
 
 	/** Types into the box of what asks for the caption of a quick filter, key by key. Fails when nothing asks with the keyboard in its box. */
 	typeCaptionAsked(text: string): Promise<void>;
+
+	/**
+	 * Types into the box of what asks for the caption of a quick filter in place of whatever the box
+	 * holds: selects all of it with the keyboard, then types key by key. Fails when nothing asks
+	 * with the keyboard in its box.
+	 */
+	typeCaptionAskedInPlace(text: string): Promise<void>;
 
 	/** Presses the button that saves of what asks for the caption of a quick filter, and returns at once. Fails when nothing asks. */
 	saveCaptionAsked(): Promise<void>;

@@ -1085,6 +1085,17 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		}
 	}
 
+	async typeCaptionAskedInPlace(text: string): Promise<void> {
+		if (!(await keyboardIsOn(CAPTION_BOX))) {
+			throw new Error('Nothing asks for the caption of a quick filter with the keyboard in its box.');
+		}
+		// The keys that select all a box holds: what is typed next takes its place.
+		await browser.keys([CONTROL_KEY, 'a']);
+		for (const key of text) {
+			await browser.keys(key);
+		}
+	}
+
 	async saveCaptionAsked(): Promise<void> {
 		await click(`${CAPTION_PROMPT} button.mod-cta`, 'Nothing asks for the caption of a quick filter with a button that saves.');
 	}
@@ -2102,7 +2113,7 @@ const ACTIONS_BUTTON = `${ACTIVE_TAB} .bases-header .bases-toolbar button.quick-
 const ACTIONS_MENU = 'body > .menu';
 
 /** What each action on one quick filter is called in the menu of the actions of its row. */
-const QUICK_FILTER_ACTIONS: Record<QuickFilterAction, string> = { edit: 'Edit' };
+const QUICK_FILTER_ACTIONS: Record<QuickFilterAction, string> = { edit: 'Edit', rename: 'Rename' };
 
 /** Where the base in front says that a quick filter is being edited in its view, with the buttons that end the editing. */
 const EDITING_BANNER = `${ACTIVE_TAB} .quick-filters-editing`;

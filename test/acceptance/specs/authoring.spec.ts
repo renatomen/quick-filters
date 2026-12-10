@@ -1,5 +1,6 @@
 import { bases } from '../dsl/bases';
 import { devices } from '../dsl/devices';
+import { expectedFailure } from './expected-failure';
 import { notes } from '../dsl/notes';
 import { places } from '../dsl/places';
 import { quickFilters } from '../dsl/quick-filters';
@@ -793,5 +794,39 @@ describe('Changing a quick filter by editing a copy of it in the filter of a vie
 		await quickFilters.inView('Saved by keyboard', 'Everything').shouldNotSayItIsEditing();
 		// The button the keyboard was on is gone with the edit: the keyboard is not left nowhere.
 		await quickFilters.inView('Saved by keyboard', 'Everything').shouldShowThatTheKeyboardIsOnTheListControl();
+	});
+});
+
+describe('Renaming a quick filter, deleting it, and choosing which views offer it', () => {
+	// As above: one vault and one device for all, each specification starting with neither notes nor switches.
+	beforeEach(async () => {
+		await vault.empty();
+		await devices.rememberNoSwitches();
+	});
+
+	afterEach(async () => {
+		await quickFilters.dismissSaving();
+		await quickFilters.dismissList();
+		await quickFilters.dismissNotices();
+	});
+
+	// AE16
+	expectedFailure('should rename a quick filter without losing its switches', 'do not offer to rename it', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('Renamed', {
+			quickFilters: [{ caption: 'Project', criteria: 'file.hasTag("project")' }],
+			views: [{ name: 'Everything', offers: [{ caption: 'Project', pinned: true }] }],
+		});
+		await quickFilters.inView('Renamed', 'Everything').switchOn('Project');
+		await bases.view('Renamed', 'Everything').shouldShow('Alpha');
+
+		await quickFilters.inView('Renamed', 'Everything').rename('Project', 'Projects');
+
+		await quickFilters.inView('Renamed', 'Everything').shouldShowTogglesFor('Projects');
+		await quickFilters.inView('Renamed', 'Everything').shouldShowAsOn('Projects');
+		await bases.view('Renamed', 'Everything').shouldShow('Alpha');
+		await bases.base('Renamed').shouldDefineQuickFilters({ caption: 'Projects', criteria: 'file.hasTag("project")' });
+		await bases.view('Renamed', 'Everything').shouldOffer({ caption: 'Projects', pinned: true });
 	});
 });
