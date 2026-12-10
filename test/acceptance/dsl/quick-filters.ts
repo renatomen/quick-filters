@@ -333,6 +333,27 @@ export const quickFilters = {
 				await obsidian.answerReplacing('replace');
 			},
 
+			/**
+			 * The view says, in words that stay on screen, that the quick filter is being edited in it,
+			 * and offers there, as a button, to save the copy over it.
+			 */
+			async shouldSayItIsEditing(caption: string): Promise<void> {
+				await eventually(async () => {
+					const said = await obsidian.editingSaidIn(base, view);
+					const where = `The view "${view}" of the base "${base}"`;
+					assert.equal(said?.says, `Editing ${caption}`, `${where} does not say that the quick filter "${caption}" is being edited`);
+					assert.ok(said.offers.includes('Save over'), `${where} does not offer to save the copy over the quick filter "${caption}"; it offers ${said.offers.map((offer) => `"${offer}"`).join(', ') || 'nothing'}`);
+				});
+			},
+
+			/** The view says nothing about a quick filter being edited in it; watched for a moment. */
+			async shouldNotSayItIsEditing(): Promise<void> {
+				await steadily(async () => {
+					const said = await obsidian.editingSaidIn(base, view);
+					assert.equal(said, null, `The view "${view}" of the base "${base}" says that a quick filter is being edited: "${said?.says}"`);
+				}, QUESTION_WINDOW_MS);
+			},
+
 			/** Switches the quick filter on with its toggle in the view, the way a user does. */
 			async switchOn(caption: string): Promise<void> {
 				await obsidian.switchOnQuickFilter(base, view, caption);

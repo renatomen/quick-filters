@@ -511,4 +511,26 @@ describe('Changing a quick filter by editing a copy of it in the filter of a vie
 		// And Bases, which wrote its own change in between, does not put back what it held.
 		await bases.base('Hurried').shouldGoOnDefiningQuickFilters({ caption: 'Project', criteria: 'file.hasTag("client")' });
 	});
+
+	it('should say in the view that the quick filter is being edited there, also when the view is shown again, and in no other view', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('Being edited', {
+			quickFilters: [{ caption: 'Project', criteria: 'file.hasTag("project")' }],
+			views: [
+				{ name: 'Everything', offers: [{ caption: 'Project', pinned: true }] },
+				{ name: 'Other', offers: [{ caption: 'Project', pinned: true }] },
+			],
+		});
+		await quickFilters.inView('Being edited', 'Everything').shouldNotSayItIsEditing();
+
+		await quickFilters.inView('Being edited', 'Everything').edit('Project');
+
+		await quickFilters.inView('Being edited', 'Everything').shouldSayItIsEditing('Project');
+		// The copy is in the filter of this view and of no other: another view says nothing, and this one says it again when it is back.
+		await places.tab('Being edited').switchTo('Other');
+		await quickFilters.inView('Being edited', 'Other').shouldNotSayItIsEditing();
+		await places.tab('Being edited').switchTo('Everything');
+		await quickFilters.inView('Being edited', 'Everything').shouldSayItIsEditing('Project');
+	});
 });

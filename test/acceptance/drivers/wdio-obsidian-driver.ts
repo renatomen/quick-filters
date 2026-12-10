@@ -1841,6 +1841,21 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		}, found);
 	}
 
+	async editingSaidIn(base: string, view: string): Promise<{ says: string; offers: string[] } | null> {
+		await this.showView(base, view);
+		// The words are on the line under the toolbar of the base, with their buttons after them. In one step, as for the toggles.
+		return browser.execute((selector) => {
+			const said = document.querySelector<HTMLElement>(selector);
+			if (!said?.isShown()) {
+				return null;
+			}
+			return {
+				says: said.querySelector<HTMLElement>('.quick-filters-editing-words')?.innerText.trim() ?? '',
+				offers: Array.from(said.querySelectorAll('button')).map((button) => button.innerText.trim()),
+			};
+		}, EDITING_BANNER);
+	}
+
 	async unavailabilitySaidIn(base: string, view: string): Promise<string | null> {
 		await this.showView(base, view);
 		// The words are on a line of their own under the toolbar of the base. In one step, as for the toggles.

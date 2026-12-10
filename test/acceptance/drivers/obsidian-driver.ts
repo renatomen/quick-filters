@@ -639,6 +639,13 @@ export interface ObsidianDriver {
 	leftOfQuickFiltersAt(place: Place): Promise<string[]>;
 
 	/**
+	 * What a view of a base says, in words that stay on screen, about a quick filter being edited in
+	 * it, and what the buttons it offers with those words are called, in their order; null when it
+	 * says nothing of the kind.
+	 */
+	editingSaidIn(base: string, view: string): Promise<{ says: string; offers: string[] } | null>;
+
+	/**
 	 * What a view of a base says, in words that stay on screen, about quick filters being unavailable
 	 * in it; null when it says nothing of the kind.
 	 */
