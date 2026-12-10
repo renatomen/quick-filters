@@ -53,8 +53,8 @@ U2 verified by a second run on 2026-12-11 at `e27b1d9`: lint and unit exit 0; 25
 
 | Increment | Status | Commit | Note |
 |---|---|---|---|
-| U3.1 AE1: a view shows only "Alpha" after "Project" is switched on | in progress | see git log | specification landed as an expected failure on 2026-12-11: the view shows no toggle for "Project"; feasibility gate and first stop condition |
-| U3.2 reader returns caption and criteria of a well-formed definition | todo | | |
+| U3.1 AE1: a view shows only "Alpha" after "Project" is switched on | in progress | `9a679d9` specification | landed as an expected failure on 2026-12-11: the view shows no toggle for "Project"; feasibility gate and first stop condition |
+| U3.2 reader returns caption and criteria of a well-formed definition | done | see git log | `readDefinitions` in `src/definitions/reader.ts` takes the parsed base; first unit test |
 | U3.3 reader ignores an entry with no caption or no criteria | todo | | |
 | U3.4 to U3.7 confirmation, redraw, byte comparison, phone size | todo | | starts after U3.1 passes |
 | U3.8 to U3.10 alternative-route conditions | todo | | only if the alternative route of KTD1 is used |
@@ -95,6 +95,7 @@ One line each, newest last.
 - 2026-12-11: Bases' evaluator reports unreadable criteria through `filter.hasError()` (no throw, and every note judged as not meeting them) and an unknown function by throwing from `filter.test(entry)` with a message naming it (U2.9). A property no note has is false for every note with no error, so it cannot be reported.
 - 2026-12-11: `test/acceptance/specs/expected-failure.ts` marks a specification as an expected failure (KTD13). It runs every time, counts as passing while it fails with the stated reason in its message, and fails when it passes or fails for another reason. The reason is updated as the failure moves.
 - 2026-12-11: `narrowing.spec.ts` runs with the plugin on; each specification file gets an Obsidian and a vault copy of its own. A note is tagged through its `tags` property, and "tagged project" is `file.hasTag("project")` in Bases' filter language. The driver looks for a toggle as a `button.quick-filters-toggle` named by the caption, inside `.bases-header` of the tab in front, and clicks it.
+- 2026-12-11: The definitions reader is pure: it takes what a base file holds once parsed (the result of `parseYaml`), so the unit suite needs no Obsidian. Criteria are read as text only; the list form of Bases' filter language (`and`, `or`, `not`) is not read as criteria yet.
 
 ## Open items for the owner
 
