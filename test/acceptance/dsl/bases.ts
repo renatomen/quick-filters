@@ -34,6 +34,11 @@ export const bases = {
 		await write(name, base);
 	},
 
+	/** Opens the base in a tab of its own. */
+	async open(name: string): Promise<void> {
+		await obsidian.openBase(name);
+	},
+
 	/** A base as its file holds it. */
 	base(name: string) {
 		return {

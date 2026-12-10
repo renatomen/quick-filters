@@ -44,7 +44,8 @@ U1 verified by a second run on 2026-12-10 at `51fd367`: lint, unit, build and ac
 | U2.2 view-entry data survives sort, layout change and reorder | done | `9478bae` | three specifications; reorder driven with "Default view" |
 | U2.3 view-entry data follows rename, is copied by duplicate, goes with delete | done | `4aaa599` | three specifications; no storage stop condition hit in U2.1 to U2.3 |
 | U2.4 a write to an open base is picked up and survives | done | `5ca175e` | written with `vault.process`, as KTD8 plans |
-| U2.5 Bases' evaluator judges criteria against a live view | done | see git log | three specifications: property, formula, current file |
+| U2.5 Bases' evaluator judges criteria against a live view | done | `161a0cc` | three specifications: property, formula, current file |
+| U2.6 controller, host note and block position found for tab, embed, written base | done | see git log | five specifications; no stop condition; `dsl/places.ts` added |
 | U3.1 to U3.10 narrow a view | todo | | feasibility proof; see U3 execution note |
 
 Later units are added to this table when they start.
@@ -74,6 +75,9 @@ One line each, newest last.
 - 2026-12-10: View-entry data follows a view renamed through Bases, is copied to a duplicate, and goes with a deleted view (U2.3). Device-local switch state keyed by view name does not follow a rename by itself; a later unit must handle that.
 - 2026-12-10: An open base picks up a `vault.process` write to its file and keeps it through the next change made in Bases (U2.4). A write inside the two seconds before Bases saves wins over the unsaved change (probed by hand). The driver step that creates a base now also rewrites an existing one (`writeBase`), and a view can be given a filter.
 - 2026-12-10: Bases' evaluator works on a live view (U2.5): `controller.query.constructor.parse({ filters: criteria }).filters.test(entry)` for each entry of `controller.results`. Formulas and `this` resolve through the entry's own context. Notes can now be created with properties and a base with formulas.
+- 2026-12-10: Controllers of tabs, embeds and bases written in notes are all found in `app.vault._['config-changed']` (each listener's `ctx`) (U2.6). Host note is `controller.currentFile`; for a tab that field is the file in front, and the base is `controller.query.file`.
+- 2026-12-10: One place can have several controllers: a note shown for reading keeps a hidden editor with controllers of its own. While a note is edited, a base written in it has no controller when the cursor is inside its code block. Acceptance notes that hold written bases therefore start with a line of text.
+- 2026-12-10: The driver reports live views through `liveViews()`; `dsl/places.ts` names a place as a tab, an embed in a note, or a written base by its position in a note (counted from 1).
 
 ## Open items for the owner
 

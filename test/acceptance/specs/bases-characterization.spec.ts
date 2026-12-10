@@ -1,5 +1,6 @@
 import { bases } from '../dsl/bases';
 import { notes } from '../dsl/notes';
+import { places } from '../dsl/places';
 import { quickFilters } from '../dsl/quick-filters';
 
 // What Bases itself does with the data quick filters keep in a base. Quick filters is
@@ -142,6 +143,62 @@ describe('Bases, with quick filters switched off', () => {
 		it('should tell which notes meet criteria that refer to the current file', async () => {
 			// In a tab of its own, the current file of a base is the base.
 			await board.criteria('this.file.basename.contains(file.basename)').shouldBeMetBy('Judged alpha');
+		});
+	});
+
+	describe('the places where a base is live', () => {
+		it('should include a base in a tab of its own', async () => {
+			await bases.create('Tabbed', { view: 'Everything' });
+
+			await bases.open('Tabbed');
+
+			await places.tab('Tabbed').shouldHaveLiveView('Everything');
+		});
+
+		it('should include a base embedded in a note that is being read, with the note that holds it', async () => {
+			await bases.create('Embedded when read', { view: 'Everything' });
+			await notes.createHolding('Host when read', { embed: 'Embedded when read' });
+
+			await notes.open('Host when read', 'reading');
+
+			await places.embed('Embedded when read', { in: 'Host when read' }).shouldHaveLiveView('Everything', 'reading');
+		});
+
+		it('should include a base embedded in a note that is being edited, with the note that holds it', async () => {
+			await bases.create('Embedded when edited', { view: 'Everything' });
+			await notes.createHolding('Host when edited', { embed: 'Embedded when edited' });
+
+			await notes.open('Host when edited', 'editing');
+
+			await places.embed('Embedded when edited', { in: 'Host when edited' }).shouldHaveLiveView('Everything', 'editing');
+		});
+
+		// A base written in a note has no file: its place is the note and its position among the bases written there.
+		// The note starts with text: while it is edited, a base is not live when the cursor is in the base's own text.
+		const writtenBases = [
+			{ text: 'Two bases are written below.' },
+			{ base: { views: [{ name: 'First' }] } },
+			{ text: 'Between the two bases:' },
+			{ text: '```js\nnot a base\n```' },
+			{ base: { views: [{ name: 'Second' }] } },
+		];
+
+		it('should include each base written in a note that is being read, with the note and its position there', async () => {
+			await notes.createHolding('Written in when read', ...writtenBases);
+
+			await notes.open('Written in when read', 'reading');
+
+			await places.writtenBase(1, { in: 'Written in when read' }).shouldHaveLiveView('First', 'reading');
+			await places.writtenBase(2, { in: 'Written in when read' }).shouldHaveLiveView('Second', 'reading');
+		});
+
+		it('should include each base written in a note that is being edited, with the note and its position there', async () => {
+			await notes.createHolding('Written in when edited', ...writtenBases);
+
+			await notes.open('Written in when edited', 'editing');
+
+			await places.writtenBase(1, { in: 'Written in when edited' }).shouldHaveLiveView('First', 'editing');
+			await places.writtenBase(2, { in: 'Written in when edited' }).shouldHaveLiveView('Second', 'editing');
 		});
 	});
 });

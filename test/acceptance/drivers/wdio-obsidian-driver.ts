@@ -1,9 +1,12 @@
 import { browser } from '@wdio/globals';
-import type { TFile } from 'obsidian';
+import type { MarkdownView, TFile } from 'obsidian';
 import { obsidianPage } from 'wdio-obsidian-service';
 import type {
 	BaseDescription,
 	Layout,
+	LiveView,
+	NoteMode,
+	NotePart,
 	NoteProperties,
 	ObsidianDriver,
 	OfferedQuickFilter,
@@ -38,15 +41,27 @@ interface BaseFileView {
 
 /**
  * The undocumented parts of Bases this driver reaches into, under the names Obsidian 1.15.1 gives them.
- * A base tab keeps its controller in `controller`.
+ * There is one controller per place a base is shown at. A base tab keeps its controller in `controller`.
  */
 interface BasesController {
 	/** The name of the view the controller shows. */
 	viewName: string;
-	/** The parsed base; replaced whenever the file changes. */
-	query: object | null;
+	/** The parsed base, replaced whenever the file changes. Its `file` is the base file; a base written in a note has none. */
+	query: { file?: TFile } | null;
 	/** The files the base's and the view's own filters let through, each with the entry expressions are evaluated against. */
 	results: Map<TFile, BasesEntry>;
+	/** What `this` stands for. For a base in a note it is that note; for a base tab it is the file in front. */
+	currentFile: TFile | null;
+	/** The element the view is drawn in, below the toolbar. */
+	viewContainerEl: HTMLElement;
+	/** The step that applies the search box, before sorting. */
+	applySearchQuery: unknown;
+}
+
+/** The undocumented parts of a note's tab used to tell where in the note a base sits. */
+interface NoteViewInternals {
+	previewMode: { containerEl: HTMLElement; renderer: { sections: { el: HTMLElement; start: { line: number } }[] } };
+	editor: { cm: { posAtDOM(node: Node): number; state: { doc: { lineAt(position: number): { number: number } } } } };
 }
 
 /** The class of a parsed base. Its parser also turns a filter in file syntax into a filter Bases can evaluate. */
@@ -101,26 +116,155 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		}
 	}
 
-	async createNote(name: string, properties: NoteProperties = {}): Promise<void> {
+	async createNote(name: string, properties: NoteProperties = {}, parts: NotePart[] = []): Promise<void> {
+		const prepared = parts.map((part) => {
+			if ('base' in part) {
+				return { base: baseFileOf(part.base) };
+			}
+			return 'embed' in part ? { embed: basePath(part.embed) } : part;
+		});
 		const text = await browser.executeObsidian(
-			({ obsidian }, data) => (Object.keys(data).length > 0 ? `---\n${obsidian.stringifyYaml(data)}---\n` : ''),
+			({ obsidian }, data, body) => {
+				const frontmatter = Object.keys(data).length > 0 ? `---\n${obsidian.stringifyYaml(data)}---\n` : '';
+				const blocks = body.map((part) => {
+					if ('text' in part) {
+						return part.text;
+					}
+					return 'embed' in part ? `![[${part.embed}]]` : `\`\`\`base\n${obsidian.stringifyYaml(part.base)}\`\`\``;
+				});
+				return frontmatter + blocks.map((block) => `${block}\n`).join('\n');
+			},
 			properties,
+			prepared,
 		);
 		await obsidianPage.write(notePath(name), text);
 	}
 
+	async openNote(note: string, mode: NoteMode): Promise<void> {
+		const opened = await browser.executeObsidian(
+			async ({ app }, path, viewMode) => {
+				if (!app.vault.getFileByPath(path)) {
+					return false;
+				}
+				const leaf = app.workspace.getLeaf('tab');
+				// "source" with source: false is live preview, where bases in the note are shown live.
+				await leaf.setViewState({ type: 'markdown', state: { file: path, mode: viewMode, source: false }, active: true });
+				app.workspace.setActiveLeaf(leaf, { focus: true });
+				return true;
+			},
+			notePath(note),
+			mode === 'reading' ? 'preview' : 'source',
+		);
+		if (!opened) {
+			throw new Error(`There is no note "${note}" to open.`);
+		}
+	}
+
+	async liveViews(): Promise<LiveView[]> {
+		const found = await browser.executeObsidian(({ app, obsidian }) => {
+			// The one discovery technique, for tabs, embeds and bases written in notes alike: every
+			// controller listens for changes of the vault's settings, and the vault keeps each
+			// listener together with the object it belongs to.
+			const listeners = (app.vault as unknown as { _: Record<string, { ctx?: unknown }[] | undefined> })._['config-changed'] ?? [];
+			const isController = (candidate: unknown): candidate is BasesController => {
+				const controller = candidate as Partial<BasesController> | null | undefined;
+				return (
+					!!controller &&
+					typeof controller.applySearchQuery === 'function' &&
+					controller.results instanceof Map &&
+					controller.viewContainerEl instanceof HTMLElement
+				);
+			};
+
+			const noteViews: MarkdownView[] = [];
+			app.workspace.iterateAllLeaves((leaf) => {
+				if (leaf.view instanceof obsidian.MarkdownView) {
+					noteViews.push(leaf.view);
+				}
+			});
+			// The first line of a base written in a note, also inside a quote or a list item.
+			const startOfWrittenBase = /^[\s>]*(?:[-*+]\s+|\d+[.)]\s+)?(?:`{3,}|~{3,})\s*base\s*$/;
+
+			const views: {
+				baseFile: string | null;
+				hostNote: string | null;
+				position: number | null;
+				view: string;
+				noteMode: 'reading' | 'editing' | null;
+				onScreen: boolean;
+			}[] = [];
+			for (const { ctx: controller } of listeners) {
+				// A controller whose tab is in the background can be out of the document; it is not reported.
+				if (!isController(controller) || !controller.viewContainerEl.isConnected) {
+					continue;
+				}
+				const viewEl = controller.viewContainerEl;
+				const view = controller.viewName;
+				const onScreen = viewEl.isShown();
+				const baseFile = controller.query?.file?.path ?? null;
+
+				// A base shown inside a note sits in an element Bases marks as an embed.
+				const hostEl = viewEl.closest('.bases-embed');
+				if (!hostEl) {
+					if (baseFile) {
+						views.push({ baseFile, hostNote: null, position: null, view, noteMode: null, onScreen });
+					}
+					continue;
+				}
+
+				// The host note: the controller was given it as its current file when it was made.
+				const hostNote = controller.currentFile?.path ?? null;
+				const noteView = noteViews.find((candidate) => candidate.containerEl.contains(viewEl));
+				if (!hostNote || !noteView) {
+					continue;
+				}
+				const internals = noteView as unknown as NoteViewInternals;
+				const reading = internals.previewMode.containerEl.contains(viewEl);
+				const noteMode = reading ? 'reading' : 'editing';
+				if (baseFile) {
+					views.push({ baseFile, hostNote, position: null, view, noteMode, onScreen });
+					continue;
+				}
+
+				// A base written in the note: find the line its rendered block starts at, then count
+				// the bases written above that line and those before it inside the same block.
+				let line: number;
+				let blockEl: Element | null;
+				if (reading) {
+					const section = internals.previewMode.renderer.sections.find((candidate) => candidate.el.contains(hostEl));
+					if (!section) {
+						continue;
+					}
+					line = section.start.line;
+					blockEl = section.el;
+				} else {
+					const editor = internals.editor.cm;
+					line = editor.state.doc.lineAt(editor.posAtDOM(hostEl)).number - 1;
+					blockEl = hostEl.closest('.cm-embed-block');
+				}
+				const above = noteView.data
+					.split('\n')
+					.slice(0, line)
+					.filter((text) => startOfWrittenBase.test(text)).length;
+				const before = blockEl ? Array.from(blockEl.querySelectorAll('.block-language-base')).indexOf(hostEl) : 0;
+				views.push({ baseFile: null, hostNote, position: above + before + 1, view, noteMode, onScreen });
+			}
+			return views;
+		});
+
+		return found.map(({ baseFile, hostNote, position, view, noteMode, onScreen }) => {
+			const shown = { view, onScreen, ...(noteMode ? { noteMode } : {}) };
+			if (hostNote === null) {
+				return { place: { base: nameOf(baseFile ?? '') }, ...shown };
+			}
+			if (baseFile !== null) {
+				return { place: { note: nameOf(hostNote), base: nameOf(baseFile) }, ...shown };
+			}
+			return { place: { note: nameOf(hostNote), writtenBase: position ?? 0 }, ...shown };
+		});
+	}
+
 	async writeBase(name: string, base: BaseDescription): Promise<void> {
-		// The table layout with no column choice shows one column, the file name.
-		const file: BaseFile = {
-			...(base.quickFilters ? { quickFilters: base.quickFilters } : {}),
-			...(base.formulas ? { formulas: base.formulas } : {}),
-			views: base.views.map(({ name: viewName, filter, offers }) => ({
-				type: 'table',
-				name: viewName,
-				...(filter ? { filters: { and: [filter] } } : {}),
-				...(offers ? { quickFilters: offers } : {}),
-			})),
-		};
 		await browser.executeObsidian(
 			async ({ app, obsidian }, path, data) => {
 				const text = obsidian.stringifyYaml(data);
@@ -133,12 +277,12 @@ export class WdioObsidianDriver implements ObsidianDriver {
 				}
 			},
 			basePath(name),
-			file,
+			baseFileOf(base),
 		);
 	}
 
 	async notesShownIn(base: string, view: string): Promise<string[]> {
-		await this.showBase(base);
+		await this.openBase(base);
 
 		// Read what is on screen, in one step so a redraw cannot be caught half way.
 		// Relies on undocumented Bases markup: the view element carries its name, and each
@@ -163,7 +307,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 	}
 
 	async notesMeeting(base: string, view: string, criteria: string): Promise<string[]> {
-		await this.showBase(base);
+		await this.openBase(base);
 
 		const met = await browser.executeObsidian(
 			({ app, obsidian }, viewName, expression) => {
@@ -279,8 +423,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		};
 	}
 
-	/** Brings the tab of a base to the front, opening one when the base is not the active file. */
-	private async showBase(base: string): Promise<void> {
+	async openBase(base: string): Promise<void> {
 		const path = basePath(base);
 		const activePath = await browser.executeObsidian(({ app }) => app.workspace.getActiveFile()?.path);
 		if (activePath !== path) {
@@ -294,7 +437,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		if (view.includes('"')) {
 			throw new Error(`The driver cannot look up a view whose name holds a double quote: ${view}`);
 		}
-		await this.showBase(base);
+		await this.openBase(base);
 		await click(`${ACTIVE_TAB} .bases-toolbar-views-menu .text-icon-button`, `The list of views of the base "${base}" was not found.`);
 		await click(
 			'//div[contains(@class,"bases-toolbar-views-menu")]//div[contains(@class,"suggestion-item")]' +
@@ -331,7 +474,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 
 	/** Brings the tab of a base to the front and makes sure it shows the given view. */
 	private async showView(base: string, view: string): Promise<void> {
-		await this.showBase(base);
+		await this.openBase(base);
 		const viewEl = browser.$(`${ACTIVE_TAB} .bases-view[data-view-name=${JSON.stringify(view)}]`);
 		await viewEl.waitForExist({
 			timeout: CONTROL_TIMEOUT_MS,
@@ -365,9 +508,28 @@ async function closeMenus(): Promise<void> {
 	);
 }
 
+/** What the file of a base holds for a description. The table layout with no column choice shows one column, the file name. */
+function baseFileOf(base: BaseDescription): BaseFile {
+	return {
+		...(base.quickFilters ? { quickFilters: base.quickFilters } : {}),
+		...(base.formulas ? { formulas: base.formulas } : {}),
+		views: base.views.map(({ name, filter, offers }) => ({
+			type: 'table',
+			name,
+			...(filter ? { filters: { and: [filter] } } : {}),
+			...(offers ? { quickFilters: offers } : {}),
+		})),
+	};
+}
+
 /** A base lists files of every kind, itself included; only notes are reported, by name. */
 function noteNames(files: string[]): string[] {
-	return files.filter((file) => file.endsWith('.md')).map((file) => file.slice(file.lastIndexOf('/') + 1, -'.md'.length));
+	return files.filter((file) => file.endsWith('.md')).map(nameOf);
+}
+
+/** The name of a note or base: its path without folder and extension. */
+function nameOf(path: string): string {
+	return path.slice(path.lastIndexOf('/') + 1, path.lastIndexOf('.'));
 }
 
 function notePath(name: string): string {

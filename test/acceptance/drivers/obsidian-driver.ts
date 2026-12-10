@@ -1,6 +1,30 @@
 /** The properties of a note, by name. */
 export type NoteProperties = Record<string, string | number>;
 
+/** One thing a note holds below its properties: some text, an embedded base, or a base written in the note itself. */
+export type NotePart = { text: string } | { embed: string } | { base: BaseDescription };
+
+/** How a note is shown: for reading, or for editing with its bases shown live. */
+export type NoteMode = 'reading' | 'editing';
+
+/**
+ * Where a base is shown: in a tab of its own, embedded in a note, or written in a note.
+ * A base written in a note has no file, so it is known by its position among the bases
+ * written in that note, counted from 1.
+ */
+export type Place = { base: string } | { note: string; base: string } | { note: string; writtenBase: number };
+
+/** A view of a base that is live in Obsidian right now. */
+export interface LiveView {
+	place: Place;
+	/** The name of the view. */
+	view: string;
+	/** How the note that holds the base is shown; absent for a base in a tab of its own. */
+	noteMode?: NoteMode;
+	/** Whether the view can be seen, or is live but hidden for now. */
+	onScreen: boolean;
+}
+
 /** A quick filter as a base defines it: a caption and the criteria a note must meet. */
 export interface QuickFilterDefinition {
 	caption: string;
@@ -61,8 +85,17 @@ export interface ObsidianDriver {
 	/** Switches the quick filters plugin off, as on a device that does not have it. */
 	switchOffQuickFilters(): Promise<void>;
 
-	/** Creates a note with no text, with the given properties if any. */
-	createNote(name: string, properties?: NoteProperties): Promise<void>;
+	/** Creates a note with the given properties, holding the given parts in order. */
+	createNote(name: string, properties?: NoteProperties, parts?: NotePart[]): Promise<void>;
+
+	/** Opens a note in a tab of its own, for reading or for editing. */
+	openNote(note: string, mode: NoteMode): Promise<void>;
+
+	/** Brings the tab of a base to the front, opening one when the base is not the file in front. */
+	openBase(base: string): Promise<void>;
+
+	/** Every view of a base that is live right now, with the place it is shown at. */
+	liveViews(): Promise<LiveView[]>;
 
 	/**
 	 * Writes the file of a base, creating the base when it does not exist yet.
