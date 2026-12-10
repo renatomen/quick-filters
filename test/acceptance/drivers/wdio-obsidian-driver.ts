@@ -41,6 +41,7 @@ const LAYOUT_ICON: Record<Layout, string> = {
 /** The menu the Views button of a base opens, and the settings page of one view inside it. */
 const VIEWS_MENU = '.menu.bases-toolbar-views-menu';
 const VIEW_SETTINGS = `${VIEWS_MENU} .view-config-menu`;
+const VIEW_NAME_FIELD = `${VIEW_SETTINGS} input[type="text"]`;
 
 /** Drives a real, sandboxed Obsidian through WebdriverIO and wdio-obsidian-service. */
 export class WdioObsidianDriver implements ObsidianDriver {
@@ -146,18 +147,37 @@ export class WdioObsidianDriver implements ObsidianDriver {
 	}
 
 	async moveViewToFirstPlace(base: string, view: string): Promise<void> {
+		await this.openViewSettings(base, view);
+		// "Default view" moves the view to the front of the list.
+		await this.chooseViewAction(base, view, 'lucide-layers-2', 'make it the first view');
+		await closeMenus();
+	}
+
+	async renameView(base: string, view: string, newName: string): Promise<void> {
+		await this.openViewSettings(base, view);
+		await this.nameViewInSettings(base, view, newName);
+		await closeMenus();
+	}
+
+	async duplicateView(base: string, view: string, copyName: string): Promise<void> {
 		const where = `the view "${view}" of the base "${base}"`;
 		await this.openViewSettings(base, view);
+		await this.chooseViewAction(base, view, 'lucide-files', 'duplicate it');
 
-		// "Default view" in the actions of the settings page moves the view to the front of the list.
-		await click(
-			`${VIEWS_MENU} .bases-toolbar-menu-container-header .clickable-icon:not(.close-icon)`,
-			`The settings of ${where} have no further actions.`,
-		);
-		await click(
-			'.menu:not(.bases-toolbar-menu) .menu-item:has(.lucide-layers-2)',
-			`The settings of ${where} do not offer to make it the first view.`,
-		);
+		// Bases opens the settings of the copy with a name of its own in the name field.
+		// The copy joins the base once that field is confirmed.
+		const nameField = browser.$(VIEW_NAME_FIELD);
+		await browser.waitUntil(async () => (await nameField.isExisting()) && (await nameField.getValue()) !== view, {
+			timeout: CONTROL_TIMEOUT_MS,
+			timeoutMsg: `Bases did not open the settings of a copy of ${where}.`,
+		});
+		await this.nameViewInSettings(base, view, copyName);
+		await closeMenus();
+	}
+
+	async deleteView(base: string, view: string): Promise<void> {
+		await this.openViewSettings(base, view);
+		await this.chooseViewAction(base, view, 'lucide-trash-2', 'delete it');
 		await closeMenus();
 	}
 
@@ -211,6 +231,27 @@ export class WdioObsidianDriver implements ObsidianDriver {
 			timeout: CONTROL_TIMEOUT_MS,
 			timeoutMsg: `The settings of ${where} did not open.`,
 		});
+	}
+
+	/** Picks an entry, known by its icon, from the actions of the open settings page of a view. */
+	private async chooseViewAction(base: string, view: string, icon: string, purpose: string): Promise<void> {
+		const where = `the view "${view}" of the base "${base}"`;
+		await click(
+			`${VIEWS_MENU} .bases-toolbar-menu-container-header .clickable-icon:not(.close-icon)`,
+			`The settings of ${where} have no further actions.`,
+		);
+		await click(`.menu:not(.bases-toolbar-menu) .menu-item:has(.${icon})`, `The settings of ${where} do not offer to ${purpose}.`);
+	}
+
+	/** Types a name into the name field of the open settings page of a view and confirms it. */
+	private async nameViewInSettings(base: string, view: string, name: string): Promise<void> {
+		const nameField = browser.$(VIEW_NAME_FIELD);
+		await nameField.waitForClickable({
+			timeout: CONTROL_TIMEOUT_MS,
+			timeoutMsg: `The settings of the view "${view}" of the base "${base}" have no name field.`,
+		});
+		await nameField.setValue(name);
+		await browser.keys('Enter');
 	}
 
 	/** Brings the tab of a base to the front and makes sure it shows the given view. */

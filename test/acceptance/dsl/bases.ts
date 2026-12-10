@@ -13,14 +13,14 @@ import { eventually } from './eventually';
 /** A new base: either one plain view by name, or its views spelled out. */
 type NewBase = Omit<BaseDescription, 'views'> & ({ view: string } | { views: ViewDescription[] });
 
-/** The entry of a view in the file of its base, once the entry meets a condition. */
-async function storedView(base: string, view: string, condition: (stored: StoredView, position: number) => void): Promise<void> {
+/** Waits until the file of a base holds an entry for a view, and until that entry meets a condition if one is given. */
+async function storedView(base: string, view: string, condition?: (stored: StoredView, position: number) => void): Promise<void> {
 	await eventually(async () => {
 		const { views } = await obsidian.storedBase(base);
 		const position = views.findIndex((candidate) => candidate.name === view);
 		const stored = views[position];
 		assert.ok(stored, `The base "${base}" holds no view "${view}"`);
-		condition(stored, position);
+		condition?.(stored, position);
 	});
 }
 
@@ -33,6 +33,17 @@ export const bases = {
 	/** A base as its file holds it. */
 	base(name: string) {
 		return {
+			async shouldHaveViews(...views: string[]): Promise<void> {
+				await eventually(async () => {
+					const stored = await obsidian.storedBase(name);
+					assert.deepEqual(
+						stored.views.map((view) => view.name),
+						views,
+						`The base "${name}" does not hold the expected views`,
+					);
+				});
+			},
+
 			async shouldDefineQuickFilters(...definitions: QuickFilterDefinition[]): Promise<void> {
 				await eventually(async () => {
 					const stored = await obsidian.storedBase(name);
@@ -80,6 +91,30 @@ export const bases = {
 				await obsidian.moveViewToFirstPlace(base, view);
 				await storedView(base, view, (_stored, position) => {
 					assert.equal(position, 0, `Bases has not saved the view "${view}" as the first view of the base "${base}"`);
+				});
+			},
+
+			/** Renames the view through Bases, and waits until Bases has saved the base with the new name. */
+			async renameTo(newName: string): Promise<void> {
+				await obsidian.renameView(base, view, newName);
+				await storedView(base, newName);
+			},
+
+			/** Duplicates the view through Bases, and waits until Bases has saved the base with the copy. */
+			async duplicateAs(copyName: string): Promise<void> {
+				await obsidian.duplicateView(base, view, copyName);
+				await storedView(base, copyName);
+			},
+
+			/** Deletes the view through Bases, and waits until Bases has saved the base without it. */
+			async delete(): Promise<void> {
+				await obsidian.deleteView(base, view);
+				await eventually(async () => {
+					const stored = await obsidian.storedBase(base);
+					assert.ok(
+						!stored.views.some((candidate) => candidate.name === view),
+						`Bases has not saved the base "${base}" without the view "${view}"`,
+					);
 				});
 			},
 

@@ -36,3 +36,10 @@ The key name is a proposal; the plan does not fix it. Constraints found so far a
 - **Source:** a view entry's unknown keys are kept in the view's `data` object, which is also where a custom view's `config.set` values go, and are written back after Bases' own keys. A key is dropped on save if it has the name of an own property of the in-memory view object: `query`, `type`, `name`, `data`, `groupOrder`. The keys `filters`, `groupBy`, `order`, `sort`, `limit` and `summaries` are Bases' own. Changing the layout only sets the type and leaves `data` alone.
 - **Not covered:** reordering by dragging in the list of views; "Default view" is the reorder that was driven.
 - **Means for KTD5:** per-view choices can live inside the view's own entry of a built-in view, under a key that avoids the names above.
+
+## U2.3 View-entry data follows a rename, is copied by a duplicate, and goes with a delete
+
+- **Done:** with Bases' own controls (Views button, the view's settings page): a view was renamed by typing a new name into the name field and confirming it; a view was duplicated with "Duplicate view" and the copy given a name; one of two views was deleted with "Delete view".
+- **Result on 1.15.1:** the renamed entry kept its `quickFilters` list under the new name and no entry was left under the old name. The copy got an equal list and the original kept its own. After the delete the base held only the other view, with its own list. No stop condition.
+- **Source:** a rename sets the name on the same in-memory view object, so everything in the entry stays with it. A duplicate serializes the entry and parses it again under the new name, so the copy is independent of the original. Bases proposes a name for the copy and adds the copy to the base only when the name field is confirmed. A rename also rewrites links and embeds that point at the view (`[[Base.base#View]]`) in other notes.
+- **Means for KTD5:** storing a view's choices in its own entry makes them follow a rename with no write by the plugin, as R11 needs. Switch state on the device is keyed by view name (KTD6) and does not follow a rename by itself; that is KTD6's concern, not the file's.

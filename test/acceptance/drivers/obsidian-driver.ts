@@ -72,6 +72,15 @@ export interface ObsidianDriver {
 	/** Moves a view to the first place among the views of its base, using Bases' own view settings. */
 	moveViewToFirstPlace(base: string, view: string): Promise<void>;
 
+	/** Renames a view, using Bases' own view settings. */
+	renameView(base: string, view: string, newName: string): Promise<void>;
+
+	/** Duplicates a view under a new name, using Bases' own view settings. */
+	duplicateView(base: string, view: string, copyName: string): Promise<void>;
+
+	/** Deletes a view, using Bases' own view settings. */
+	deleteView(base: string, view: string): Promise<void>;
+
 	/** What the file of a base holds right now. */
 	storedBase(base: string): Promise<StoredBase>;
 }

@@ -56,5 +56,39 @@ describe('Bases, with quick filters switched off', () => {
 			await bases.view('Reordered offers', 'Second').shouldOffer(...otherOffers);
 			await bases.view('Reordered offers', 'First').shouldOffer(...offers);
 		});
+
+		it('should follow the view when it is renamed through Bases', async () => {
+			await bases.create('Renamed offers', { views: [{ name: 'Everything', offers }] });
+
+			await bases.view('Renamed offers', 'Everything').renameTo('All notes');
+
+			await bases.base('Renamed offers').shouldHaveViews('All notes');
+			await bases.view('Renamed offers', 'All notes').shouldOffer(...offers);
+		});
+
+		it('should be copied to the new view when the view is duplicated through Bases', async () => {
+			await bases.create('Duplicated offers', { views: [{ name: 'Everything', offers }] });
+
+			await bases.view('Duplicated offers', 'Everything').duplicateAs('Copy');
+
+			await bases.base('Duplicated offers').shouldHaveViews('Everything', 'Copy');
+			await bases.view('Duplicated offers', 'Copy').shouldOffer(...offers);
+			await bases.view('Duplicated offers', 'Everything').shouldOffer(...offers);
+		});
+
+		it('should go with the view when it is deleted through Bases', async () => {
+			const keptOffers = [{ caption: 'Area', pinned: true }];
+			await bases.create('Deleted offers', {
+				views: [
+					{ name: 'Kept', offers: keptOffers },
+					{ name: 'Dropped', offers },
+				],
+			});
+
+			await bases.view('Deleted offers', 'Dropped').delete();
+
+			await bases.base('Deleted offers').shouldHaveViews('Kept');
+			await bases.view('Deleted offers', 'Kept').shouldOffer(...keptOffers);
+		});
 	});
 });

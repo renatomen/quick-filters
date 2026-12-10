@@ -41,7 +41,8 @@ Status values: todo, in progress, done (with commit), blocked.
 U1 verified by a second run on 2026-12-10 at `51fd367`: lint, unit, build and acceptance all exit 0; 2 specifications pass on Obsidian 1.15.1 (Windows).
 | U2.1 to U2.9 characterize Bases | in progress | | build session started 2026-12-10 after U1; plugin disabled; stop conditions depend on these; one row per increment is added as each lands |
 | U2.1 top-level section survives a change through Bases | done | `8089991` | plugin switched off for the whole file; sort changed with Bases' own control |
-| U2.2 view-entry data survives sort, layout change and reorder | done | see git log | three specifications; reorder driven with "Default view" |
+| U2.2 view-entry data survives sort, layout change and reorder | done | `9478bae` | three specifications; reorder driven with "Default view" |
+| U2.3 view-entry data follows rename, is copied by duplicate, goes with delete | done | see git log | three specifications; no storage stop condition hit in U2.1 to U2.3 |
 | U3.1 to U3.10 narrow a view | todo | | feasibility proof; see U3 execution note |
 
 Later units are added to this table when they start.
@@ -68,6 +69,7 @@ One line each, newest last.
 - 2026-12-10: Bases keeps unknown top-level keys of a base and writes them back (U2.1). It saves a base tab about two seconds after a change, so a specification waits for the saved file before asserting what survived.
 - 2026-12-10: The driver drives Bases' own controls for changes "through Bases". Menus and pickers hang off `body` (`.menu`, `.suggestion-container`), outside the tab, and the driver closes them after each step. Obsidian follows the system language, so controls are found by class, icon or property id, never by label.
 - 2026-12-10: Bases keeps unknown keys of a built-in view's entry through sort, layout change and reorder (U2.2). A view-entry key named `query`, `type`, `name`, `data` or `groupOrder` would be dropped on save (read from source).
+- 2026-12-10: View-entry data follows a view renamed through Bases, is copied to a duplicate, and goes with a deleted view (U2.3). Device-local switch state keyed by view name does not follow a rename by itself; a later unit must handle that.
 
 ## Open items for the owner
 
