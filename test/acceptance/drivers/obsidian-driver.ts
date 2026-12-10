@@ -189,6 +189,9 @@ export interface ObsidianDriver {
 	/** Switches a quick filter on in a view of a base, with the toggle the view shows for it. */
 	switchOnQuickFilter(base: string, view: string, caption: string): Promise<void>;
 
+	/** Switches a quick filter that is on in a view of a base off again, with the toggle the view shows for it. */
+	switchOffQuickFilter(base: string, view: string, caption: string): Promise<void>;
+
 	/** The captions of the quick filters a view of a base shows a toggle for, in the order shown. */
 	togglesShownIn(base: string, view: string): Promise<string[]>;
 

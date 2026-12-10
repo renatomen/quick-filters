@@ -21,6 +21,11 @@ export const quickFilters = {
 				await obsidian.switchOnQuickFilter(base, view, caption);
 			},
 
+			/** Switches the quick filter off with its toggle in the view, the way a user does. */
+			async switchOff(caption: string): Promise<void> {
+				await obsidian.switchOffQuickFilter(base, view, caption);
+			},
+
 			/** The view shows a toggle for each of the quick filters, in this order, and for no other. */
 			async shouldShowTogglesFor(...captions: string[]): Promise<void> {
 				await eventually(async () => {

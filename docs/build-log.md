@@ -82,7 +82,17 @@ U3.1 to U3.7 verified by a second run on 2026-12-11 at `6aed819`: lint exit 0; 6
 
 | Increment | Status | Commit | Note |
 |---|---|---|---|
-| U4.1 to U7.2 switch off, within own filters, cumulative, base unchanged | in progress | | build session started 2026-12-11; nine increments; most behaviour already exists, so red comes from disabling it |
+| U4.1 AE2: switching "Project" off shows "Alpha" and "Beta" again | done | see git log | one specification, no product change; the domain language and the driver gain switching a quick filter off, a click on its toggle |
+| U4.2 on, off and on again ends narrowed | todo | | |
+| U5.1 AE3: a view of open notes does not show closed "Gamma" with "Project" on | todo | | |
+| U5.2 a base-level filter excluding "Delta" still excludes it with "Project" on | todo | | |
+| U6.1 AE4: "Project" and "High" on show only "Alpha" | todo | | |
+| U6.2 switching off "High" then shows "Alpha" and "Delta" | todo | | |
+| U6.3 a set no note meets shows an empty view, not an error | todo | | |
+| U7.1 AE5: "Project" on and then off leaves the base exactly as it was | todo | | |
+| U7.2 two quick filters on and left on leave the base identical | todo | | |
+
+U4 to U7 are built in a build session started on 2026-12-11. Most of the behaviour exists since U3, so each specification is seen to fail in a throwaway run with that behaviour disabled; the note of each increment's finding says which disabling was used.
 
 U3.1 to U3.3 checked on 2026-12-11 at `83baaee`: lint exits 0; 6 unit tests pass; 26 specifications pass on Obsidian 1.15.1 (2 smoke, 23 characterization with the plugin off, 1 narrowing with it on); no specification is an expected failure. Next is U3.4.
 
@@ -150,6 +160,7 @@ One line each, newest last.
 - 2026-12-11: A specification under `specs/phone/` starts with `devices.shouldBeAPhone()` (`dsl/devices.ts`; the driver asks Obsidian's own platform flags, `isPhone`), so it cannot pass on a run that is not at phone size. Seen first: run on the desktop capability it failed with "Obsidian does not run as on a phone here". AE1 is written out again there, with the same steps as at desktop.
 - 2026-12-11: At phone size Bases keeps its toolbar and hides Sort, Group, Filter, Properties and the result count with CSS (`.is-phone`), showing the display menu instead; nothing moves in the document. The toggle host therefore still goes in front of the hidden Filter button and is seen between the display button and Search: at 390 pixels the views button, display, "Project" (63 by 24 pixels), Search and New all fit on one line. The toggle could be clicked and AE1 passed with no product change, so there is still no fallback row (KTD4). Not looked at: several toggles or long captions at this width, the size of the touch target (24 pixels high, under the 44 of U29), tablets.
 - 2026-12-11: Emulated mobile is not a real phone. It is the desktop app (Electron, on Windows here) showing Obsidian's mobile interface: `Platform.isMobile` and `isPhone` are true, `isMobileApp` is false. The real app runs on Capacitor in a web view of iOS or Android, without Node or Electron. Not verified by this run: touch input (the driver clicks), the on-screen keyboard, safe areas, the web views of real devices and their speed, and iOS altogether. The owner's check on a real phone stays open.
+- 2026-12-11: Switching off restores the view with no product change (U4.1, AE2): with no quick filter left on, the narrowing step is given no tests and hands every entry through, and the view is worked out again. Seen to fail twice in throwaway runs: first for the missing step "switch off" in the domain language, then, with the step there, with an empty set made not to remove narrowing (`narrow` returning at once when given no tests): the view went on showing only "Alpha". The driver switches off the way it switches on, with a click on the toggle; it does not look at how the toggle is drawn first.
 
 ## Open items for the owner
 

@@ -637,6 +637,16 @@ export class WdioObsidianDriver implements ObsidianDriver {
 	}
 
 	async switchOnQuickFilter(base: string, view: string, caption: string): Promise<void> {
+		await this.clickToggle(base, view, caption);
+	}
+
+	async switchOffQuickFilter(base: string, view: string, caption: string): Promise<void> {
+		// A user switches a quick filter off the way it was switched on: with a click on its toggle.
+		await this.clickToggle(base, view, caption);
+	}
+
+	/** Clicks the toggle a view of a base shows for a quick filter. */
+	private async clickToggle(base: string, view: string, caption: string): Promise<void> {
 		await this.showView(base, view);
 		await click(toggleOf(caption), `The view "${view}" of the base "${base}" shows no toggle for the quick filter "${caption}".`);
 	}
