@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+import * as path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { browser } from '@wdio/globals';
 import type { MarkdownView, TFile } from 'obsidian';
@@ -618,6 +620,15 @@ export class WdioObsidianDriver implements ObsidianDriver {
 				offers: (view.quickFilters ?? []).map(({ caption, pinned }) => ({ caption, pinned })),
 			})),
 		};
+	}
+
+	async bytesOfBase(base: string): Promise<Uint8Array> {
+		// Straight from the disk of the sandbox vault, past Obsidian and whatever it holds in memory.
+		try {
+			return await readFile(path.join(obsidianPage.getVaultPath(), basePath(base)));
+		} catch (cause) {
+			throw new Error(`The file of the base "${base}" cannot be read from disk.`, { cause });
+		}
 	}
 
 	async switchOnQuickFilter(base: string, view: string, caption: string): Promise<void> {

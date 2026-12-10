@@ -10,6 +10,13 @@ import type {
 	ViewDescription,
 } from '../drivers/obsidian-driver';
 import { eventually } from './eventually';
+import { steadily } from './steadily';
+
+/**
+ * How long after a step a base file is watched for a change. Bases saves a change of its own
+ * about two seconds after it is made, so a file that will be written is written within this time.
+ */
+const SAVE_WINDOW_MS = 4000;
 
 /** What a base is to hold: either one plain view by name, or its views spelled out. */
 type NewBase = Omit<BaseDescription, 'views'> & ({ view: string } | { views: ViewDescription[] });
@@ -46,6 +53,27 @@ export const bases = {
 			/** Replaces what the file of the base holds, without going through Bases. */
 			async writeFile(base: NewBase): Promise<void> {
 				await write(name, base);
+			},
+
+			/** Remembers the file of the base as it is on disk right now, byte for byte. */
+			async rememberedAsItIs() {
+				const before = Buffer.from(await obsidian.bytesOfBase(name));
+				return {
+					/**
+					 * The file of the base holds the very bytes it held when it was remembered, and goes
+					 * on holding them for as long as Bases could still be about to save it.
+					 */
+					async shouldBeExactlyAsItWas(): Promise<void> {
+						await steadily(async () => {
+							const now = Buffer.from(await obsidian.bytesOfBase(name));
+							assert.ok(
+								now.equals(before),
+								`The file of the base "${name}" is not exactly as it was.\n` +
+									`It was, in ${before.length} bytes:\n${before.toString()}\nIt is, in ${now.length} bytes:\n${now.toString()}`,
+							);
+						}, SAVE_WINDOW_MS);
+					},
+				};
 			},
 
 			async shouldHaveViews(...views: string[]): Promise<void> {

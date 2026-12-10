@@ -180,6 +180,9 @@ export interface ObsidianDriver {
 	/** What the file of a base holds right now. */
 	storedBase(base: string): Promise<StoredBase>;
 
+	/** The file of a base as it is on disk right now, byte for byte. */
+	bytesOfBase(base: string): Promise<Uint8Array>;
+
 	/** Switches a quick filter on in a view of a base, with the toggle the view shows for it. */
 	switchOnQuickFilter(base: string, view: string, caption: string): Promise<void>;
 
