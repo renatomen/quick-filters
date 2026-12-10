@@ -1,5 +1,6 @@
 import { parseYaml, Plugin, type TFile } from 'obsidian';
-import { EDIT, editByCopy, Edits } from './authoring/edit';
+import { EDIT, editByCopy } from './authoring/edit';
+import { Edits } from './authoring/edits';
 import { NOT_WHILE_UNAVAILABLE, SAVE_FILTER, saveFilterAsQuickFilter, whyNothingToSave } from './authoring/save-as-quick-filter';
 import type { ViewState } from './bases/capability';
 import { ViewLocator, type ViewHandle } from './bases/locator';
