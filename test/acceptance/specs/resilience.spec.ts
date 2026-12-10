@@ -610,4 +610,20 @@ describe('A quick filter whose criteria Bases cannot understand', () => {
 		await bases.view('Unknown function', 'Everything').shouldGoOnShowing('Alpha', 'Beta');
 		await quickFilters.inView('Unknown function', 'Everything').shouldShowAsInvalid('Broken');
 	});
+
+	it('should be listed as invalid, and not be switched on from the list, when its criteria are a group Bases refuses to read', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		// Written by hand: a group says how its conditions go together with "and", "or" or "not", and this one says "all".
+		await bases.createHolding('Refused group', {
+			quickFilters: [{ caption: 'Broken', criteria: { all: ['file.hasTag("project")'] } }],
+			views: [{ type: 'table', name: 'Everything', quickFilters: [{ caption: 'Broken', pinned: false }] }],
+		});
+
+		await quickFilters.inView('Refused group', 'Everything').openList();
+		await quickFilters.inView('Refused group', 'Everything').shouldListAsInvalid('Broken');
+		await quickFilters.inView('Refused group', 'Everything').chooseFromList('Broken');
+		await bases.view('Refused group', 'Everything').shouldGoOnShowing('Alpha', 'Beta');
+		await quickFilters.inView('Refused group', 'Everything').shouldListAsInvalid('Broken');
+	});
 });
