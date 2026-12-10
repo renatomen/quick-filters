@@ -14,6 +14,14 @@ export function readCriteria(query: BasesQuery, criteria: Criteria): EntryTest {
 	return (entry) => filters.test(entry);
 }
 
+/**
+ * Whether Bases has, for a base, the parser that reads criteria, and so the evaluator it makes:
+ * without it no criteria can be judged there, and none can be said to be invalid.
+ */
+export function canEvaluate(query: BasesQuery): boolean {
+	return typeof (query.constructor as unknown as Partial<BasesQueryClass> | undefined)?.parse === 'function';
+}
+
 /** What a view says when Bases cannot read the criteria of a quick filter. */
 const CANNOT_READ = 'Bases cannot read its criteria.';
 

@@ -75,6 +75,16 @@ function at(place: Place, description: string) {
 		},
 
 		/**
+		 * From now on quick filters find nothing at the place to have Bases judge criteria with, as in a
+		 * version of Obsidian that keeps its evaluator elsewhere. The base goes on showing its notes as it
+		 * always does. Quick filters have to be switched off while this is done: it comes before they act
+		 * on the place.
+		 */
+		async takeTheEvaluatorAway(): Promise<void> {
+			await obsidian.takeEvaluatorAwayAt(place);
+		},
+
+		/**
 		 * From now on Obsidian works out which notes the base at the place shows in a way narrowing has
 		 * no part in, as a later version of Obsidian might: what quick filters narrow with is still
 		 * there and can be used, and nothing comes of using it.

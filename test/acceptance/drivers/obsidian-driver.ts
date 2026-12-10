@@ -681,6 +681,14 @@ export interface ObsidianDriver {
 	makeNarrowingPossibleAgainAt(place: Place): Promise<void>;
 
 	/**
+	 * From now on quick filters find no evaluator at a place to have criteria judged by, as in a
+	 * version of Obsidian whose bases no longer carry it where quick filters look for it: the base goes
+	 * on working out and showing its notes with its own filters as it always does. It has to be done
+	 * before quick filters act on the place.
+	 */
+	takeEvaluatorAwayAt(place: Place): Promise<void>;
+
+	/**
 	 * From now on Obsidian works out which notes the base on screen at a place shows without the
 	 * step narrowing is applied at, as a later version of Obsidian might. The step stays where it is
 	 * and can be used as before; nothing comes of using it.

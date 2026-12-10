@@ -1880,6 +1880,24 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		}
 	}
 
+	async takeEvaluatorAwayAt(place: Place): Promise<void> {
+		const found = await this.onScreenAt(place);
+		const done = await browser.execute((position) => {
+			const query = (window as unknown as PageMemory).basesFound?.[position]?.query;
+			if (!query) {
+				return false;
+			}
+			// Quick filters reach the parser that reads criteria, and the evaluator it makes, as the class
+			// of the base Bases parsed. Bases does not reach it that way: a class of its own, with no
+			// parser, given to this one base, hides the parser from quick filters alone.
+			Object.defineProperty(query, 'constructor', { value: function WithoutParser() {}, configurable: true });
+			return true;
+		}, found);
+		if (!done) {
+			throw new Error(`${describePlace(place)} shows no base whose evaluator could be taken away.`);
+		}
+	}
+
 	async leaveNarrowingWithoutEffectAt(place: Place): Promise<void> {
 		const found = await this.onScreenAt(place);
 		await browser.execute((position) => {

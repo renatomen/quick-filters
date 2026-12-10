@@ -682,11 +682,54 @@ describe('A quick filter whose criteria Bases cannot understand', () => {
 });
 
 
-describe('A quick filter whose criteria name a property no note has', () => {
+describe('A view whose quick filters Bases has no means to judge', () => {
 	beforeEach(async () => {
 		await quickFilters.switchBackOn();
 		await vault.empty();
 		await devices.rememberNoSwitches();
+	});
+
+	afterEach(async () => {
+		await quickFilters.dismissList();
+	});
+
+	const broken = { caption: 'Broken', criteria: 'file.hasTag("project"' };
+	const project = { caption: 'Project', criteria: 'file.hasTag("project")' };
+	const offeringBoth = [
+		{ caption: 'Broken', pinned: true },
+		{ caption: 'Project', pinned: true },
+	];
+
+	it('should be unavailable, and mark none of its quick filters invalid, when Bases has no evaluator for criteria', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('No evaluator', {
+			quickFilters: [broken, project],
+			views: [{ name: 'Everything', offers: offeringBoth }],
+		});
+		await quickFilters.inView('No evaluator', 'Everything').switchOn('Project');
+		await bases.view('No evaluator', 'Everything').shouldShow('Alpha');
+		await quickFilters.switchOff();
+		await places.tab('No evaluator').takeTheEvaluatorAway();
+
+		await quickFilters.switchBackOn();
+
+		await bases.view('No evaluator', 'Everything').shouldGoOnShowing('Alpha', 'Beta');
+		await quickFilters.inView('No evaluator', 'Everything').shouldSayTheyAreUnavailable();
+		await quickFilters.inView('No evaluator', 'Everything').shouldDescribeAsUnavailable('Broken');
+		await quickFilters.inView('No evaluator', 'Everything').shouldDescribeAsUnavailable('Project');
+		await quickFilters.inView('No evaluator', 'Everything').openList();
+		await quickFilters.inView('No evaluator', 'Everything').shouldListAsUnavailable('Broken', 'Project');
+	});
+});
+
+describe('A quick filter whose criteria name a property no note has', () => {
+	// A notice an earlier specification raised may still be on screen: this one looks for none.
+	beforeEach(async () => {
+		await quickFilters.switchBackOn();
+		await vault.empty();
+		await devices.rememberNoSwitches();
+		await quickFilters.dismissNotices();
 	});
 
 	it('should not be marked invalid, and leave the view with no notes when it is switched on', async () => {

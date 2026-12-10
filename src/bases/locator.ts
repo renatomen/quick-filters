@@ -2,7 +2,7 @@ import { Component, type App, type EventRef, type TFile } from 'obsidian';
 import type { Criteria } from '../definitions/model';
 import type { Place } from '../state/place-key';
 import type { ViewState } from './capability';
-import { readCriteria, whyInvalid } from './evaluator';
+import { canEvaluate, readCriteria, whyInvalid } from './evaluator';
 import type { BasesController, BasesEntry, BasesTabView } from './internals';
 import { narrow, release } from './overlay';
 import { removeToggleHost, toggleHostOf, type ToggleHost } from './toolbar-host';
@@ -24,13 +24,14 @@ export interface ViewHandle {
 	 * From then on the view is pending. `tell` is told how it stands with this narrowing once that
 	 * is known: `available` once the view has been seen to draw its notes with none among them that
 	 * fails the criteria, and `unavailable` when there is evidence that narrowing does not take effect
-	 * in it; the view then shows all its notes. Nothing is told after the view has been asked to
-	 * narrow by something else.
+	 * in it, such as Bases having no evaluator there to judge criteria with; the view then shows all
+	 * its notes. Nothing is told after the view has been asked to narrow by something else.
 	 */
 	narrowBy(criteria: Criteria[], tell?: (state: ViewState) => void): void;
 	/**
 	 * For each of the criteria, why Bases cannot understand them, in words, as the base on screen
-	 * would use them; null for criteria it can. All null while the place shows no base.
+	 * would use them; null for criteria it can. All null while the place shows no base, and where
+	 * Bases has no evaluator to judge criteria with: that says nothing of the criteria themselves.
 	 */
 	whyInvalid(criteria: Criteria[]): (string | null)[];
 	/**
@@ -97,14 +98,23 @@ export class ViewLocator extends Component {
 				toggleHost: () => toggleHostOf(controller),
 				narrowBy: (criteria, tell) => {
 					const { query } = controller;
+					if (query && criteria.length > 0 && !canEvaluate(query)) {
+						// Criteria cannot be judged here: that is evidence, and the view shows its notes as Bases makes them.
+						narrow(controller, []);
+						tell?.('unavailable');
+						return;
+					}
 					narrow(controller, query ? criteria.map((one) => readCriteria(query, one)) : [], tell);
 				},
 				holdsUnsavedChange: () => holdsUnsavedChange(this.app, controller),
 				whyInvalid: (criteria) => {
 					const { query } = controller;
+					if (!query || !canEvaluate(query)) {
+						return criteria.map(() => null);
+					}
 					// Every entry of the results, past any step put where Bases takes them out, this plugin's included.
 					const entries = Array.from(Map.prototype.values.call(controller.results) as IterableIterator<BasesEntry>);
-					return criteria.map((one) => (query ? whyInvalid(query, one, entries) : null));
+					return criteria.map((one) => whyInvalid(query, one, entries));
 				},
 			};
 			this.found.set(controller, {
