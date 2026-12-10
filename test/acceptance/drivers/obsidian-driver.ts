@@ -80,6 +80,8 @@ export interface ViewDescription {
 	offers?: OfferedQuickFilter[];
 	/** Whether the view counts its notes: it then shows, below them, how many they are. */
 	countsNotes?: boolean;
+	/** The most notes the view shows; without a limit it shows every note it has. */
+	limit?: number;
 	/** The property the view groups its notes by: it then shows one group for each value the property has among them. */
 	groupedBy?: string;
 }

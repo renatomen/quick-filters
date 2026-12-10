@@ -44,6 +44,7 @@ interface BaseFileView {
 	filters?: { and: string[] };
 	sort?: unknown[];
 	groupBy?: { property: string; direction: 'ASC' | 'DESC' };
+	limit?: number;
 	/** The summary the view shows below each column, by property: the name of one of Bases' summaries. */
 	summaries?: Record<string, string>;
 	/** Inside a view entry: the quick filters the view offers. */
@@ -875,10 +876,11 @@ function baseFileOf(base: BaseDescription): BaseFile {
 		...(base.quickFilters ? { quickFilters: base.quickFilters } : {}),
 		...(base.formulas ? { formulas: base.formulas } : {}),
 		...(base.filter ? { filters: { and: [base.filter] } } : {}),
-		views: base.views.map(({ name, filter, offers, countsNotes, groupedBy }) => ({
+		views: base.views.map(({ name, filter, offers, countsNotes, groupedBy, limit }) => ({
 			type: 'table',
 			name,
 			...(filter ? { filters: { and: [filter] } } : {}),
+			...(limit ? { limit } : {}),
 			...(groupedBy ? { groupBy: { property: groupedBy, direction: 'ASC' as const } } : {}),
 			// Every note has a name, so the number of names that are filled in is the number of notes.
 			...(countsNotes ? { summaries: { 'file.name': 'Filled' } } : {}),

@@ -113,6 +113,17 @@ export const bases = {
 				});
 			},
 
+			/** The view shows exactly this many notes, every one of them among the given notes. */
+			async shouldShowThisManyOf(count: number, ...notes: string[]): Promise<void> {
+				await eventually(async () => {
+					const shown = await obsidian.notesShownIn(base, view);
+					assert.ok(
+						shown.length === count && shown.every((note) => notes.includes(note)),
+						`The view "${view}" of the base "${base}" does not show ${count} of the notes ${notes.join(', ')}; it shows ${shown.join(', ') || 'none'}`,
+					);
+				});
+			},
+
 			/** The view shows its notes in exactly these groups, each named by the value its notes share. */
 			async shouldShowGroups(...groups: string[]): Promise<void> {
 				await eventually(async () => {

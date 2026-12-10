@@ -329,6 +329,25 @@ describe('Narrowing a view with quick filters', () => {
 		await bases.view('Grouped', 'By priority').shouldShowGroups('high', 'low');
 	});
 
+	// AE25
+	it('should fill a view that is limited to two notes with notes that meet the quick filter', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await notes.createTagged('Gamma', 'project');
+		await notes.createTagged('Delta', 'project');
+		await bases.create('Limited', {
+			filter: onlyNotes,
+			quickFilters: [{ caption: 'Project', criteria: 'file.hasTag("project")' }],
+			views: [{ name: 'First two', limit: 2, offers: [{ caption: 'Project', pinned: true }] }],
+		});
+		// A view lists its notes by name unless it is told otherwise.
+		await bases.view('Limited', 'First two').shouldShow('Alpha', 'Beta');
+
+		await quickFilters.inView('Limited', 'First two').switchOn('Project');
+
+		await bases.view('Limited', 'First two').shouldShowThisManyOf(2, 'Alpha', 'Gamma', 'Delta');
+	});
+
 	describe('the toggles of a view', () => {
 		const offeringProject = {
 			quickFilters: [{ caption: 'Project', criteria: 'file.hasTag("project")' }],

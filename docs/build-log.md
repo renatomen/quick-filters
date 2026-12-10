@@ -97,8 +97,8 @@ U4 to U7 verified by a second run on 2026-12-11 at `4c7955a`: lint exit 0; 6 uni
 | Increment | Status | Commit | Note |
 |---|---|---|---|
 | U8.1 AE20: a count of 4 becomes 3 when "Project" matches three notes | done | `3891cbc` | two specifications: the count of a view that counts its notes (a summary), and the number of results every view reports in its toolbar; the second failed for real, and the narrowing moved to where Bases takes the entries out of the results |
-| U8.2 a view grouped by priority shows no empty group | done | see git log | one specification, no product change; the domain language gains a view grouped by a property and the groups a view shows |
-| U9.1 AE25: a view limited to two notes shows two project notes | todo | | |
+| U8.2 a view grouped by priority shows no empty group | done | `399fda0` | one specification, no product change; the domain language gains a view grouped by a property and the groups a view shows |
+| U9.1 AE25: a view limited to two notes shows two project notes | done | see git log | one specification, no product change; the domain language gains a view with a limit, and "shows this many of these notes" |
 | U9.2 with the limit above the number of matches, all matches show | todo | | |
 | U9.3 several thousand notes: switching stays responsive, editing does not lag | todo | | |
 | U10.1 AE7: "Project" on in the first view leaves the second view normal | todo | | |
@@ -212,6 +212,8 @@ One line each, newest last.
 - 2026-12-11: What the move risks: a later Bases that takes the entries out another way would show every note, and the confirmation of U3.4 would then never show a toggle as on (U12 turns that into "unavailable"). KTD1 names the search step as the primary route; the plan is not edited, the difference is recorded here.
 - 2026-12-11: A grouped view shows no group for a priority none of the narrowed notes has, with no product change (U8.2): Bases makes the groups from the entries it was handed, so a value none of them has makes no group. With "Alpha" (high, project), "Beta" (medium) and "Delta" (low, project), the groups go from high, medium, low to high, low. The specification passed when first run. It was seen to fail in the throwaway run of U8.1 (rows taken off the screen after Bases drew every note): the heading "medium" stayed, with no note under it. The driver reads the groups from the headings of the table (`.bases-group-heading .bases-group-value`); a view is grouped with `groupBy` in its entry, ascending. Groups are compared without regard to their order.
 - 2026-12-11: Not specified in U8.2, seen in the probe of U8.1: in a grouped table each group has a summary row of its own, which counts the narrowed notes of the group; a view with an order of groups (`groupOrder`, set by hiding or dragging groups in Bases' group menu) hides the groups left out of that order, before and after narrowing.
+- 2026-12-11: A limited view is filled from the narrowed notes, with no product change (U9.1, AE25): Bases cuts the list to the view's limit after it has taken the entries, searched and sorted them, and the narrowing sits before all of that. Of "Alpha", "Beta", "Gamma" and "Delta", three of them project notes, a view limited to two shows "Alpha" and "Beta", and with "Project" on two of the three project notes. The specification passed when first run. It was seen to fail in the throwaway run of U8.1 (rows taken off the screen after Bases drew): the view showed "Alpha" alone, because "Beta" had taken the second place before it was hidden.
+- 2026-12-11: The U9.1 specification says which notes the view shows before the switch ("Alpha" and "Beta": a view with no sort lists its notes by name on 1.15.1), and after it only that it shows two of the three project notes (`shouldShowThisManyOf`), as AE25 does. A view gets its limit as `limit` in its entry.
 
 ## Open items for the owner
 
