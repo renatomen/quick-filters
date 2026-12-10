@@ -21,6 +21,18 @@ describe('The quick filters a view chooses to offer', () => {
 	const project = { caption: 'Project', criteria: 'file.hasTag("project")' };
 	const high = { caption: 'High', criteria: 'priority == "high"' };
 	const low = { caption: 'Low', criteria: 'priority == "low"' };
+	const offeringHighUnpinned = {
+		quickFilters: [project, high],
+		views: [
+			{
+				name: 'Everything',
+				offers: [
+					{ caption: 'Project', pinned: true },
+					{ caption: 'High', pinned: false },
+				],
+			},
+		],
+	};
 
 	// AE9
 	it('should offer a view only the quick filters it has opted into', async () => {
@@ -183,8 +195,11 @@ describe('The quick filters a view chooses to offer', () => {
 			// As someone who edits the file of the base by hand does, or a device that syncs it.
 			await bases.base('Unpinned later').writeFile(offering(false));
 
-			// The view still offers the quick filter, and it is still switched on there: the view is narrowed as it was left.
+			// The view still offers the quick filter, and it is still switched on there: the view is narrowed
+			// as it was left, and shows what narrows it.
 			await bases.view('Unpinned later', 'Everything').shouldShow('Alpha');
+			await quickFilters.inView('Unpinned later', 'Everything').shouldShowTogglesFor('High', 'Project');
+			await quickFilters.inView('Unpinned later', 'Everything').shouldShowAsOn('Project');
 			await bases.base('Unpinned later').shouldShowNoProblem();
 			// It is switched off where a quick filter that is not pinned is found: in the list.
 			await quickFilters.inView('Unpinned later', 'Everything').openList();
@@ -318,19 +333,6 @@ describe('The quick filters a view chooses to offer', () => {
 			await quickFilters.dismissList();
 			await quickFilters.inView('Many by keys', 'Everything').shouldShowThatTheKeyboardIsOnTheListControl();
 		});
-
-		const offeringHighUnpinned = {
-			quickFilters: [project, high],
-			views: [
-				{
-					name: 'Everything',
-					offers: [
-						{ caption: 'Project', pinned: true },
-						{ caption: 'High', pinned: false },
-					],
-				},
-			],
-		};
 
 		it('should be switched on when chosen from the list, which narrows the view', async () => {
 			await notes.create('Alpha', { tags: ['project'], priority: 'high' });
@@ -487,6 +489,92 @@ describe('The quick filters a view chooses to offer', () => {
 			await bases.base('List over a change').writeFile(laidOutAs('cards'));
 
 			await quickFilters.shouldShowNoList();
+		});
+	});
+
+	describe('that are switched on and not pinned', () => {
+		// AE12
+		it('should be shown in the view, as what is narrowing it', async () => {
+			await notes.create('Alpha', { tags: ['project'], priority: 'high' });
+			await notes.create('Beta');
+			await notes.create('Delta', { tags: ['project'], priority: 'low' });
+			await bases.create('Shown while on', offeringHighUnpinned);
+			await quickFilters.inView('Shown while on', 'Everything').shouldShowTogglesFor('Project');
+			await quickFilters.inView('Shown while on', 'Everything').openList();
+
+			await quickFilters.inView('Shown while on', 'Everything').chooseFromList('High');
+			await quickFilters.dismissList();
+
+			await bases.view('Shown while on', 'Everything').shouldShow('Alpha');
+			await quickFilters.inView('Shown while on', 'Everything').shouldShowTogglesFor('Project', 'High');
+			await quickFilters.inView('Shown while on', 'Everything').shouldShowAsOn('High');
+			await quickFilters.inView('Shown while on', 'Everything').shouldCarryTheMarkOfOn('High');
+			await quickFilters.inView('Shown while on', 'Everything').shouldShowAsOff('Project');
+		});
+
+		it('should be shown after the pinned ones, in the order the view offers them', async () => {
+			await notes.create('Alpha', { tags: ['project'], priority: 'high' });
+			await bases.create('In order', {
+				quickFilters: [low, project, high],
+				views: [
+					{
+						name: 'Everything',
+						offers: [
+							{ caption: 'Low', pinned: false },
+							{ caption: 'High', pinned: false },
+							{ caption: 'Project', pinned: true },
+						],
+					},
+				],
+			});
+			await quickFilters.inView('In order', 'Everything').openList();
+
+			await quickFilters.inView('In order', 'Everything').chooseFromList('High');
+			await quickFilters.inView('In order', 'Everything').chooseFromList('Low');
+			await quickFilters.dismissList();
+
+			await quickFilters.inView('In order', 'Everything').shouldShowTogglesFor('Project', 'Low', 'High');
+		});
+
+		it('should be shown in a base opened anew, where it is remembered as on', async () => {
+			await notes.create('Alpha', { tags: ['project'], priority: 'high' });
+			await notes.create('Beta');
+			await bases.create('Shown again', offeringHighUnpinned);
+			await quickFilters.inView('Shown again', 'Everything').openList();
+			await quickFilters.inView('Shown again', 'Everything').chooseFromList('High');
+			await quickFilters.dismissList();
+			await bases.view('Shown again', 'Everything').shouldShow('Alpha');
+
+			await bases.close('Shown again');
+
+			await bases.view('Shown again', 'Everything').shouldShow('Alpha');
+			await quickFilters.inView('Shown again', 'Everything').shouldShowTogglesFor('Project', 'High');
+			await quickFilters.inView('Shown again', 'Everything').shouldShowAsOn('High');
+		});
+
+		it('should keep the keyboard on its toggle when the file of the base changes underneath and it is no longer pinned', async () => {
+			const offering = (layout: 'table' | 'cards', highPinned: boolean) => ({
+				quickFilters: [project, high],
+				views: [
+					{
+						name: 'Everything',
+						layout,
+						offers: [
+							{ caption: 'High', pinned: highPinned },
+							{ caption: 'Project', pinned: true },
+						],
+					},
+				],
+			});
+			await bases.create('Unpinned underneath', offering('table', true));
+			await quickFilters.inView('Unpinned underneath', 'Everything').switchWithKeyboard('High');
+			await quickFilters.inView('Unpinned underneath', 'Everything').shouldShowThatTheKeyboardIsOn('High');
+
+			// As a sync brings it from another device: the view laid out another way, and "High" still offered and no longer pinned.
+			await bases.base('Unpinned underneath').writeFile(offering('cards', false));
+
+			await quickFilters.inView('Unpinned underneath', 'Everything').shouldShowTogglesFor('Project', 'High');
+			await quickFilters.inView('Unpinned underneath', 'Everything').shouldShowThatTheKeyboardIsOn('High');
 		});
 	});
 });

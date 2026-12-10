@@ -1,6 +1,6 @@
 import { setIcon } from 'obsidian';
 import type { ToggleHost } from '../bases/toolbar-host';
-import type { QuickFilterDefinition } from '../definitions/model';
+import type { OfferedQuickFilter } from '../definitions/model';
 import type { Look } from './looks';
 
 /** What a view says, for as long as it holds, when quick filters cannot be applied in it. */
@@ -9,7 +9,10 @@ const UNAVAILABLE = 'Quick filters are unavailable: this view cannot be narrowed
 /** The toggles of a view, as they are told what to show. */
 export interface Toggles {
 	/**
-	 * Draws each toggle as its quick filter is to be drawn, by caption:
+	 * Gives a toggle to each quick filter that is not pinned and is to be drawn as applying or as on,
+	 * after the toggles of the pinned ones and in the order the view offers them: a view shows every
+	 * quick filter that is narrowing it. Then draws each toggle as its quick filter is to be drawn,
+	 * by caption:
 	 *
 	 * - `off`: as not pressed.
 	 * - `applying`: as neither on nor off. It can be switched, and tells assistive technology that
@@ -25,23 +28,28 @@ export interface Toggles {
 }
 
 /**
- * Draws one toggle for each quick filter, none shown as on, in place of whatever the host held
- * and said before. A click on a toggle that is not disabled is reported with its quick filter; what
- * is switched on is not kept here. The toggles are told what to show with what is returned.
+ * Draws one toggle for each pinned quick filter of the ones a view offers, none shown as on, in
+ * place of whatever the host held and said before. A click on a toggle that is not disabled is
+ * reported with its quick filter; what is switched on is not kept here. The toggles are told what
+ * to show with what is returned, which also gives a toggle to a quick filter that is not pinned
+ * while it narrows the view.
  *
  * When one of the toggles the host held had the keyboard, the toggle drawn for the quick filter of
- * the same caption has it afterwards; when none is drawn for it, the keyboard is left to Obsidian.
+ * the same caption has it afterwards, also when that toggle is only drawn at the first showing;
+ * when none is drawn for it, the keyboard is left to Obsidian.
  */
 export function drawToggles(
 	host: ToggleHost,
-	quickFilters: QuickFilterDefinition[],
-	onClick: (quickFilter: QuickFilterDefinition) => void,
+	quickFilters: OfferedQuickFilter[],
+	onClick: (quickFilter: OfferedQuickFilter) => void,
 ): Toggles {
-	const hadKeyboard = captionWithKeyboard(host);
+	// The caption whose toggle is to have the keyboard again, until the toggles have been shown once.
+	let keyboardFor = captionWithKeyboard(host);
 	host.toggles.empty();
 	host.words.empty();
-	const toggles = quickFilters.map((quickFilter) => {
-		const toggle = host.toggles.createEl('button', {
+	const toggles = new Map<OfferedQuickFilter, HTMLElement>();
+	const draw = (quickFilter: OfferedQuickFilter, before: HTMLElement | null): void => {
+		const toggle = createEl('button', {
 			cls: 'quick-filters-toggle',
 			attr: { 'aria-pressed': 'false' },
 		});
@@ -55,12 +63,31 @@ export function drawToggles(
 			}
 		});
 		captions.set(toggle, quickFilter.caption);
-		return { caption: quickFilter.caption, toggle };
-	});
-	toggles.find(({ caption }) => caption === hadKeyboard)?.toggle.focus();
+		toggles.set(quickFilter, toggle);
+		host.toggles.insertBefore(toggle, before);
+		if (quickFilter.caption === keyboardFor) {
+			toggle.focus();
+		}
+	};
+	for (const quickFilter of quickFilters) {
+		if (quickFilter.pinned) {
+			draw(quickFilter, null);
+		}
+	}
 	let unavailable: HTMLElement | null = null;
 	return {
 		show(looks) {
+			// A quick filter that is not pinned has a toggle while it narrows the view, or is about to.
+			const notPinned = quickFilters.filter((quickFilter) => !quickFilter.pinned);
+			notPinned.forEach((quickFilter, index) => {
+				const look = looks.get(quickFilter.caption);
+				if ((look === 'on' || look === 'applying') && !toggles.has(quickFilter)) {
+					// In front of the toggle of the next one in the order of the view that has one.
+					const next = notPinned.slice(index + 1).find((later) => toggles.has(later));
+					draw(quickFilter, (next && toggles.get(next)) ?? null);
+				}
+			});
+			keyboardFor = undefined;
 			if (Array.from(looks.values()).includes('disabled')) {
 				unavailable ??= host.words.createDiv({
 					cls: 'quick-filters-unavailable',
@@ -72,7 +99,7 @@ export function drawToggles(
 				unavailable?.remove();
 				unavailable = null;
 			}
-			for (const { caption, toggle } of toggles) {
+			for (const [{ caption }, toggle] of toggles) {
 				const look = looks.get(caption);
 				toggle.setAttribute('aria-pressed', String(look === 'on'));
 				say(toggle, 'aria-busy', look === 'applying' && 'true');

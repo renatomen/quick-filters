@@ -370,6 +370,27 @@ describe('A view Obsidian has not worked out yet', () => {
 		await quickFilters.inView('Listed while held back', 'Everything').shouldListAsOn('Project');
 	});
 
+	it('should show a quick filter that is not pinned as applying, once it is switched on, until the view is seen narrowed by it', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('Shown while held back', {
+			quickFilters: offeringProject.quickFilters,
+			views: [{ name: 'Everything', offers: [{ caption: 'Project', pinned: false }] }],
+		});
+		await bases.view('Shown while held back', 'Everything').shouldShow('Alpha', 'Beta');
+		await places.tab('Shown while held back').holdBackWorkingOutItsNotes();
+		await quickFilters.inView('Shown while held back', 'Everything').openList();
+
+		await quickFilters.inView('Shown while held back', 'Everything').chooseFromList('Project');
+		await quickFilters.dismissList();
+
+		await quickFilters.inView('Shown while held back', 'Everything').shouldShowTogglesFor('Project');
+		await quickFilters.inView('Shown while held back', 'Everything').shouldShowAsApplying('Project');
+		await places.tab('Shown while held back').workOutItsNotesAgain();
+		await bases.view('Shown while held back', 'Everything').shouldShow('Alpha');
+		await quickFilters.inView('Shown while held back', 'Everything').shouldShowAsOn('Project');
+	});
+
 	it('should switch a quick filter off again when its toggle is clicked while it is drawn as applying', async () => {
 		await notes.createTagged('Alpha', 'project');
 		await notes.create('Beta');

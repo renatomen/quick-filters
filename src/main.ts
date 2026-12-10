@@ -45,8 +45,8 @@ export default class QuickFiltersPlugin extends Plugin {
 
 	/**
 	 * Shows, in the view, the control of the list of the quick filters the view offers, as the file
-	 * of its base has them, and a toggle for each one the view pins, and narrows the view by the ones
-	 * that are switched on in it, pinned or not. A click on a toggle, or a quick filter chosen from
+	 * of its base has them, and a toggle for each one the view pins and for each one that narrows it,
+	 * and narrows the view by the ones that are switched on in it, pinned or not. A click on a toggle, or a quick filter chosen from
 	 * the list, switches that quick filter on or off for that view in that place, wherever it is on screen.
 	 */
 	private async showToggles(view: ViewHandle): Promise<void> {
@@ -85,12 +85,8 @@ export default class QuickFiltersPlugin extends Plugin {
 		let looks: ReadonlyMap<string, Look> = new Map();
 		// The control of the list is there whatever the view offers: a view that offers nothing has an empty list.
 		const list = drawListControl(this.app, host, offered, ({ caption }) => looks.get(caption) ?? 'off', flip);
-		// Only a pinned quick filter has a toggle.
-		const toggles = drawToggles(
-			host,
-			offered.filter((quickFilter) => quickFilter.pinned),
-			flip,
-		);
+		// A pinned quick filter has a toggle, and one that is not pinned has one while it narrows the view.
+		const toggles = drawToggles(host, offered, flip);
 		const narrowBySwitchedOn = (): void => {
 			const now = view.place;
 			const switchedOn = now ? this.switches.switchedOn(now, viewName) : [];
