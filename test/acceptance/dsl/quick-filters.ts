@@ -121,6 +121,19 @@ export const quickFilters = {
 				});
 			},
 
+			/**
+			 * The toggle of the quick filter is in sight as the view stands: whole within the window, with
+			 * nothing over it, so it can be pressed where it is, without scrolling or looking for it.
+			 */
+			async shouldHaveInSight(caption: string): Promise<void> {
+				await eventually(async () => {
+					assert.ok(
+						await obsidian.quickFilterToggleInSight(base, view, caption),
+						`The toggle of the quick filter "${caption}" is not in sight in the view "${view}" of the base "${base}"`,
+					);
+				});
+			},
+
 			/** The view shows a toggle for each of the quick filters, in this order, and for no other. */
 			async shouldShowTogglesFor(...captions: string[]): Promise<void> {
 				await eventually(async () => {

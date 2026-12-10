@@ -322,6 +322,12 @@ export interface ObsidianDriver {
 	 */
 	switchQuickFilterByKeyboard(base: string, view: string, caption: string): Promise<void>;
 
+	/**
+	 * Whether the toggle a view of a base shows for a quick filter is in sight as the view stands:
+	 * whole within the window and with nothing drawn over it. Nothing is scrolled to find out.
+	 */
+	quickFilterToggleInSight(base: string, view: string, caption: string): Promise<boolean>;
+
 	/** The captions of the quick filters a view of a base shows a toggle for, in the order shown. */
 	togglesShownIn(base: string, view: string): Promise<string[]>;
 

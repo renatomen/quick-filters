@@ -927,6 +927,21 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		return browser.execute((selector) => document.querySelector(selector) !== null, `${ACTIVE_TAB} .bases-header .bases-toolbar .quick-filters-toggles`);
 	}
 
+	async quickFilterToggleInSight(base: string, view: string, caption: string): Promise<boolean> {
+		await this.showView(base, view);
+		return browser.execute((xpath) => {
+			const toggle = document.evaluate(xpath, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE).singleNodeValue as Element | null;
+			if (toggle === null) {
+				return false;
+			}
+			const { left, right, top, bottom, width, height } = toggle.getBoundingClientRect();
+			const within = width > 0 && height > 0 && left >= 0 && top >= 0 && right <= window.innerWidth && bottom <= window.innerHeight;
+			// What a press in the middle of the toggle would land on.
+			const pressed = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+			return within && pressed !== null && toggle.contains(pressed);
+		}, toggleOf(caption));
+	}
+
 	async togglesShownIn(base: string, view: string): Promise<string[]> {
 		await this.showView(base, view);
 		// In one step, so a redraw cannot be caught half way.
