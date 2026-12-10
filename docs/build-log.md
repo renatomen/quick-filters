@@ -40,6 +40,7 @@ Status values: todo, in progress, done (with commit), blocked.
 
 U1 verified by a second run on 2026-12-10 at `51fd367`: lint, unit, build and acceptance all exit 0; 2 specifications pass on Obsidian 1.15.1 (Windows).
 | U2.1 to U2.9 characterize Bases | in progress | | build session started 2026-12-10 after U1; plugin disabled; stop conditions depend on these; one row per increment is added as each lands |
+| U2.1 top-level section survives a change through Bases | done | see git log | plugin switched off for the whole file; sort changed with Bases' own control |
 | U3.1 to U3.10 narrow a view | todo | | feasibility proof; see U3 execution note |
 
 Later units are added to this table when they start.
@@ -62,6 +63,9 @@ One line each, newest last.
 - 2026-12-10: Seen on 1.15.1: a base tab's view type is `bases`; `view.controller` has `query`, `results`, `viewName`, `view`, `viewHeaderEl`, `events`, `requestNotifyView`, `queryState`. Toolbar items use `.bases-toolbar-*` classes.
 - 2026-12-10: `npm install` reported 22 vulnerabilities in dev-tool dependencies; not force-fixed, because that would downgrade the Obsidian lint plugin.
 - 2026-12-10: Other Obsidian instances run on this machine (the owner's, and another project's test run). Never stop `Obsidian.exe` by name.
+- 2026-12-10: U2 findings are in `docs/research/bases-characterization.md`, one section per increment. Storage proposal: a top-level `quickFilters` section for definitions (`caption`, `criteria`) and a `quickFilters` list inside a view entry for what the view offers (`caption`, `pinned`).
+- 2026-12-10: Bases keeps unknown top-level keys of a base and writes them back (U2.1). It saves a base tab about two seconds after a change, so a specification waits for the saved file before asserting what survived.
+- 2026-12-10: The driver drives Bases' own controls for changes "through Bases". Menus and pickers hang off `body` (`.menu`, `.suggestion-container`), outside the tab, and the driver closes them after each step. Obsidian follows the system language, so controls are found by class, icon or property id, never by label.
 
 ## Open items for the owner
 

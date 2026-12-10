@@ -1,0 +1,30 @@
+# Bases characterization (U2)
+
+What Bases in Obsidian 1.15.1 does with the data quick filters will keep in a base, and which internals the plan relies on exist. One section per increment, added as each lands.
+
+- **Proved by:** `test/acceptance/specs/bases-characterization.spec.ts`, run against a real, sandboxed Obsidian 1.15.1 on Windows with the quick filters plugin switched off. The specifications stay in the suite as the canary (KTD11).
+- **Marked "source":** read from the minified `app.js` of the 1.15.1 release, not asserted by a specification. Class names there are minified and change with every release; property and method names are kept.
+- **"Through Bases"** means Bases' own controls were clicked, so Bases itself rewrote the file. Bases saves a base tab about two seconds after a change.
+
+## Storage shape used (proposal for KTD5)
+
+```yaml
+quickFilters:                 # top-level section: the definitions
+  - caption: Project
+    criteria: kind == "project"
+views:
+  - type: table
+    name: Everything
+    quickFilters:             # inside the view entry: what the view offers
+      - caption: Project
+        pinned: true
+```
+
+The key name is a proposal; the plan does not fix it. Constraints found so far are listed under each increment.
+
+## U2.1 A custom top-level section survives a change made through Bases
+
+- **Done:** a base with a top-level `quickFilters` section was opened in a tab; the view was sorted by file name with the toolbar's Sort control (Sort button, property picker of the first row, the `file.name` entry).
+- **Result on 1.15.1:** Bases rewrote the file with the new `sort` and the `quickFilters` section was still there, with the same content. No stop condition.
+- **Source:** the parser keeps every top-level key it does not know in `query.unrecognizedData` and writes those keys back first, before its own. The keys it knows are `views`, `filters`, `display`, `properties`, `formulas`, `summaries`, `newItemFolder` and `newItemTemplate`; a custom section must not use one of those names. Comments and the original layout of the file are not kept: the file is re-serialized.
+- **Means for KTD5:** the definitions can live in one custom top-level section of the base, as planned.
