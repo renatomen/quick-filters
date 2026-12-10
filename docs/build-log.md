@@ -98,8 +98,8 @@ U4 to U7 verified by a second run on 2026-12-11 at `4c7955a`: lint exit 0; 6 uni
 |---|---|---|---|
 | U8.1 AE20: a count of 4 becomes 3 when "Project" matches three notes | done | `3891cbc` | two specifications: the count of a view that counts its notes (a summary), and the number of results every view reports in its toolbar; the second failed for real, and the narrowing moved to where Bases takes the entries out of the results |
 | U8.2 a view grouped by priority shows no empty group | done | `399fda0` | one specification, no product change; the domain language gains a view grouped by a property and the groups a view shows |
-| U9.1 AE25: a view limited to two notes shows two project notes | done | see git log | one specification, no product change; the domain language gains a view with a limit, and "shows this many of these notes" |
-| U9.2 with the limit above the number of matches, all matches show | todo | | |
+| U9.1 AE25: a view limited to two notes shows two project notes | done | `50f6e65` | one specification, no product change; the domain language gains a view with a limit, and "shows this many of these notes" |
+| U9.2 with the limit above the number of matches, all matches show | done | see git log | one specification, no product change and no new step |
 | U9.3 several thousand notes: switching stays responsive, editing does not lag | todo | | |
 | U10.1 AE7: "Project" on in the first view leaves the second view normal | todo | | |
 | U10.2 returning to the first view shows it still narrowed | todo | | |
@@ -214,6 +214,8 @@ One line each, newest last.
 - 2026-12-11: Not specified in U8.2, seen in the probe of U8.1: in a grouped table each group has a summary row of its own, which counts the narrowed notes of the group; a view with an order of groups (`groupOrder`, set by hiding or dragging groups in Bases' group menu) hides the groups left out of that order, before and after narrowing.
 - 2026-12-11: A limited view is filled from the narrowed notes, with no product change (U9.1, AE25): Bases cuts the list to the view's limit after it has taken the entries, searched and sorted them, and the narrowing sits before all of that. Of "Alpha", "Beta", "Gamma" and "Delta", three of them project notes, a view limited to two shows "Alpha" and "Beta", and with "Project" on two of the three project notes. The specification passed when first run. It was seen to fail in the throwaway run of U8.1 (rows taken off the screen after Bases drew): the view showed "Alpha" alone, because "Beta" had taken the second place before it was hidden.
 - 2026-12-11: The U9.1 specification says which notes the view shows before the switch ("Alpha" and "Beta": a view with no sort lists its notes by name on 1.15.1), and after it only that it shows two of the three project notes (`shouldShowThisManyOf`), as AE25 does. A view gets its limit as `limit` in its entry.
+- 2026-12-11: With the limit above the number of notes that meet the quick filter, all of them show, with no product change (U9.2). A view limited to three shows "Alpha", "Beta" and "Delta" and leaves out "Gamma", the fourth by name; with "Project" on it shows "Alpha" and "Gamma", the two project notes. The specification passed when first run. It was seen to fail in the throwaway run of U8.1 (rows taken off the screen after Bases drew): the view showed "Alpha" alone, because "Gamma" was already cut off by the limit. The note that meets the quick filter and lies beyond the limit is what makes the specification tell the two apart.
+- 2026-12-11: U8.2, U9.1 and U9.2 used the same throwaway change, never committed: the wrapper hands Bases every entry and remembers the ones that passed, and after each drawing the rows of the other notes are taken out of the page. AE1 passes with it, which is why it shows what each of these specifications adds.
 
 ## Open items for the owner
 

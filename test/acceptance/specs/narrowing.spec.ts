@@ -348,6 +348,24 @@ describe('Narrowing a view with quick filters', () => {
 		await bases.view('Limited', 'First two').shouldShowThisManyOf(2, 'Alpha', 'Gamma', 'Delta');
 	});
 
+	it('should show every note that meets the quick filter when the limit of the view is above their number', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await notes.create('Delta');
+		await notes.createTagged('Gamma', 'project');
+		await bases.create('Roomy', {
+			filter: onlyNotes,
+			quickFilters: [{ caption: 'Project', criteria: 'file.hasTag("project")' }],
+			views: [{ name: 'First three', limit: 3, offers: [{ caption: 'Project', pinned: true }] }],
+		});
+		// By name, "Gamma" comes fourth: the limit leaves it out until the quick filter makes room.
+		await bases.view('Roomy', 'First three').shouldShow('Alpha', 'Beta', 'Delta');
+
+		await quickFilters.inView('Roomy', 'First three').switchOn('Project');
+
+		await bases.view('Roomy', 'First three').shouldShow('Alpha', 'Gamma');
+	});
+
 	describe('the toggles of a view', () => {
 		const offeringProject = {
 			quickFilters: [{ caption: 'Project', criteria: 'file.hasTag("project")' }],
