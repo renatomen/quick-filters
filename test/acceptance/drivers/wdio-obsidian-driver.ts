@@ -928,6 +928,20 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		return (await toggle.getAttribute('aria-pressed')) === 'true';
 	}
 
+	async focusRingShownOnToggle(base: string, view: string, caption: string): Promise<boolean> {
+		await this.showView(base, view);
+		return browser.execute((xpath) => {
+			const toggle = document.evaluate(xpath, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE).singleNodeValue as Element | null;
+			if (toggle === null || toggle !== document.activeElement || !toggle.matches(':focus-visible')) {
+				return false;
+			}
+			// Obsidian draws the focus ring of a button as a shadow around it: not inset, not moved, not
+			// blurred, and some pixels wide. The drawn style lists the shadows of the toggle, a colour first.
+			const shadows = getComputedStyle(toggle).boxShadow.split(/,(?![^(]*\))/);
+			return shadows.some((shadow) => /\) 0px 0px 0px [1-9][\d.]*px$/.test(shadow.trim()));
+		}, toggleOf(caption));
+	}
+
 	async quickFilterMarkedAsOn(base: string, view: string, caption: string): Promise<boolean> {
 		await this.showView(base, view);
 		// The mark is a sign of its own inside the toggle, in front of the caption. It counts when it is

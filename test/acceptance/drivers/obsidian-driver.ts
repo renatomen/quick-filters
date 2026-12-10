@@ -320,6 +320,12 @@ export interface ObsidianDriver {
 	quickFilterShownAsOn(base: string, view: string, caption: string): Promise<boolean>;
 
 	/**
+	 * Whether the toggle a view of a base shows for a quick filter has the keyboard and shows it with
+	 * a ring drawn around it.
+	 */
+	focusRingShownOnToggle(base: string, view: string, caption: string): Promise<boolean>;
+
+	/**
 	 * Whether the toggle a view of a base shows for a quick filter carries the mark of being on: a
 	 * sign drawn with its caption, which does not rest on colour.
 	 */

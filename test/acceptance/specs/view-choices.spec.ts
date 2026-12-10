@@ -1,6 +1,7 @@
 import { bases } from '../dsl/bases';
 import { devices } from '../dsl/devices';
 import { notes } from '../dsl/notes';
+import { places } from '../dsl/places';
 import { quickFilters } from '../dsl/quick-filters';
 import { vault } from '../dsl/vault';
 
@@ -115,6 +116,22 @@ describe('The quick filters a view chooses to offer', () => {
 
 			await quickFilters.inView('Marked', 'Everything').shouldShowAsOn('Project');
 			await quickFilters.inView('Marked', 'Everything').shouldCarryTheMarkOfOn('Project');
+		});
+
+		it('should show that the keyboard is on a toggle while it is applying, as when it is on', async () => {
+			await notes.createTagged('Alpha', 'project');
+			await notes.create('Beta');
+			await bases.create('Ringed', pinningProjectOnly);
+			await bases.view('Ringed', 'Everything').shouldShow('Alpha', 'Beta');
+			await places.tab('Ringed').holdBackWorkingOutItsNotes();
+
+			await quickFilters.inView('Ringed', 'Everything').switchWithKeyboard('Project');
+
+			await quickFilters.inView('Ringed', 'Everything').shouldShowAsApplying('Project');
+			await quickFilters.inView('Ringed', 'Everything').shouldShowThatTheKeyboardIsOn('Project');
+			await places.tab('Ringed').workOutItsNotesAgain();
+			await quickFilters.inView('Ringed', 'Everything').shouldShowAsOn('Project');
+			await quickFilters.inView('Ringed', 'Everything').shouldShowThatTheKeyboardIsOn('Project');
 		});
 	});
 });

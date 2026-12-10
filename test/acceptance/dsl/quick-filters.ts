@@ -142,6 +142,19 @@ export const quickFilters = {
 			},
 
 			/**
+			 * The toggle of the quick filter shows that the keyboard is on it: it has the keyboard, and a
+			 * ring is drawn around it, as Obsidian draws around a button a key pressed now would go to.
+			 */
+			async shouldShowThatTheKeyboardIsOn(caption: string): Promise<void> {
+				await eventually(async () => {
+					assert.ok(
+						await obsidian.focusRingShownOnToggle(base, view, caption),
+						`The view "${view}" of the base "${base}" does not show that the keyboard is on the toggle of the quick filter "${caption}"`,
+					);
+				});
+			},
+
+			/**
 			 * The toggle of the quick filter carries the mark of a quick filter that is on: a sign drawn
 			 * with its caption, which tells on from off to someone who cannot tell the colours apart.
 			 */
