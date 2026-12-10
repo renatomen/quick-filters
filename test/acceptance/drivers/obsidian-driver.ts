@@ -251,6 +251,18 @@ export interface ObsidianDriver {
 	 */
 	writeBase(name: string, base: BaseDescription): Promise<void>;
 
+	/**
+	 * Writes the file of a base to hold exactly the content given, whatever its sections and keys,
+	 * written the way Bases writes a base; creates the base when it does not exist yet.
+	 */
+	writeBaseHolding(name: string, content: Record<string, unknown>): Promise<void>;
+
+	/**
+	 * Everything the file of a base holds on disk right now, as Obsidian reads its text: maps with
+	 * their keys in the order the file has them, lists, and plain values. Null when there is no file, or nothing in it.
+	 */
+	contentOfBase(base: string): Promise<unknown>;
+
 	/** Opens a note a view of a base lists, by its link in the view: the note takes the place of the base in its tab. */
 	openNoteListedIn(base: string, view: string, note: string): Promise<void>;
 

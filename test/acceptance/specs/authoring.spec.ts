@@ -181,6 +181,105 @@ describe('Making a quick filter from the filter of a view', () => {
 		await bases.view('Two views', 'Projects').shouldShow('Alpha');
 	});
 
+	describe('writing the file of the base', () => {
+		// A base as Bases and other tools leave one: sections of Bases' own, and things quick filters know nothing about.
+		const sections = {
+			filters: { or: ['file.hasTag("project")', 'file.hasTag("idea")'] },
+			formulas: { letters: 'file.name.length' },
+			properties: { 'note.priority': { displayName: 'Priority' }, 'formula.letters': { displayName: 'Letters' } },
+			summaries: { spread: 'values.max() - values.min()' },
+			somethingElse: { kept: ['as', 'it', 'is'], count: 3 },
+		};
+		const cards = { type: 'cards', name: 'Cards', filters: { and: ['priority == "high"'] }, image: 'note.cover' };
+		const plain = { type: 'table', name: 'Plain' };
+		const projects = {
+			type: 'table',
+			name: 'Projects',
+			order: ['file.name', 'note.priority', 'formula.letters'],
+			limit: 20,
+			columnSize: { 'file.name': 240 },
+			somethingOfAnotherPlugin: { kept: true },
+		};
+
+		it('should leave everything else the file holds as it was, in the order it was', async () => {
+			await notes.create('Alpha', { tags: ['project'], priority: 'high' });
+			await notes.create('Beta', { tags: ['idea'] });
+			await bases.createHolding('Sections', {
+				...sections,
+				views: [cards, { ...projects, filters: { and: ['priority == "high"'] } }, plain],
+			});
+			await bases.open('Sections');
+			await places.tab('Sections').switchTo('Projects');
+			await bases.view('Sections', 'Projects').shouldShow('Alpha');
+
+			await quickFilters.inView('Sections', 'Projects').saveFilterAs('High');
+
+			await quickFilters.inView('Sections', 'Projects').shouldShowAsOn('High');
+			// The quick filters of a base that had none go in front; the view loses its filter and gains its choice, last.
+			await bases.base('Sections').shouldHoldInThisOrder({
+				quickFilters: [{ caption: 'High', criteria: 'priority == "high"' }],
+				...sections,
+				views: [cards, { ...projects, quickFilters: [{ caption: 'High', pinned: true }] }, plain],
+			});
+			// Nothing writes it again: neither quick filters, nor Bases from what it held before the save.
+			const written = await bases.base('Sections').rememberedAsItIs();
+			await written.shouldBeExactlyAsItWas();
+		});
+
+		it('should have Bases keep what was saved when Bases next saves the base itself', async () => {
+			await notes.createTagged('Alpha', 'project');
+			await notes.create('Beta');
+			await bases.create('Saved again', { views: [{ name: 'Everything', filter: 'file.hasTag("project")' }] });
+			await bases.view('Saved again', 'Everything').shouldShow('Alpha');
+			await quickFilters.inView('Saved again', 'Everything').saveFilterAs('Project');
+			await quickFilters.inView('Saved again', 'Everything').shouldShowAsOn('Project');
+
+			// Bases writes the base from what it holds in memory: that has to be the file as quick filters wrote it.
+			await bases.view('Saved again', 'Everything').sortByNoteName();
+
+			await bases.base('Saved again').shouldDefineQuickFilters({ caption: 'Project', criteria: 'file.hasTag("project")' });
+			await bases.view('Saved again', 'Everything').shouldOffer({ caption: 'Project', pinned: true });
+			await bases.view('Saved again', 'Everything').shouldHaveNoFilterOfItsOwn();
+			await quickFilters.inView('Saved again', 'Everything').shouldShowAsOn('Project');
+			await bases.view('Saved again', 'Everything').shouldShow('Alpha');
+		});
+
+		it('should write what the file held for the view, not what the view showed while another quick filter narrowed it', async () => {
+			await notes.create('Alpha', { tags: ['project'], priority: 'high' });
+			await notes.create('Beta', { tags: ['project'] });
+			await notes.create('Delta', { priority: 'high' });
+			await bases.create('Narrowed', {
+				quickFilters: [{ caption: 'High', criteria: 'priority == "high"' }],
+				views: [{ name: 'Everything', filter: 'file.hasTag("project")', offers: [{ caption: 'High', pinned: true }] }],
+			});
+			await quickFilters.inView('Narrowed', 'Everything').switchOn('High');
+			await bases.view('Narrowed', 'Everything').shouldShow('Alpha');
+
+			await quickFilters.inView('Narrowed', 'Everything').saveFilterAs('Project');
+
+			await quickFilters.inView('Narrowed', 'Everything').shouldShowAsOn('Project');
+			await quickFilters.inView('Narrowed', 'Everything').shouldShowAsOn('High');
+			await bases.view('Narrowed', 'Everything').shouldGoOnShowing('Alpha');
+			// The file holds the filter of the view as a quick filter, and nothing of what narrowed the view.
+			await bases.base('Narrowed').shouldHold({
+				quickFilters: [
+					{ caption: 'High', criteria: 'priority == "high"' },
+					{ caption: 'Project', criteria: 'file.hasTag("project")' },
+				],
+				views: [
+					{
+						type: 'table',
+						name: 'Everything',
+						quickFilters: [
+							{ caption: 'High', pinned: true },
+							{ caption: 'Project', pinned: true },
+						],
+					},
+				],
+			});
+		});
+	});
+
 	describe('with a caption the base already has a quick filter with', () => {
 		// "Project" is, to begin with, the notes of high priority; another view offers it too.
 		beforeEach(async () => {

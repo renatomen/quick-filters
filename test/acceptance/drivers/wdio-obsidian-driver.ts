@@ -900,6 +900,36 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		};
 	}
 
+	async writeBaseHolding(name: string, content: Record<string, unknown>): Promise<void> {
+		await browser.executeObsidian(
+			async ({ app, obsidian }, path, data) => {
+				// Written the way Bases writes a base: Obsidian's own writing of YAML.
+				const text = obsidian.stringifyYaml(JSON.parse(data));
+				const existing = app.vault.getFileByPath(path);
+				if (existing) {
+					await app.vault.process(existing, () => text);
+				} else {
+					await app.vault.create(path, text);
+				}
+			},
+			basePath(name),
+			// As text: a map handed to the browser as a map arrives with its keys sorted, and the order of keys is part of a file.
+			JSON.stringify(content),
+		);
+	}
+
+	async contentOfBase(base: string): Promise<unknown> {
+		const content = await browser.executeObsidian(async ({ app, obsidian }, path) => {
+			// Read from disk, not from what an open tab holds in memory.
+			if (!(await app.vault.adapter.exists(path))) {
+				return null;
+			}
+			// As text, for the same reason: a map handed back as a map arrives with its keys sorted.
+			return JSON.stringify(obsidian.parseYaml(await app.vault.adapter.read(path)));
+		}, basePath(base));
+		return content === null ? null : (JSON.parse(content) as unknown);
+	}
+
 	async bytesOfBase(base: string): Promise<Uint8Array> {
 		// Straight from the disk of the sandbox vault, past Obsidian and whatever it holds in memory.
 		try {

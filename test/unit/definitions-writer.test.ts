@@ -419,3 +419,65 @@ describe('whether a base already defines a quick filter with a caption', () => {
 		expect(captionTaken(null, 'Open')).toBeUndefined();
 	});
 });
+
+describe('what saving the filter of a view leaves alone', () => {
+	const projects = {
+		type: 'table',
+		name: 'Projects',
+		filters: { and: [tagged, high] },
+		order: ['file.name', 'note.priority', 'formula.age'],
+		sort: [{ property: 'file.name', direction: 'ASC' }],
+		limit: 20,
+		columnSize: { 'file.name': 240 },
+		summaries: { 'note.priority': 'Filled' },
+		somethingOfAnotherPlugin: { kept: true },
+	};
+	const cards = { type: 'cards', name: 'Cards', filters: { or: [high, tagged] }, quickFilters: [{ caption: 'Open', pinned: false }], image: 'note.cover' };
+	const plain = { type: 'table', name: 'Plain' };
+	const base = {
+		filters: { or: [tagged, 'file.hasTag("idea")'] },
+		formulas: { age: '(today() - file.ctime).days' },
+		properties: { 'note.priority': { displayName: 'Priority' }, 'formula.age': { displayName: 'Age' } },
+		quickFilters: [{ caption: 'Open', criteria: 'status == "open"' }],
+		summaries: { spread: 'values.max() - values.min()' },
+		somethingElse: { kept: ['as', 'it', 'is'], count: 3, nothing: null },
+		views: [cards, projects, plain],
+	};
+	const { filters: _whole, ...projectsWithoutItsFilter } = projects;
+
+	it('should hand on every other section of the base, every other view, and every other key of the view, as they were and in the order they were', () => {
+		const saved = withFilterSaved(base, { view: 'Projects', caption: 'Project', filter: projects.filters });
+
+		const expected = {
+			...base,
+			quickFilters: [...base.quickFilters, { caption: 'Project', criteria: projects.filters }],
+			views: [cards, { ...projectsWithoutItsFilter, quickFilters: [{ caption: 'Project', pinned: true }] }, plain],
+		};
+		expect(saved).toEqual({ caption: 'Project', base: expected });
+		// The order of keys is part of how a file reads; equality of maps does not look at it.
+		expect(JSON.stringify((saved as { base: unknown }).base)).toBe(JSON.stringify(expected));
+	});
+
+	it('should hand on the same when one condition is saved, with the filter of the view where it was among its keys', () => {
+		const saved = withFilterSaved(base, { view: 'Projects', caption: 'High', filter: projects.filters, condition: 1 });
+
+		const expected = {
+			...base,
+			quickFilters: [...base.quickFilters, { caption: 'High', criteria: high }],
+			views: [cards, { ...projects, filters: { and: [tagged] }, quickFilters: [{ caption: 'High', pinned: true }] }, plain],
+		};
+		expect(JSON.stringify((saved as { base: unknown }).base)).toBe(JSON.stringify(expected));
+	});
+
+	it('should hand on the same when a quick filter is replaced, and never touch the filter of the base itself', () => {
+		const saved = withFilterSaved(base, { view: 'Projects', caption: 'open', filter: projects.filters, replace: true });
+
+		const expected = {
+			...base,
+			quickFilters: [{ caption: 'Open', criteria: projects.filters }],
+			views: [cards, { ...projectsWithoutItsFilter, quickFilters: [{ caption: 'Open', pinned: true }] }, plain],
+		};
+		expect(JSON.stringify((saved as { base: unknown }).base)).toBe(JSON.stringify(expected));
+		expect((saved as { base: { filters: unknown } }).base.filters).toBe(base.filters);
+	});
+});

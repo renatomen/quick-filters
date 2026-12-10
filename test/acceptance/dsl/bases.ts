@@ -49,6 +49,14 @@ export const bases = {
 		await write(name, base);
 	},
 
+	/**
+	 * Makes a base whose file holds exactly the content given, written the way Bases writes a
+	 * base: sections and keys that quick filters know nothing about included.
+	 */
+	async createHolding(name: string, content: Record<string, unknown>): Promise<void> {
+		await obsidian.writeBaseHolding(name, content);
+	},
+
 	/** Opens the base in a tab of its own. */
 	async open(name: string): Promise<void> {
 		await obsidian.openBase(name);
@@ -93,6 +101,26 @@ export const bases = {
 			/** Deletes the base through Obsidian, the way a user deletes a file. */
 			async delete(): Promise<void> {
 				await obsidian.deleteBase(name);
+			},
+
+			/** The file of the base holds exactly the content given: every section and key with what it holds, and nothing more. */
+			async shouldHold(content: Record<string, unknown>): Promise<void> {
+				await eventually(async () => {
+					assert.deepEqual(await obsidian.contentOfBase(name), content, `The file of the base "${name}" does not hold what is expected`);
+				});
+			},
+
+			/**
+			 * The file of the base holds exactly the content given: every section and key with what it
+			 * holds, nothing more, and the keys of every map in the order given.
+			 */
+			async shouldHoldInThisOrder(content: Record<string, unknown>): Promise<void> {
+				await eventually(async () => {
+					const held = await obsidian.contentOfBase(name);
+					assert.deepEqual(held, content, `The file of the base "${name}" does not hold what is expected`);
+					// Equality of maps does not look at the order of their keys; their text does.
+					assert.equal(JSON.stringify(held, null, 2), JSON.stringify(content, null, 2), `The file of the base "${name}" does not hold its keys in the expected order`);
+				});
 			},
 
 			/** Remembers the file of the base as it is on disk right now, byte for byte. */
