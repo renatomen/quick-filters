@@ -39,7 +39,7 @@ Status values: todo, in progress, done (with commit), blocked.
 | U1.5 CI workflow | done | `51fd367` | never run: no remote; Linux acceptance unproven |
 
 U1 verified by a second run on 2026-12-10 at `51fd367`: lint, unit, build and acceptance all exit 0; 2 specifications pass on Obsidian 1.15.1 (Windows).
-| U2.1 to U2.9 characterize Bases | in progress | | build session started 2026-12-10 after U1; plugin disabled; stop conditions depend on these; one row per increment is added as each lands |
+| U2.1 to U2.9 characterize Bases | done | see rows below | all nine increments landed by 2026-12-11; plugin disabled; no stop condition hit; findings in `docs/research/bases-characterization.md` |
 | U2.1 top-level section survives a change through Bases | done | `8089991` | plugin switched off for the whole file; sort changed with Bases' own control |
 | U2.2 view-entry data survives sort, layout change and reorder | done | `9478bae` | three specifications; reorder driven with "Default view" |
 | U2.3 view-entry data follows rename, is copied by duplicate, goes with delete | done | `4aaa599` | three specifications; no storage stop condition hit in U2.1 to U2.3 |
@@ -47,7 +47,8 @@ U1 verified by a second run on 2026-12-10 at `51fd367`: lint, unit, build and ac
 | U2.5 Bases' evaluator judges criteria against a live view | done | `161a0cc` | three specifications: property, formula, current file |
 | U2.6 controller, host note and block position found for tab, embed, written base | done | `a90b91f` | five specifications; no stop condition; `dsl/places.ts` added |
 | U2.7 a background tab not shown yet is found once shown | done | `e630d51` | tabs restored by loading the layout again, not by a restart |
-| U2.8 render-completed and view-changed signals for tab, embed, written base | done | see git log | three specifications; no event for render completed, a wrapped view method serves |
+| U2.8 render-completed and view-changed signals for tab, embed, written base | done | `81e9915` | three specifications; no event for render completed, a wrapped view method serves |
+| U2.9 evaluator tells unreadable, failing and sound criteria apart | done | see git log | three specifications; unreadable is told at reading, an unknown function only when a note is judged |
 | U3.1 to U3.10 narrow a view | todo | | feasibility proof; see U3 execution note |
 
 Later units are added to this table when they start.
@@ -83,6 +84,7 @@ One line each, newest last.
 - 2026-12-10: A base tab restored in the background has no controller until it is shown (U2.7); it still reports the view type `bases`. The driver restores tabs with `workspace.changeLayout(workspace.getLayout())`. Every `openFile` in the driver adds a tab, so late specifications run with many tabs open.
 - 2026-12-11: View changed is `controller.events` `view-changed`; render completed has no event and is read from the return of `controller.view.onDataUpdated()`, wrapped per view object (U2.8). A change of layout replaces the view object and fires `view-changed` twice.
 - 2026-12-11: Driver steps that act on a found controller keep the found controllers in the page (`window.basesFound`) and pass an index, because functions sent to the page cannot share references with the driver. `switchView` clicks Bases' Views button inside the place, so it works for embeds and written bases too.
+- 2026-12-11: Bases' evaluator reports unreadable criteria through `filter.hasError()` (no throw, and every note judged as not meeting them) and an unknown function by throwing from `filter.test(entry)` with a message naming it (U2.9). A property no note has is false for every note with no error, so it cannot be reported.
 
 ## Open items for the owner
 

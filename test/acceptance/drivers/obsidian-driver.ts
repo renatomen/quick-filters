@@ -25,6 +25,18 @@ export interface LiveView {
 	onScreen: boolean;
 }
 
+/**
+ * How Bases judges criteria: sound, unreadable (the text is not an expression Bases can read),
+ * or failing (the text is read, but judging a note with it fails).
+ */
+export type CriteriaVerdict = 'sound' | 'unreadable' | 'failing';
+
+export interface CriteriaJudgement {
+	verdict: CriteriaVerdict;
+	/** What Bases says is wrong, when the criteria are not sound. */
+	problem?: string;
+}
+
 /** What a place has told about itself since it was watched, oldest first. */
 export interface ViewSignals {
 	/** Each time the place finished drawing its notes: the view it drew and the notes that view held. */
@@ -137,6 +149,9 @@ export interface ObsidianDriver {
 	 * evaluator against the entries the view holds right now.
 	 */
 	notesMeeting(base: string, view: string, criteria: string): Promise<string[]>;
+
+	/** How Bases judges criteria against the notes of a view that is on screen. */
+	judgeCriteria(base: string, view: string, criteria: string): Promise<CriteriaJudgement>;
 
 	/** Sorts a view by note name, using Bases' own sort control. */
 	sortViewByNoteName(base: string, view: string): Promise<void>;

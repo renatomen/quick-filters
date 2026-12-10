@@ -104,3 +104,28 @@ The key name is a proposal; the plan does not fix it. Constraints found so far a
   - A place that is hidden (background tab, the hidden editor of a note shown for reading) fires `view-changed` when its view is changed by a call, but draws nothing until it is shown.
 - **Source:** the same event also fires when the base is read again and the shown view is gone or was replaced, and when the controller is cleared. After `onDataUpdated` returns, Bases still updates the result count of the toolbar, so the wrapper runs before that count is current. `view.data.data` is the very array `applySearchQuery` returned, sorted and cut to the view's limit in place.
 - **Means for KTD3:** a redraw after narrowing can be confirmed by wrapping `onDataUpdated` per view object, and a change of view by the controller's event. Both are separate from the narrowing wrapper, so each can fail and be reported on its own. The wrapper has to follow the view object across changes of layout.
+
+## U2.9 The evaluator reports unreadable criteria, criteria that call an unknown function, and sound criteria in ways that tell them apart
+
+- **Done:** against the open view of U2.5, three criteria were given to Bases' evaluator: `kind ==` (cannot be read), `file.noSuchFunction()` (calls a function Bases does not have) and `kind == "project"` (sound).
+- **Result on 1.15.1:** the three are told apart, but at two different moments.
+  - **Unreadable:** reading the criteria (`parse({ filters })`) does not throw. The filter it returns answers `hasError()` with true. Judging a note with it does not throw either: `test(entry)` is false for every note. Without asking `hasError()`, unreadable criteria look like criteria no note meets.
+  - **Unknown function:** `hasError()` is false. `test(entry)` throws an `Error` whose message names the function: `Cannot find function "noSuchFunction" on type File`. It is only found out by judging a note, so a view with no notes cannot show it.
+  - **Sound:** `hasError()` is false and `test(entry)` returns true or false.
+- **Probed by hand, not in a specification:**
+  - The text of the reading problem is in `filter.rule.formula.parseError`; it was `Unable to parse formula. (position 0)` for every unreadable text tried, so it does not point at the mistake.
+  - `hasError()` also answers true for an `and` group that holds one unreadable expression.
+  - Other problems that throw when a note is judged: a formula the base does not define (`Cannot find nope on type Formulas`), a function not known at all (`Cannot find function "nosuch"`), too few arguments (`Cannot call function "contains", not enough arguments.`).
+  - A property no note has (`nosuchprop == 1`) is not a problem to Bases: it is false for every note, with no error.
+  - Empty criteria give no filter at all (`filters` is undefined).
+  - The messages were seen with the interface in English; whether they follow the interface language was not checked.
+- **Means for KTD3 and R22:** a quick filter is checked in two steps. First `hasError()` right after reading the criteria, which needs no notes. Then a `try` around `test(entry)`, which reports a failing expression with Bases' own message. The second step needs at least one note, and a misspelt property name cannot be reported at all.
+
+## What U2 supports, in short
+
+- **Storage (KTD5):** a top-level `quickFilters` list of `{ caption, criteria }` and, inside a view's entry, a `quickFilters` list of `{ caption, pinned }`. Bases keeps both through every change tried. A view-entry key must not be named `query`, `type`, `name`, `data` or `groupOrder`.
+- **Discovery (KTD2, KTD6):** the `ctx` of each `config-changed` listener of the vault, for tabs, embeds and written bases alike. Host note from `controller.currentFile`, base file from `controller.query.file`, block position from the line of the rendered block.
+- **Evaluation (KTD1):** `controller.query.constructor.parse({ filters }).filters.test(entry)` on the entries of `controller.results`.
+- **Signals (KTD3):** `controller.events` `view-changed`; the return of `controller.view.onDataUpdated()` for a completed render.
+- **Errors (KTD3, R22):** `hasError()` for unreadable criteria, a thrown `Error` from `test(entry)` for failing ones.
+- **No stop condition was hit.** Everything above is undocumented and was seen on Obsidian 1.15.1 only.

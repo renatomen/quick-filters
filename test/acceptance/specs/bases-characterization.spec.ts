@@ -144,6 +144,18 @@ describe('Bases, with quick filters switched off', () => {
 			// In a tab of its own, the current file of a base is the base.
 			await board.criteria('this.file.basename.contains(file.basename)').shouldBeMetBy('Judged alpha');
 		});
+
+		it('should report criteria that cannot be read as unreadable', async () => {
+			await board.criteria('kind ==').shouldBeJudged('unreadable');
+		});
+
+		it('should report criteria that call a function Bases does not have as failing, and name the function', async () => {
+			await board.criteria('file.noSuchFunction()').shouldBeJudged('failing', { problemNames: 'noSuchFunction' });
+		});
+
+		it('should report criteria that are sound as sound', async () => {
+			await board.criteria('kind == "project"').shouldBeJudged('sound');
+		});
 	});
 
 	describe('the places where a base is live', () => {

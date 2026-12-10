@@ -4,6 +4,7 @@ import type { MarkdownView, TFile } from 'obsidian';
 import { obsidianPage } from 'wdio-obsidian-service';
 import type {
 	BaseDescription,
+	CriteriaJudgement,
 	Layout,
 	LiveView,
 	NoteMode,
@@ -93,7 +94,12 @@ interface BasesQueryClass {
 }
 
 interface BasesFilter {
+	/** Whether a note meets the filter. Throws when the filter cannot be worked out for the note. */
 	test(entry: BasesEntry): boolean;
+	/** Whether the filter, or a filter inside it, could not be read. Such a filter is met by no note. */
+	hasError(): boolean;
+	/** For a filter that is one expression: what the parser made of it. */
+	rule?: { formula?: { parseError?: unknown } };
 }
 
 type BasesEntry = object;
@@ -473,6 +479,44 @@ export class WdioObsidianDriver implements ObsidianDriver {
 			throw new Error(`The view "${view}" of the base "${base}" is not on screen.`);
 		}
 		return noteNames(met);
+	}
+
+	async judgeCriteria(base: string, view: string, criteria: string): Promise<CriteriaJudgement> {
+		await this.openBase(base);
+
+		const judgement = await browser.executeObsidian(
+			({ app, obsidian }, viewName, expression): CriteriaJudgement | null => {
+				const tab = app.workspace.getActiveViewOfType(obsidian.ItemView) as { controller?: BasesController } | null;
+				const controller = tab?.controller;
+				// Criteria that fail are only found out by judging a note, so the view must hold one.
+				if (!controller?.query || controller.viewName !== viewName || controller.results.size === 0) {
+					return null;
+				}
+				const filter = (controller.query.constructor as unknown as BasesQueryClass).parse({ filters: expression }).filters;
+				// Unreadable: reading the criteria does not throw; the filter it gives says so when asked.
+				if (filter.hasError()) {
+					const parseError = filter.rule?.formula?.parseError;
+					const problem = parseError instanceof Error ? parseError.message : typeof parseError === 'string' ? parseError : '';
+					return { verdict: 'unreadable', problem };
+				}
+				// Failing: the filter throws when a note is judged with it.
+				for (const entry of controller.results.values()) {
+					try {
+						filter.test(entry);
+					} catch (error) {
+						return { verdict: 'failing', problem: error instanceof Error ? error.message : String(error) };
+					}
+				}
+				return { verdict: 'sound' };
+			},
+			view,
+			criteria,
+		);
+
+		if (judgement === null) {
+			throw new Error(`The view "${view}" of the base "${base}" is not on screen with notes to judge.`);
+		}
+		return judgement;
 	}
 
 	async sortViewByNoteName(base: string, view: string): Promise<void> {

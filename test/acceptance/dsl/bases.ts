@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { obsidian } from '../drivers';
 import type {
 	BaseDescription,
+	CriteriaVerdict,
 	Layout,
 	OfferedQuickFilter,
 	QuickFilterDefinition,
@@ -95,6 +96,20 @@ export const bases = {
 								[...notes].sort(),
 								`Bases does not find the criteria ${criteria} met by the expected notes of the view "${view}" of the base "${base}"`,
 							);
+						});
+					},
+
+					/** Bases judges the criteria as given; what it says is wrong names the given thing, when one is given. */
+					async shouldBeJudged(verdict: CriteriaVerdict, { problemNames }: { problemNames?: string } = {}): Promise<void> {
+						await eventually(async () => {
+							const judgement = await obsidian.judgeCriteria(base, view, criteria);
+							assert.equal(judgement.verdict, verdict, `Bases does not judge the criteria ${criteria} as ${verdict}`);
+							if (problemNames !== undefined) {
+								assert.ok(
+									judgement.problem?.includes(problemNames),
+									`What Bases says is wrong with the criteria ${criteria} does not name ${problemNames}: ${judgement.problem}`,
+								);
+							}
 						});
 					},
 				};
