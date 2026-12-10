@@ -1,4 +1,4 @@
-import type { BasesResults } from './internals';
+import type { BasesEntry, BasesResults } from './internals';
 
 /**
  * How a view stands with narrowing, as the rest of the plugin is told it. Nothing else about
@@ -9,7 +9,8 @@ import type { BasesResults } from './internals';
  * - `unavailable`: there is evidence that narrowing does not take effect in the view. The view
  *   shows all its notes, as Bases makes them.
  *
- * A view is told to be unavailable on evidence only. That Bases has not drawn it yet is none.
+ * A view is told to be unavailable on evidence only, of one of the two kinds below. That Bases has
+ * not drawn it yet is none.
  */
 export type ViewState = 'available' | 'unavailable';
 
@@ -25,4 +26,19 @@ export function takesStep(results: BasesResults, step: BasesResults['values']): 
 		// Told by what the results hold now, like results that refuse without saying so.
 	}
 	return results.values === step;
+}
+
+/**
+ * Whether a drawing of a view that was asked to narrow shows it narrowed. `kept` is the entries that
+ * passed when the narrowing step last ran with what was asked, absent when it has not run since;
+ * `shown` is the entries the view was given to draw.
+ *
+ * Bases takes the entries out of the results each time it works out what to show, right before the
+ * view draws. So a drawing that comes without the step having run, or that holds an entry that did
+ * not pass, is evidence that narrowing does not take effect: Bases takes its entries another way,
+ * or something between the step and the view puts entries back. A view may draw fewer entries than
+ * passed: Bases goes on to search them and to cut them to the limit of the view.
+ */
+export function sawNarrowed(kept: ReadonlySet<BasesEntry> | undefined, shown: BasesEntry[]): boolean {
+	return kept !== undefined && shown.every((entry) => kept.has(entry));
 }

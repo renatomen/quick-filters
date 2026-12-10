@@ -49,6 +49,15 @@ function at(place: Place, description: string) {
 			await obsidian.makeNarrowingImpossibleAt(place);
 		},
 
+		/**
+		 * From now on Obsidian works out which notes the base at the place shows in a way narrowing has
+		 * no part in, as a later version of Obsidian might: what quick filters narrow with is still
+		 * there and can be used, and nothing comes of using it.
+		 */
+		async leaveNarrowingWithoutEffect(): Promise<void> {
+			await obsidian.leaveNarrowingWithoutEffectAt(place);
+		},
+
 		/** Changes the base at the place to another of its views, through the list of views of Bases. */
 		async switchTo(view: string): Promise<void> {
 			await obsidian.switchView(place, view);

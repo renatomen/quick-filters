@@ -308,6 +308,13 @@ export interface ObsidianDriver {
 	makeNarrowingImpossibleAt(place: Place): Promise<void>;
 
 	/**
+	 * From now on Obsidian works out which notes the base on screen at a place shows without the
+	 * step narrowing is applied at, as a later version of Obsidian might. The step stays where it is
+	 * and can be used as before; nothing comes of using it.
+	 */
+	leaveNarrowingWithoutEffectAt(place: Place): Promise<void>;
+
+	/**
 	 * What a view of a base says, in words that stay on screen, about quick filters being unavailable
 	 * in it; null when it says nothing of the kind.
 	 */

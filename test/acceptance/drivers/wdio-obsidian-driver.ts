@@ -82,6 +82,10 @@ interface BasesController {
 	viewHeaderEl: HTMLElement;
 	/** Tells with "view-changed" that the place shows another view. */
 	events: { on(name: 'view-changed', callback: () => void): unknown };
+	/** Works out the notes to show and has the view draw them: it takes the entries out of `results` with the `values` of that map. */
+	notifyView: () => void;
+	/** Has `notifyView` run a little later, once for all the calls made until then. Whatever asks for the notes to be worked out again calls this. */
+	requestNotifyView: () => void;
 	/**
 	 * The view on screen, replaced by a new object when the layout changes. Each time Bases has
 	 * worked out the notes to show, it sets `data` and calls `onDataUpdated`, which draws them.
@@ -967,6 +971,39 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		if (!done) {
 			throw new Error(`${describePlace(place)} is already set up for narrowing, or has no notes to narrow.`);
 		}
+	}
+
+	async leaveNarrowingWithoutEffectAt(place: Place): Promise<void> {
+		const found = await this.onScreenAt(place);
+		await browser.execute((position) => {
+			const controller = (window as unknown as PageMemory).basesFound?.[position];
+			if (!controller) {
+				return;
+			}
+			// What a later Obsidian might do: work out the notes to show without taking them out of the
+			// results the way 1.15.1 does. The step quick filters put theirs in the place of stays where
+			// it is, and takes another in its place as before; while the notes are worked out, only
+			// the step the results had from the start is there. Bases has its notes worked out through
+			// this one function of the controller, which waits a little, as the one of Bases does.
+			let waiting: number | undefined;
+			controller.requestNotifyView = () => {
+				window.clearTimeout(waiting);
+				waiting = window.setTimeout(() => {
+					const { results } = controller;
+					const put = Object.getOwnPropertyDescriptor(results, 'values');
+					if (put) {
+						Reflect.deleteProperty(results, 'values');
+					}
+					try {
+						controller.notifyView();
+					} finally {
+						if (put) {
+							Object.defineProperty(results, 'values', put);
+						}
+					}
+				}, 50);
+			};
+		}, found);
 	}
 
 	async unavailabilitySaidIn(base: string, view: string): Promise<string | null> {
