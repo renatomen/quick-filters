@@ -200,7 +200,7 @@ class Chooser extends SuggestModal<number> {
 		private readonly answer: (choice: number | null) => void,
 	) {
 		super(app);
-		this.modalEl.addClass('quick-filters-part-chooser');
+		this.modalEl.addClass('quick-filters-chooser');
 		this.setPlaceholder(placeholder);
 	}
 

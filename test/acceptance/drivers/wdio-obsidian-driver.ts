@@ -1033,7 +1033,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 	async askToSaveViewFilter(base: string, view: string, condition?: string): Promise<void> {
 		const where = await this.takeActionThatSavesFilter(base, view);
 		await answerWhatToSave(where, condition, (wanted, offered) =>
-			click(`${PART_CHOOSER} .suggestion-item:nth-child(${offered.indexOf(wanted) + 1})`, `What asks what to save of the filter of ${where} cannot be chosen from.`),
+			click(`${CHOOSER} .suggestion-item:nth-child(${offered.indexOf(wanted) + 1})`, `What asks what to save of the filter of ${where} cannot be chosen from.`),
 		);
 	}
 
@@ -1068,11 +1068,11 @@ export class WdioObsidianDriver implements ObsidianDriver {
 
 	async whatToSaveAskedOfViewFilter(base: string, view: string): Promise<string[] | null> {
 		const where = await this.takeActionThatSavesFilter(base, view);
-		await browser.waitUntil(async () => (await atRest(PART_CHOOSER)) || (await captionAsked()), {
+		await browser.waitUntil(async () => (await atRest(CHOOSER)) || (await captionAsked()), {
 			timeout: CONTROL_TIMEOUT_MS,
 			timeoutMsg: `Nothing asked what to save of the filter of ${where}, or for the caption to save it as.`,
 		});
-		return (await browser.$(PART_CHOOSER).isExisting()) ? savablePartsOffered() : null;
+		return (await browser.$(CHOOSER).isExisting()) ? offeredToChoose() : null;
 	}
 
 	/**
@@ -1274,7 +1274,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 	async askToSaveCopyOver(base: string, view: string): Promise<void> {
 		const where = `the view "${view}" of the base "${base}"`;
 		await this.pressSaveCopyOver(base, view);
-		await browser.waitUntil(async () => (await atRest(PART_CHOOSER)) || (await captionAsked()), {
+		await browser.waitUntil(async () => (await atRest(CHOOSER)) || (await captionAsked()), {
 			timeout: CONTROL_TIMEOUT_MS,
 			timeoutMsg: `Nothing asked what to save of the filter of ${where}, or for the caption to save it as.`,
 		});
@@ -1347,7 +1347,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 			const rowPickedOut = (): Promise<boolean> =>
 				browser.execute(
 					(selector, text) => document.querySelector<HTMLElement>(selector)?.innerText.trim() === text,
-					`${PART_CHOOSER} .suggestion-item.is-selected`,
+					`${CHOOSER} .suggestion-item.is-selected`,
 					wanted,
 				);
 			for (let presses = 0; presses < MOST_KEY_PRESSES && !(await rowPickedOut()); presses++) {
@@ -2169,14 +2169,14 @@ const EDITING_BANNER = `${ACTIVE_TAB} .quick-filters-editing`;
 /** What the action that saves the filter of a view is called in the actions of quick filters. */
 const SAVE_FILTER_ACTION = 'Save filter as quick filter';
 
-/** What asks what of the filter of a view to save, open over the window: one of Obsidian's own lists to choose from, which the plugin marks as its own. */
-const PART_CHOOSER = '.prompt.quick-filters-part-chooser';
+/** What asks which of several things is meant, such as what of the filter of a view to save, open over the window: one of Obsidian's own lists to choose from, which the plugin marks as its own. */
+const CHOOSER = '.prompt.quick-filters-chooser';
 
-/** What the list that asks what of a filter to save offers right now, each thing as it is written there, in the order of the list. */
-function savablePartsOffered(): Promise<string[]> {
+/** What the list that asks which of several things is meant offers right now, each thing as it is written there, in the order of the list. */
+function offeredToChoose(): Promise<string[]> {
 	return browser.execute(
 		(rows) => Array.from(document.querySelectorAll<HTMLElement>(rows)).map((row) => row.innerText.trim()),
-		`${PART_CHOOSER} .suggestion-item`,
+		`${CHOOSER} .suggestion-item`,
 	);
 }
 
@@ -2194,13 +2194,13 @@ async function captionAsked(): Promise<boolean> {
  */
 async function answerWhatToSave(where: string, condition: string | undefined, choose: (wanted: string, offered: string[]) => Promise<void>): Promise<void> {
 	// A filter that can be saved in part has it asked first what of it to save, in a list that comes to rest like any other.
-	await browser.waitUntil(async () => (await atRest(PART_CHOOSER)) || (await captionAsked()), {
+	await browser.waitUntil(async () => (await atRest(CHOOSER)) || (await captionAsked()), {
 		timeout: CONTROL_TIMEOUT_MS,
 		timeoutMsg: `Nothing asked what to save of the filter of ${where}, or for the caption to save it as.`,
 	});
-	if (await browser.$(PART_CHOOSER).isExisting()) {
+	if (await browser.$(CHOOSER).isExisting()) {
 		const wanted = condition ?? WHOLE_FILTER;
-		const offered = await savablePartsOffered();
+		const offered = await offeredToChoose();
 		if (!offered.includes(wanted)) {
 			throw new Error(`Saving the filter of ${where} does not offer to save "${wanted}"; it offers ${offered.map((part) => `"${part}"`).join(', ')}.`);
 		}
