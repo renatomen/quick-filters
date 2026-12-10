@@ -313,6 +313,22 @@ describe('Narrowing a view with quick filters', () => {
 		await bases.view('Reported', 'Everything').shouldReportResults(3);
 	});
 
+	it('should show no group for a priority that none of the notes left by a quick filter has', async () => {
+		await notes.create('Alpha', { tags: ['project'], priority: 'high' });
+		await notes.create('Beta', { priority: 'medium' });
+		await notes.create('Delta', { tags: ['project'], priority: 'low' });
+		await bases.create('Grouped', {
+			filter: onlyNotes,
+			quickFilters: [{ caption: 'Project', criteria: 'file.hasTag("project")' }],
+			views: [{ name: 'By priority', groupedBy: 'priority', offers: [{ caption: 'Project', pinned: true }] }],
+		});
+		await bases.view('Grouped', 'By priority').shouldShowGroups('high', 'medium', 'low');
+
+		await quickFilters.inView('Grouped', 'By priority').switchOn('Project');
+
+		await bases.view('Grouped', 'By priority').shouldShowGroups('high', 'low');
+	});
+
 	describe('the toggles of a view', () => {
 		const offeringProject = {
 			quickFilters: [{ caption: 'Project', criteria: 'file.hasTag("project")' }],

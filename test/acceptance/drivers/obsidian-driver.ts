@@ -80,6 +80,8 @@ export interface ViewDescription {
 	offers?: OfferedQuickFilter[];
 	/** Whether the view counts its notes: it then shows, below them, how many they are. */
 	countsNotes?: boolean;
+	/** The property the view groups its notes by: it then shows one group for each value the property has among them. */
+	groupedBy?: string;
 }
 
 /** What a base file holds right now, as last saved. */
@@ -159,6 +161,9 @@ export interface ObsidianDriver {
 
 	/** The names of the notes a view of a base shows right now. */
 	notesShownIn(base: string, view: string): Promise<string[]>;
+
+	/** The groups a view of a base shows its notes in right now, each by the value its notes share. */
+	groupsShownIn(base: string, view: string): Promise<string[]>;
 
 	/** How many results a view of a base says it has, where Bases shows that for every view. */
 	resultCountShownIn(base: string, view: string): Promise<number>;

@@ -43,6 +43,7 @@ interface BaseFileView {
 	name: string;
 	filters?: { and: string[] };
 	sort?: unknown[];
+	groupBy?: { property: string; direction: 'ASC' | 'DESC' };
 	/** The summary the view shows below each column, by property: the name of one of Bases' summaries. */
 	summaries?: Record<string, string>;
 	/** Inside a view entry: the quick filters the view offers. */
@@ -467,6 +468,16 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		return noteNames(shownFiles);
 	}
 
+	async groupsShownIn(base: string, view: string): Promise<string[]> {
+		await this.showView(base, view);
+		// Each group of a table starts with a heading that holds the grouped property and the value of the group.
+		// In one step, so a redraw cannot be caught half way.
+		return browser.execute(
+			(selector) => Array.from(document.querySelectorAll(selector)).map((value) => value.textContent.trim()),
+			`${ACTIVE_TAB} .bases-view[data-view-name=${JSON.stringify(view)}] .bases-group-heading .bases-group-value`,
+		);
+	}
+
 	async resultCountShownIn(base: string, view: string): Promise<number> {
 		await this.showView(base, view);
 		// The second item of the toolbar of a base: a button whose label is the count with a word after it.
@@ -864,10 +875,11 @@ function baseFileOf(base: BaseDescription): BaseFile {
 		...(base.quickFilters ? { quickFilters: base.quickFilters } : {}),
 		...(base.formulas ? { formulas: base.formulas } : {}),
 		...(base.filter ? { filters: { and: [base.filter] } } : {}),
-		views: base.views.map(({ name, filter, offers, countsNotes }) => ({
+		views: base.views.map(({ name, filter, offers, countsNotes, groupedBy }) => ({
 			type: 'table',
 			name,
 			...(filter ? { filters: { and: [filter] } } : {}),
+			...(groupedBy ? { groupBy: { property: groupedBy, direction: 'ASC' as const } } : {}),
 			// Every note has a name, so the number of names that are filled in is the number of notes.
 			...(countsNotes ? { summaries: { 'file.name': 'Filled' } } : {}),
 			...(offers ? { quickFilters: offers } : {}),

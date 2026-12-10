@@ -113,6 +113,18 @@ export const bases = {
 				});
 			},
 
+			/** The view shows its notes in exactly these groups, each named by the value its notes share. */
+			async shouldShowGroups(...groups: string[]): Promise<void> {
+				await eventually(async () => {
+					const shown = await obsidian.groupsShownIn(base, view);
+					assert.deepEqual(
+						[...shown].sort(),
+						[...groups].sort(),
+						`The view "${view}" of the base "${base}" does not show the expected groups`,
+					);
+				});
+			},
+
 			/** The view says it has this many results, where Bases says so for every view. */
 			async shouldReportResults(count: number): Promise<void> {
 				await eventually(async () => {
