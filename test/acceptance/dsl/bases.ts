@@ -23,7 +23,7 @@ type NewBase = Omit<BaseDescription, 'views'> & ({ view: string } | { views: Vie
 
 async function write(name: string, base: NewBase): Promise<void> {
 	const views = 'views' in base ? base.views : [{ name: base.view }];
-	await obsidian.writeBase(name, { views, quickFilters: base.quickFilters, formulas: base.formulas });
+	await obsidian.writeBase(name, { views, filter: base.filter, quickFilters: base.quickFilters, formulas: base.formulas });
 }
 
 /** Waits until the file of a base holds an entry for a view, and until that entry meets a condition if one is given. */

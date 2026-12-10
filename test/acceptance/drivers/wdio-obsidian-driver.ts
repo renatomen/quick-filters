@@ -33,6 +33,8 @@ interface BaseFile {
 	/** Top-level section: the quick filters the base defines. */
 	quickFilters?: QuickFilterDefinition[];
 	formulas?: Record<string, string>;
+	/** The base's own filter, which every view of it is held to. */
+	filters?: { and: string[] };
 	views?: BaseFileView[];
 }
 
@@ -150,6 +152,12 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		if (stillOn) {
 			throw new Error('Quick filters could not be switched off.');
 		}
+	}
+
+	async emptyVault(): Promise<void> {
+		// Back to the files the run started with, which are none: the vault of the suite holds only Obsidian's settings.
+		// The files are deleted through Obsidian, which stays open and keeps its settings and plugins.
+		await obsidianPage.resetVault();
 	}
 
 	async createNote(name: string, properties: NoteProperties = {}, parts: NotePart[] = []): Promise<void> {
@@ -803,6 +811,7 @@ function baseFileOf(base: BaseDescription): BaseFile {
 	return {
 		...(base.quickFilters ? { quickFilters: base.quickFilters } : {}),
 		...(base.formulas ? { formulas: base.formulas } : {}),
+		...(base.filter ? { filters: { and: [base.filter] } } : {}),
 		views: base.views.map(({ name, filter, offers }) => ({
 			type: 'table',
 			name,

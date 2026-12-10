@@ -64,6 +64,8 @@ export type Layout = 'table' | 'cards';
 export interface BaseDescription {
 	/** Its views, in order. Each starts as a table. */
 	views: ViewDescription[];
+	/** The base's own filter, in Bases' filter syntax: it holds for every view of the base. */
+	filter?: string;
 	/** The quick filters it defines. */
 	quickFilters?: QuickFilterDefinition[];
 	/** Its formulas, by name, in Bases' formula syntax. */
@@ -107,6 +109,9 @@ export interface ObsidianDriver {
 
 	/** Switches the quick filters plugin off, as on a device that does not have it. */
 	switchOffQuickFilters(): Promise<void>;
+
+	/** Takes every file out of the vault, so that it holds no note and no base. A tab that showed one of them no longer does. */
+	emptyVault(): Promise<void>;
 
 	/** Creates a note with the given properties, holding the given parts in order. */
 	createNote(name: string, properties?: NoteProperties, parts?: NotePart[]): Promise<void>;

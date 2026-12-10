@@ -2,8 +2,15 @@ import { bases } from '../dsl/bases';
 import { notes } from '../dsl/notes';
 import { places } from '../dsl/places';
 import { quickFilters } from '../dsl/quick-filters';
+import { vault } from '../dsl/vault';
 
 describe('Narrowing a view with quick filters', () => {
+	// A view with no filter of its own lists every note in the vault, and the specifications here
+	// share one vault. Each starts with it empty, so its views show only the notes it makes itself.
+	beforeEach(async () => {
+		await vault.empty();
+	});
+
 	// AE1
 	it('should narrow a view when a quick filter is switched on', async () => {
 		await notes.createTagged('Alpha', 'project');
@@ -117,6 +124,22 @@ describe('Narrowing a view with quick filters', () => {
 		await quickFilters.inView('Open work', 'Open').switchOn('Project');
 
 		await bases.view('Open work', 'Open').shouldShow('Alpha');
+	});
+
+	it("should narrow within the base's own filter, never widen it", async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await notes.createTagged('Delta', 'project');
+		await bases.create('Without Delta', {
+			filter: 'file.basename != "Delta"',
+			quickFilters: [{ caption: 'Project', criteria: 'file.hasTag("project")' }],
+			views: [{ name: 'Everything', offers: [{ caption: 'Project', pinned: true }] }],
+		});
+		await bases.view('Without Delta', 'Everything').shouldShow('Alpha', 'Beta');
+
+		await quickFilters.inView('Without Delta', 'Everything').switchOn('Project');
+
+		await bases.view('Without Delta', 'Everything').shouldShow('Alpha');
 	});
 
 	describe('the toggles of a view', () => {
