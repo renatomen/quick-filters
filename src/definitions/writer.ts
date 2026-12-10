@@ -363,6 +363,82 @@ export function withQuickFilterDeleted(base: unknown, request: DeleteRequest): D
 	};
 }
 
+/** One view of a base, and a quick filter the base defines. */
+export interface ChoiceRequest {
+	/** The name of the view. */
+	view: string;
+	/** The caption of the quick filter, whatever its capitals. */
+	caption: string;
+}
+
+/**
+ * A base with one of its views no longer offering a quick filter: each choice the view makes of
+ * it, where a choice names it by the caption the base spells it with, as `withQuickFilterRenamed`
+ * tells, is taken out of the list of its choices. A list left with nothing in it stays, empty. The
+ * quick filter stays defined, and offered by every other view that offers it. Everything else is
+ * as it was given, in the order it was given. What was given is not changed.
+ *
+ * Refused, with the base left as it is: `view-gone`, the base has no view of that name;
+ * `not-offered`, the base defines no quick filter with that caption, whatever its capitals, or
+ * the view makes no choice of it.
+ */
+export function withChoiceRemoved(base: unknown, request: ChoiceRequest): Changed | { refused: 'view-gone' | 'not-offered' } {
+	const found = choicesOfIt(base, request);
+	if ('refused' in found) {
+		return found;
+	}
+	const { view, choices, ofIt } = found;
+	return { base: withViewAs(found, { ...view, quickFilters: choices.filter((choice) => !ofIt(choice)) }) };
+}
+
+/** A view of a base, found by its name: the base, the views it lists, and the entry of the view with its place among them. */
+interface FoundView {
+	file: Record<string, unknown>;
+	views: unknown[];
+	position: number;
+	view: Record<string, unknown>;
+}
+
+/** The view a base lists under a name; nothing when it lists none. */
+function viewNamed(base: unknown, name: string): FoundView | undefined {
+	const file = mapOf(base);
+	const views = listOf(file?.views) ?? [];
+	const position = views.findIndex((entry) => mapOf(entry)?.name === name);
+	const view = mapOf(views[position]);
+	return file && view ? { file, views, position, view } : undefined;
+}
+
+/** A base with another entry in place of a view that was found in it, and everything else as it was. */
+function withViewAs({ file, views, position }: FoundView, view: Record<string, unknown>): unknown {
+	return { ...file, views: views.map((other, at) => (at === position ? view : other)) };
+}
+
+/** A view that was found, with its choices of quick filters and how to tell a choice of one quick filter. */
+interface ChoicesOfIt extends FoundView {
+	/** Every choice the view makes, in its order. */
+	choices: unknown[];
+	/** Whether a choice is one of the quick filter. */
+	ofIt: (choice: unknown) => boolean;
+}
+
+/** The view of a base that a request names, with the choices it makes, when one of them is of the quick filter the request names. */
+function choicesOfIt(base: unknown, request: ChoiceRequest): ChoicesOfIt | { refused: 'view-gone' | 'not-offered' } {
+	const found = viewNamed(base, request.view);
+	if (!found) {
+		return { refused: 'view-gone' };
+	}
+	const caption = definedCaption(found.file, request.caption);
+	const choices = listOf(found.view.quickFilters) ?? [];
+	const ofIt = (choice: unknown): boolean => caption !== undefined && mapOf(choice)?.caption === caption;
+	return choices.some(ofIt) ? { ...found, choices, ofIt } : { refused: 'not-offered' };
+}
+
+/** The caption, as the base spells it, of the quick filter a base defines with a caption, whatever its capitals; nothing when it defines none. */
+function definedCaption(file: Record<string, unknown>, caption: string): string | undefined {
+	const held = (listOf(file.quickFilters) ?? []).map((definition) => mapOf(definition)?.caption).find((one) => sameCaption(one, caption));
+	return typeof held === 'string' ? held : undefined;
+}
+
 /** A view as a base lists it, with its choices of quick filters changed; as it is when it is no view, or keeps no list of choices. */
 function withChoices(view: unknown, change: (choices: unknown[]) => unknown[]): unknown {
 	const entry = mapOf(view);

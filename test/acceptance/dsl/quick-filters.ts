@@ -470,6 +470,15 @@ export const quickFilters = {
 			},
 
 			/**
+			 * Removes the quick filter from the view, the way a user does: opens the list of the quick
+			 * filters of the view, opens the actions of the quick filter in its row there, and chooses to
+			 * remove it from this view.
+			 */
+			async removeFromView(caption: string): Promise<void> {
+				await obsidian.takeActionOnQuickFilter(base, view, caption, 'remove');
+			},
+
+			/**
 			 * Saves the copy that is being edited in the filter of the view over the quick filter it is
 			 * a copy of, the way a user does: presses the button that saves over where the view says the
 			 * quick filter is being edited, saves under the caption that is filled in where the caption

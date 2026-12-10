@@ -1110,4 +1110,34 @@ describe('Renaming a quick filter, deleting it, and choosing which views offer i
 		// The row the keyboard was in has gone with the quick filter: the keyboard is not left nowhere.
 		await quickFilters.inView('Deleted by keyboard', 'Everything').shouldShowThatTheKeyboardIsOnTheListControl();
 	});
+
+	it('should return a view to normal when a quick filter that is on is removed from it, and go on narrowing the other views by it', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('Removed', {
+			quickFilters: [{ caption: 'Project', criteria: 'file.hasTag("project")' }],
+			views: [
+				{ name: 'Everything', offers: [{ caption: 'Project', pinned: true }] },
+				{ name: 'Mine', offers: [{ caption: 'Project', pinned: true }] },
+			],
+		});
+		await quickFilters.inView('Removed', 'Everything').switchOn('Project');
+		await bases.view('Removed', 'Everything').shouldShow('Alpha');
+		await places.tab('Removed').switchTo('Mine');
+		await quickFilters.inView('Removed', 'Mine').switchOn('Project');
+		await bases.view('Removed', 'Mine').shouldShow('Alpha');
+
+		await quickFilters.inView('Removed', 'Mine').removeFromView('Project');
+
+		await bases.view('Removed', 'Mine').shouldShow('Alpha', 'Beta');
+		await quickFilters.inView('Removed', 'Mine').shouldShowTogglesFor();
+		await quickFilters.inView('Removed', 'Mine').shouldOffer();
+		await bases.view('Removed', 'Mine').shouldOffer();
+		await bases.base('Removed').shouldDefineQuickFilters({ caption: 'Project', criteria: 'file.hasTag("project")' });
+		// The other view offers it as before, and goes on being narrowed by it.
+		await bases.view('Removed', 'Everything').shouldOffer({ caption: 'Project', pinned: true });
+		await places.tab('Removed').switchTo('Everything');
+		await quickFilters.inView('Removed', 'Everything').shouldShowAsOn('Project');
+		await bases.view('Removed', 'Everything').shouldShow('Alpha');
+	});
 });

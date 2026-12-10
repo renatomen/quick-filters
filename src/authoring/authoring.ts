@@ -7,7 +7,7 @@ import type { ViewAction } from '../ui/menu';
 import type { BaseToChange } from './change';
 import { discardCopy, EDIT, editByCopy } from './edit';
 import { Edits } from './edits';
-import { DELETE, deleteQuickFilter, RENAME, renameQuickFilter } from './manage';
+import { DELETE, deleteQuickFilter, REMOVE_FROM_VIEW, removeQuickFilterFromView, RENAME, renameQuickFilter } from './manage';
 import { NOT_WHILE_UNAVAILABLE, SAVE_FILTER, saveFilterAsQuickFilter, whyNothingToSave } from './save-as-quick-filter';
 
 /** What the authoring actions work with, of the rest of the plugin. */
@@ -89,6 +89,7 @@ export class Authoring {
 				take: () => void this.edit(offering, caption),
 			},
 			{ title: RENAME, icon: 'text-cursor-input', take: () => void this.rename(offering, caption) },
+			{ title: REMOVE_FROM_VIEW, icon: 'list-minus', take: () => void this.removeFromView(offering, caption) },
 			{ title: DELETE, icon: 'trash-2', warning: true, take: () => void this.delete(offering, caption) },
 		];
 	}
@@ -222,6 +223,17 @@ export class Authoring {
 		this.around.switches.forgotten(baseFile.path, deleted);
 		this.edits.forgotten(baseFile.path, deleted);
 		this.handOutViewsOf(baseFile);
+	}
+
+	/**
+	 * Has a view of a base stop offering a quick filter. Every view of the base is handed out anew
+	 * right then: the hand-out of that view forgets the switch of the quick filter there, as it does
+	 * for any quick filter its view no longer offers, and the other views go on as they were.
+	 */
+	private async removeFromView({ baseFile, viewName }: Offering, caption: string): Promise<void> {
+		if (await removeQuickFilterFromView(this.toChange(baseFile), viewName, caption)) {
+			this.handOutViewsOf(baseFile);
+		}
 	}
 
 	/** The file of a base, as an action gets at it: read and written once Bases has written what it holds of the base. */

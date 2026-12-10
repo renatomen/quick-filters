@@ -1,6 +1,6 @@
 import { Notice } from 'obsidian';
 import { countViewsOffering } from '../definitions/reader';
-import { captionOfAnother, captionTaken, withQuickFilterDeleted, withQuickFilterRenamed } from '../definitions/writer';
+import { captionOfAnother, captionTaken, withChoiceRemoved, withQuickFilterDeleted, withQuickFilterRenamed } from '../definitions/writer';
 import { askCaption, askWhether } from '../ui/prompts';
 import { change, read, WHY_NOT_CHANGED, type BaseToChange } from './change';
 import { NO_CAPTION } from './save-as-quick-filter';
@@ -10,6 +10,9 @@ export const RENAME = 'Rename';
 
 /** What the action that deletes a quick filter is called, in the actions of its row. */
 export const DELETE = 'Delete';
+
+/** What the action that has a view stop offering a quick filter is called, in the actions of its row. */
+export const REMOVE_FROM_VIEW = 'Remove from this view';
 
 /** What is said when renaming changed nothing, for each reason the file of the base was left as it is. */
 const NOT_RENAMED = {
@@ -67,6 +70,29 @@ export async function renameQuickFilter(base: BaseToChange, caption: string): Pr
 		return null;
 	}
 	return { from: outcome.from, to: outcome.to };
+}
+
+/** What is said when removing a quick filter from a view changed nothing, for each reason the file of the base was left as it is. */
+const NOT_REMOVED = {
+	'view-gone': 'Nothing was removed: the base no longer has this view.',
+	'not-offered': 'Nothing was removed: this view no longer offers this quick filter.',
+	unreadable: `Nothing was removed: ${WHY_NOT_CHANGED.unreadable}`,
+	unsaved: `Nothing was removed: ${WHY_NOT_CHANGED.unsaved}`,
+};
+
+/**
+ * Removes a quick filter from a view of a base: has the file of the base written, once, with the
+ * view no longer offering it. Nothing is asked: the quick filter stays defined, and offered by
+ * the other views, and can be added to the view again. Answers whether the file was written; when
+ * it was not, why is said in a notice.
+ */
+export async function removeQuickFilterFromView(base: BaseToChange, viewName: string, caption: string): Promise<boolean> {
+	const outcome = await change(base, (held) => withChoiceRemoved(held, { view: viewName, caption }));
+	if ('refused' in outcome) {
+		new Notice(NOT_REMOVED[outcome.refused]);
+		return false;
+	}
+	return true;
 }
 
 /** What is said when deleting changed nothing, for each reason the file of the base was left as it is. */
