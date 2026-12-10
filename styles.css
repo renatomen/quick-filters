@@ -87,6 +87,11 @@
 	font-weight: var(--font-semibold);
 }
 
+/* The button of the actions of a quick filter, at the end of its row of the list, after what the row says of it. */
+.quick-filters-row-actions {
+	margin-inline-start: var(--size-4-2);
+}
+
 /* A row of a view in which quick filters are unavailable: it cannot be switched. */
 .quick-filters-row-disabled .suggestion-title {
 	color: var(--text-faint);

@@ -162,6 +162,26 @@ export const quickFilters = {
 		},
 	},
 
+	/** The menu of actions that is open over the window: the actions of one quick filter, or of the quick filters of a view. */
+	actions: {
+		/** The menu offers each of these actions, by what it is called there, as one that can be taken. */
+		async shouldOffer(...titles: string[]): Promise<void> {
+			await eventually(async () => {
+				const offered = await obsidian.actionsShown();
+				for (const title of titles) {
+					const action = offered.find((candidate) => candidate.title === title);
+					assert.ok(action, `No menu is open that offers "${title}"; what is offered: ${offered.map((candidate) => `"${candidate.title}"`).join(', ') || 'nothing'}`);
+					assert.ok(!action.withheld, `The menu shows "${title}" as something that cannot be done`);
+				}
+			});
+		},
+
+		/** Dismisses the menu with the key that dismisses a menu, pressed once, as a user does who takes none of its actions. */
+		async dismiss(): Promise<void> {
+			await obsidian.dismissActionsShown();
+		},
+	},
+
 	/** Nothing asks anything over the window, a dialog or a list to choose from; watched for a moment. */
 	async shouldAskNothing(): Promise<void> {
 		await steadily(async () => {
@@ -276,6 +296,14 @@ export const quickFilters = {
 			 */
 			async saveConditionWithKeyboardAs(condition: string, caption: string): Promise<void> {
 				await obsidian.saveViewFilterAsQuickFilterByKeyboard(base, view, caption, condition);
+			},
+
+			/**
+			 * Opens the actions of the quick filter, the way a user does: presses the button of the
+			 * actions in its row of the list of quick filters of the view, which is opened when it is not open.
+			 */
+			async openActionsOf(caption: string): Promise<void> {
+				await obsidian.openActionsOfQuickFilter(base, view, caption);
 			},
 
 			/**

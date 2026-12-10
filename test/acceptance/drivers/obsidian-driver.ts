@@ -386,6 +386,23 @@ export interface ObsidianDriver {
 	captionAsked(): Promise<{ says: string | null; holds: string } | null>;
 
 	/**
+	 * Opens the actions of a quick filter a view of a base offers, the way a user does: opens the
+	 * list of quick filters of the view when it is not open, and presses the button of the actions
+	 * in the row of the quick filter. Returns once the menu of the actions has come to rest.
+	 */
+	openActionsOfQuickFilter(base: string, view: string, caption: string): Promise<void>;
+
+	/**
+	 * The actions the menu that is open over the window shows, in its order: what each is called,
+	 * whether it shows as one that cannot be taken, and what is said with it, in words, about why;
+	 * null when nothing is said. Empty when no menu is open.
+	 */
+	actionsShown(): Promise<{ title: string; withheld: boolean; says: string | null }[]>;
+
+	/** Dismisses the menu that is open over the window with one press of the key that dismisses a menu. Fails when none is open, or when it stays. */
+	dismissActionsShown(): Promise<void>;
+
+	/**
 	 * Takes an action on a quick filter a view of a base offers, the way a user does: opens the list
 	 * of quick filters of the view when it is not open, presses the button of the actions in the
 	 * row of the quick filter, and chooses the action from the menu that opens. Returns at once.

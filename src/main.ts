@@ -1,4 +1,5 @@
 import { parseYaml, Plugin, type TFile } from 'obsidian';
+import { EDIT, editByCopy, Edits } from './authoring/edit';
 import { NOT_WHILE_UNAVAILABLE, SAVE_FILTER, saveFilterAsQuickFilter, whyNothingToSave } from './authoring/save-as-quick-filter';
 import type { ViewState } from './bases/capability';
 import { ViewLocator, type ViewHandle } from './bases/locator';
@@ -31,6 +32,8 @@ export default class QuickFiltersPlugin extends Plugin {
 		write: (document) => this.app.saveLocalStorage(SWITCHES_KEY, document),
 	});
 	private readonly locator = new ViewLocator(this.app, (view) => void this.showToggles(view));
+	/** The quick filters that are being edited, by base and view. Kept for as long as the plugin runs, and nowhere else. */
+	private readonly edits = new Edits();
 	/** What is said in passing, once for each reason for as long as the plugin runs. */
 	private readonly notices = new Notices();
 	/** The live views that show toggles. Kept by view handle only to find them again; no switch is kept here. */
@@ -97,7 +100,15 @@ export default class QuickFiltersPlugin extends Plugin {
 		// How the view last said it stands with narrowing.
 		let standing: ViewState = 'pending';
 		// The control of the list is there whatever the view offers: a view that offers nothing has an empty list.
-		const list = drawListControl(this.app, host, offered, ({ caption }) => looks.get(caption) ?? 'off', flip);
+		const list = drawListControl(
+			this.app,
+			host,
+			offered,
+			({ caption }) => looks.get(caption) ?? 'off',
+			flip,
+			// What can be done about one quick filter, in a menu in its row of the list.
+			({ caption }) => (baseFile ? [{ title: EDIT, icon: 'pencil', take: () => void this.edit(baseFile, viewName, caption) }] : []),
+		);
 		// What can be done about the quick filters of the view as a whole, in a menu beside the control of the list.
 		drawActionsControl(
 			host,
@@ -168,7 +179,29 @@ export default class QuickFiltersPlugin extends Plugin {
 		if (place && view.baseFile === baseFile && view.viewName === viewName) {
 			this.switches.switchOn(place, viewName, caption);
 		}
-		// Bases tells of no change of view when a file changes under a view that stays as it is: the toggles are drawn from here.
+		this.handOutViewsOf(baseFile);
+	}
+
+	/**
+	 * Starts editing a quick filter in a view: a copy of its criteria goes into the filter of the
+	 * view, in the file of the base, and the edit is remembered here, in memory, until it ends.
+	 */
+	private async edit(baseFile: TFile, viewName: string, caption: string): Promise<void> {
+		const edit = await editByCopy(this.app, baseFile, viewName, caption);
+		if (edit === null) {
+			return;
+		}
+		// By the path the base has now: it may have been renamed while its file was written.
+		this.edits.begin(baseFile.path, viewName, edit);
+		this.handOutViewsOf(baseFile);
+	}
+
+	/**
+	 * Hands every live view of a base out again, once its file was written by an authoring action:
+	 * Bases tells of no change of view when a file changes under a view that stays as it is, so the
+	 * toggles and the list are drawn from here.
+	 */
+	private handOutViewsOf(baseFile: TFile): void {
 		for (const live of this.locator.liveViews()) {
 			if (live.baseFile === baseFile) {
 				void this.showToggles(live);

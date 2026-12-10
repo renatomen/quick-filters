@@ -885,23 +885,31 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		await click(`${ACTIVE_TAB} .bases-toolbar-filter-menu .text-icon-button`, `The filter editor of ${where} was not found.`);
 		const rows = '.menu.bases-toolbar-filter-menu .bases-toolbar-section:nth-child(2) .filter-row';
 		await browser.$(rows).waitForExist({ timeout: CONTROL_TIMEOUT_MS, timeoutMsg: `The filter editor of ${where} shows no condition of the view.` });
-		const position = await browser.execute(
-			(selector, wanted) =>
-				Array.from(document.querySelectorAll(selector)).findIndex((row) =>
-					Array.from(row.querySelectorAll('.multi-select-pill-content')).some((pill) => pill.textContent.trim() === wanted),
-				),
+		// The cross of the pill of the tag, and the box of the same condition: found once, since the pill is gone after the cross.
+		const found = await browser.execute(
+			(selector, wanted) => {
+				for (const row of Array.from(document.querySelectorAll(selector))) {
+					const pill = Array.from(row.querySelectorAll('.multi-select-pill')).find((one) => one.querySelector('.multi-select-pill-content')?.textContent.trim() === wanted);
+					const cross = pill?.querySelector<HTMLElement>('.multi-select-pill-remove-button');
+					const box = row.querySelector<HTMLElement>('.multi-select-input');
+					if (cross && box) {
+						return { cross, box };
+					}
+				}
+				return null;
+			},
 			rows,
 			tag,
 		);
-		if (position < 0) {
+		if (found === null) {
 			throw new Error(`The filter editor of ${where} shows no condition that asks for the tag "${tag}".`);
 		}
-		const row = `(//div[contains(@class,"bases-toolbar-filter-menu")]//div[contains(@class,"bases-toolbar-section")][2]//div[contains(@class,"filter-row")])[${position + 1}]`;
-		await click(
-			`${row}//div[contains(@class,"multi-select-pill")][.//span[normalize-space()="${tag}"]]//div[contains(@class,"multi-select-pill-remove-button")]`,
-			`The tag "${tag}" cannot be taken out of the condition in the filter editor of ${where}.`,
-		);
-		await click(`${row}//div[contains(@class,"multi-select-input")]`, `The condition in the filter editor of ${where} has no box to type a tag in.`);
+		const cross = browser.$(found.cross);
+		await cross.waitForClickable({ timeout: CONTROL_TIMEOUT_MS, timeoutMsg: `The tag "${tag}" cannot be taken out of the condition in the filter editor of ${where}.` });
+		await cross.click();
+		const box = browser.$(found.box);
+		await box.waitForClickable({ timeout: CONTROL_TIMEOUT_MS, timeoutMsg: `The condition in the filter editor of ${where} has no box to type a tag in.` });
+		await box.click();
 		for (const key of newTag) {
 			await browser.keys(key);
 		}
@@ -1095,7 +1103,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		);
 	}
 
-	async takeActionOnQuickFilter(base: string, view: string, caption: string, action: QuickFilterAction): Promise<void> {
+	async openActionsOfQuickFilter(base: string, view: string, caption: string): Promise<void> {
 		const where = `the quick filter "${caption}" in the view "${view}" of the base "${base}"`;
 		if (!(await this.quickFilterListOpen())) {
 			await this.openQuickFilterList(base, view);
@@ -1110,7 +1118,44 @@ export class WdioObsidianDriver implements ObsidianDriver {
 			timeout: CONTROL_TIMEOUT_MS,
 			timeoutMsg: `The button of the actions of ${where} opened no menu.`,
 		});
-		await click(menuItem(QUICK_FILTER_ACTIONS[action]), `The actions of ${where} do not offer to ${action} it.`);
+	}
+
+	async actionsShown(): Promise<{ title: string; withheld: boolean; says: string | null }[]> {
+		// In one step, so that a menu that goes cannot be caught half way.
+		return browser.execute((menu) => {
+			const entries = Array.from(document.querySelectorAll<HTMLElement>(`${menu} .menu-item`));
+			return entries
+				.filter((entry) => !entry.matches('.is-label'))
+				.map((entry) => {
+					// Why an action cannot be taken is said in words right under it, in an entry that is words only.
+					const under = entry.nextElementSibling;
+					const words = under instanceof HTMLElement && under.matches('.menu-item.is-label') ? under.innerText.trim() : '';
+					return {
+						title: entry.querySelector('.menu-item-title')?.textContent.trim() ?? '',
+						withheld: entry.matches('.is-disabled'),
+						says: words === '' ? null : words,
+					};
+				});
+		}, ACTIONS_MENU);
+	}
+
+	async dismissActionsShown(): Promise<void> {
+		if (!(await browser.$(ACTIONS_MENU).isExisting())) {
+			throw new Error('No menu is open over the window to dismiss.');
+		}
+		await browser.keys('Escape');
+		await browser.waitUntil(async () => !(await browser.$(ACTIONS_MENU).isExisting()), {
+			timeout: CONTROL_TIMEOUT_MS,
+			timeoutMsg: 'The menu stayed open after the key that dismisses a menu.',
+		});
+	}
+
+	async takeActionOnQuickFilter(base: string, view: string, caption: string, action: QuickFilterAction): Promise<void> {
+		await this.openActionsOfQuickFilter(base, view, caption);
+		await click(
+			menuItem(QUICK_FILTER_ACTIONS[action]),
+			`The actions of the quick filter "${caption}" in the view "${view}" of the base "${base}" do not offer to ${action} it.`,
+		);
 	}
 
 	async askToSaveCopyOver(base: string, view: string): Promise<void> {

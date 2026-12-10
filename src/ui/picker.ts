@@ -2,6 +2,7 @@ import { FuzzySuggestModal, renderResults, setIcon, type App, type FuzzyMatch } 
 import type { ToggleHost } from '../bases/toolbar-host';
 import type { QuickFilterDefinition } from '../definitions/model';
 import type { Look } from './looks';
+import { showActions, type ViewAction } from './menu';
 
 /** What the control of the list is called, to assistive technology and to whoever rests the pointer on it. */
 const LIST_CONTROL_NAME = 'Quick filters';
@@ -30,6 +31,10 @@ export interface ListControl {
  * drawn, as `lookOf` tells it. A quick filter chosen from the list is reported, unless it is drawn
  * as disabled, and the list stays open: several can be chosen in one opening.
  *
+ * Each row has a button of its own, called "Actions for" and the caption, which shows what
+ * `actionsOf` gives for the quick filter in a menu. Pressing it chooses nothing, and the list
+ * stays open until one of the actions is taken: then it closes, and the action is taken.
+ *
  * The control shows how many of the quick filters are drawn as on, as a number beside its icon and
  * in what it is called, so that it stays in sight how many are narrowing the view when not every
  * toggle is. It counts the ones seen to narrow the view and no other, and shows no number for none.
@@ -42,6 +47,7 @@ export function drawListControl(
 	quickFilters: QuickFilterDefinition[],
 	lookOf: (quickFilter: QuickFilterDefinition) => Look,
 	onChoose: (quickFilter: QuickFilterDefinition) => void,
+	actionsOf: (quickFilter: QuickFilterDefinition) => ViewAction[],
 ): ListControl {
 	const held = host.controls.querySelector<HTMLElement>(`.${LIST_CONTROL_CLASS}`);
 	// The host may be in a window of its own, which has its own keyboard focus.
@@ -65,7 +71,7 @@ export function drawListControl(
 	// The list this control opened, while it is open.
 	let mine: QuickFilterList | null = null;
 	control.addEventListener('click', () => {
-		const list = new QuickFilterList(app, quickFilters, lookOf, onChoose);
+		const list = new QuickFilterList(app, quickFilters, lookOf, onChoose, actionsOf);
 		list.setCloseCallback(() => {
 			if (openList === list) {
 				openList = null;
@@ -108,6 +114,7 @@ class QuickFilterList extends FuzzySuggestModal<QuickFilterDefinition> {
 		private readonly quickFilters: QuickFilterDefinition[],
 		private readonly lookOf: (quickFilter: QuickFilterDefinition) => Look,
 		private readonly onChoose: (quickFilter: QuickFilterDefinition) => void,
+		private readonly actionsOf: (quickFilter: QuickFilterDefinition) => ViewAction[],
 	) {
 		super(app);
 		this.modalEl.addClass('quick-filters-list');
@@ -127,13 +134,45 @@ class QuickFilterList extends FuzzySuggestModal<QuickFilterDefinition> {
 	 * Draws the row of a quick filter the way Obsidian draws a row that holds more than a name: the
 	 * caption, with the letters that match what is typed marked, and beside it, in words, how the
 	 * quick filter stands: on, off, applying, or unavailable. Words, so that it is not told by colour alone.
+	 * After the words, the button of the actions of the quick filter.
 	 */
 	override renderSuggestion({ item, match }: FuzzyMatch<QuickFilterDefinition>, row: HTMLElement): void {
 		row.addClass('mod-complex', 'quick-filters-row');
 		renderResults(row.createDiv('suggestion-content').createDiv('suggestion-title'), item.caption, match);
-		row.createDiv('suggestion-aux').createSpan('quick-filters-row-state');
+		const beside = row.createDiv('suggestion-aux');
+		beside.createSpan('quick-filters-row-state');
+		const actions = beside.createEl('button', {
+			cls: ['clickable-icon', 'quick-filters-row-actions'],
+			attr: { 'aria-label': `Actions for ${item.caption}`, 'aria-haspopup': 'menu' },
+		});
+		setIcon(actions, 'more-horizontal');
+		actions.addEventListener('click', (event) => {
+			// Obsidian takes any click inside a row as a choice of the row: this one is not.
+			event.stopPropagation();
+			this.showActionsOf(item, actions);
+		});
 		this.rows.set(item, row);
 		this.showLook(item, row);
+	}
+
+	/**
+	 * Shows the actions of a quick filter in a menu under their button. The list stays as it is
+	 * behind the menu; when one of the actions is taken, the list closes first. A menu that goes
+	 * with no action taken leaves the keyboard where the list is searched.
+	 */
+	private showActionsOf(quickFilter: QuickFilterDefinition, button: HTMLElement): void {
+		let taken = false;
+		void showActions(this.actionsOf(quickFilter), button, {
+			taken: () => {
+				taken = true;
+				this.close();
+			},
+			hidden: () => {
+				if (!taken) {
+					this.inputEl.focus();
+				}
+			},
+		});
 	}
 
 	/**

@@ -437,10 +437,33 @@ describe('Changing a quick filter by editing a copy of it in the filter of a vie
 		await quickFilters.dismissNotices();
 	});
 
+	it('should show what can be done about a quick filter from its row of the list, switch nothing, and keep the list open', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('Row actions', {
+			quickFilters: [{ caption: 'Project', criteria: 'file.hasTag("project")' }],
+			views: [{ name: 'Everything', offers: [{ caption: 'Project', pinned: false }] }],
+		});
+		await bases.view('Row actions', 'Everything').shouldShow('Alpha', 'Beta');
+		await quickFilters.inView('Row actions', 'Everything').openList();
+
+		await quickFilters.inView('Row actions', 'Everything').openActionsOf('Project');
+
+		await quickFilters.actions.shouldOffer('Edit');
+		// Pressing the button of the actions is not choosing the quick filter, and neither is going back without an action.
+		await quickFilters.actions.dismiss();
+		await quickFilters.inView('Row actions', 'Everything').shouldFindInList('Project');
+		await quickFilters.inView('Row actions', 'Everything').shouldListAsOff('Project');
+		await bases.view('Row actions', 'Everything').shouldGoOnShowing('Alpha', 'Beta');
+		// The keyboard is back where the list is searched.
+		await quickFilters.inView('Row actions', 'Everything').searchListFor('pro');
+		await quickFilters.inView('Row actions', 'Everything').shouldFindInList('Project');
+	});
+
 	// AE15
 	expectedFailure(
 		'should give a quick filter the criteria its copy was changed to in the filter of a view, once the copy is saved over it',
-		'shows no actions for the quick filter "Project"',
+		'shows no button that saves a copy over the quick filter that is being edited',
 		async () => {
 			await notes.createTagged('Alpha', 'project');
 			await notes.createTagged('Beta', 'client');
