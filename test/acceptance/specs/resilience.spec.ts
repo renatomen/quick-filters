@@ -97,6 +97,26 @@ describe('A view quick filters cannot narrow', () => {
 		await quickFilters.inView('Without effect', 'Everything').shouldNotShowAsOn('Project');
 	});
 
+	it('should leave the toggle off and say that quick filters are unavailable when narrowing is applied and the notes it leaves do not reach the view', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('Not received', {
+			quickFilters: [project],
+			views: [{ name: 'Everything', offers: offeringProject }],
+		});
+		await bases.view('Not received', 'Everything').shouldShow('Alpha', 'Beta');
+		await places.tab('Not received').keepEveryNoteWhateverNarrowsIt();
+		await places.tab('Not received').watchForSignals();
+
+		await quickFilters.inView('Not received', 'Everything').switchOn('Project');
+
+		// The view has run again since the switch, and still shows both notes.
+		await places.tab('Not received').shouldHaveDrawn('Everything', 'Alpha', 'Beta');
+		await quickFilters.inView('Not received', 'Everything').shouldSayTheyAreUnavailable();
+		await quickFilters.inView('Not received', 'Everything').shouldShowAsDisabled('Project');
+		await quickFilters.inView('Not received', 'Everything').shouldNotShowAsOn('Project');
+	});
+
 	it('should apply the remembered switch once narrowing can be applied again', async () => {
 		await notes.createTagged('Alpha', 'project');
 		await notes.create('Beta');
