@@ -1,6 +1,6 @@
 import { Notice, parseYaml, stringifyYaml, type App, type TFile } from 'obsidian';
 import { filterOnOneLine, readViewFilter } from '../definitions/reader';
-import { captionTaken, savableOf, saveFilter, type Refusal } from '../definitions/writer';
+import { captionTaken, changeBase, savableOf, withFilterSaved, type Refusal } from '../definitions/writer';
 import { askCaption, askWhether, askWhich } from '../ui/prompts';
 
 /** What the action is called, in the menu of a view and on the dialog that asks for the caption. */
@@ -104,13 +104,8 @@ export async function saveFilterAsQuickFilter(app: App, baseFile: TFile, viewNam
 	if (taken !== undefined && !replace) {
 		return null;
 	}
-	const outcome = await saveFilter(app.vault, yaml, baseFile, {
-		view: viewName,
-		caption,
-		filter,
-		...(condition === null ? {} : { condition }),
-		...(replace ? { replace } : {}),
-	});
+	const request = { view: viewName, caption, filter, ...(condition === null ? {} : { condition }), ...(replace ? { replace } : {}) };
+	const outcome = await changeBase(app.vault, yaml, baseFile, (held) => withFilterSaved(held, request));
 	if ('refused' in outcome) {
 		new Notice(REFUSALS[outcome.refused]);
 		return null;

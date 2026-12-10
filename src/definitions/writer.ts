@@ -2,7 +2,7 @@ import type { TFile, Vault } from 'obsidian';
 import type { Criteria } from './model';
 
 /**
- * The one place a base is written from, and what an authoring action makes of a base.
+ * The one place a base is written from, and what each authoring action makes of a base.
  *
  * What is written is worked out from what the file holds at the moment it is written, parsed, and
  * from that alone: never from a view on screen, which quick filters may be narrowing. Nothing is
@@ -16,15 +16,26 @@ export interface Yaml {
 	stringify(value: unknown): string;
 }
 
+/** What a change makes of a base: the base as it is to be written, with whatever else the change has to tell. */
+export interface Changed {
+	base: unknown;
+}
+
 /**
- * Saves the filter of a view as a quick filter, in the file of its base: one reading of the file,
- * one change, one writing, with nothing else getting at the file in between. This is the only
- * writing of a base there is for it. The file is written only when the base it holds can be
- * changed as asked; refused, it is not touched. What comes back is what `withFilterSaved` made
- * of the base the file held.
+ * Changes the file of a base, for an authoring action: one reading of the file, one change, one
+ * writing, with nothing else getting at the file in between. This is the only writing of a base
+ * there is. What the change is, is said by `change`, one of the functions below: it is given the
+ * base the file holds at that moment, parsed, and answers with the base as it is to be written,
+ * or refuses. The file is written only when the change is made; refused, or unreadable, it is not
+ * touched. What comes back is what `change` answered.
  */
-export async function saveFilter(vault: Vault, yaml: Yaml, file: TFile, request: SaveRequest): Promise<Saved | { refused: Refusal }> {
-	let outcome = { refused: 'unreadable' } as Saved | { refused: Refusal };
+export async function changeBase<Made extends Changed, Reason extends string>(
+	vault: Vault,
+	yaml: Yaml,
+	file: TFile,
+	change: (base: unknown) => Made | { refused: Reason },
+): Promise<Made | { refused: Reason | 'unreadable' }> {
+	let outcome = { refused: 'unreadable' } as Made | { refused: Reason | 'unreadable' };
 	await vault.process(file, (text) => {
 		let base: unknown;
 		try {
@@ -33,7 +44,7 @@ export async function saveFilter(vault: Vault, yaml: Yaml, file: TFile, request:
 			// What cannot be read cannot be changed: handed back as it is, the file is not written.
 			return text;
 		}
-		outcome = withFilterSaved(base, request);
+		outcome = change(base);
 		return 'base' in outcome ? yaml.stringify(outcome.base) : text;
 	});
 	return outcome;
