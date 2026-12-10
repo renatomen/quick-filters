@@ -11,8 +11,8 @@ Flight recorder for the build of Bases Quick Filters. Dated, factual, short. Upd
 
 ## Working agreements (owner decisions, 2026-12-10)
 
-- Plan and research live on `main`. The build happens on `feat/bases-quick-filters`. Nothing is pushed; the repository has no remote. Creating one is the owner's step.
-- One increment (one numbered scenario, such as U3.2) per isolated commit. Small pull requests of a few increments (KTD13). Until a remote exists, a slice is a run of commits on the local branch.
+- Trunk-based development: every commit goes straight to `main`. No feature branches, no pull requests. (The owner first chose a feature branch, then small pull requests, then replaced both with trunk-based the same day.) Nothing is pushed; the repository has no remote. Creating one and pushing is the owner's step.
+- One increment (one numbered scenario, such as U3.2) per isolated commit (KTD13). `main` passes every gate after every commit.
 - Never land a whole unit at once. Build nothing before a scenario needs it.
 - A scenario too large for one small commit: land its specification as an expected failure, grow toward it in small commits, remove the marker when it passes. Never skip or deselect a specification.
 - Work autonomously until done. Stop only on a stop condition in the Goal Capsule, or on something only the owner can do.
@@ -31,9 +31,9 @@ Status values: todo, in progress, done (with commit), blocked.
 | Increment | Status | Commit | Note |
 |---|---|---|---|
 | Plan and research | done | `60f5a2c` | on `main` |
-| Plan review settled, re-cut into 125 increments | done | `5e26da2` | on `feat/bases-quick-filters` |
-| U1.1 plugin shell builds and lints | in progress | | build session started 2026-12-10 |
-| U1.2 walking skeleton: plugin loads | todo | | |
+| Plan review settled, re-cut into 125 increments | done | `5e26da2` | |
+| U1.1 plugin shell builds and lints | done | `9dfded0` | gates not yet re-run by the orchestrator |
+| U1.2 walking skeleton: plugin loads | in progress | | build session, started 2026-12-10 |
 | U1.3 base shows its notes | todo | | |
 | U1.4 unit-test command | todo | | |
 | U1.5 CI workflow | todo | | cannot be run locally |
@@ -50,6 +50,6 @@ One line each, newest last.
 
 ## Open items for the owner
 
-- Create a hosted remote when pull requests are wanted.
+- Create a hosted remote and push `main` when CI, the canary and releases are wanted.
 - Open question recorded in the plan: is a write-on-switch setting deferred or outside the product's identity.
 - A canary against early-access Obsidian needs a Catalyst account.

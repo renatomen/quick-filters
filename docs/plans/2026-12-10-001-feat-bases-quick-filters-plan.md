@@ -17,7 +17,7 @@ deepened: 2026-12-10
 - **Objective:** Ship a free, open-source Obsidian community plugin that lets a user narrow any Bases view with named, reusable quick filters, switched on and off in one action, without changing the base file.
 - **Authority:** The Product Contract governs behaviour. The Planning Contract governs how it is built. Where they conflict, the Product Contract wins and the conflict goes back to the repository owner.
 - **Smallest valuable version:** Toggles only. U3 to U7 already replace cloned views; everything after is layered on.
-- **Execution profile:** Small increments, in unit order. An increment is one numbered scenario: its specification, the one domain-language step and the one driver step it needs, and the least product code that makes it pass. Each increment is one isolated commit that leaves the plugin usable in a vault. Units only group increments; a unit is never built or landed as a whole. Pull requests are small slices of a few increments (KTD13).
+- **Execution profile:** Small increments, in unit order. An increment is one numbered scenario: its specification, the one domain-language step and the one driver step it needs, and the least product code that makes it pass. Each increment is one isolated commit that leaves the plugin usable in a vault. Units only group increments; a unit is never built or landed as a whole. Development is trunk-based: commits go straight to `main`, with no feature branches and no pull requests (KTD13).
 - **Stop conditions:** Stop and return to the owner, without falling back to file writes, if any of these holds.
   - U3 cannot narrow a view without writing the base file by either route in KTD1, under that decision's acceptance conditions.
   - U2 finds no technique that identifies the host note of an embedded base, or the block of a base written in a note, as KTD6 requires. The owner decides whether that surface ships without separate switch state or is dropped.
@@ -322,7 +322,7 @@ Unless an example says otherwise, the view offers the quick filters it names.
 - Bases drops YAML comments when it rewrites a base file, so definitions cannot rely on comments.
 - Renaming a property does not make a quick filter invalid in Bases; its criteria match nothing. R22 covers only criteria Bases rejects.
 - Renaming a view resets that view's switches on every device.
-- Pull requests need a hosted remote. The repository has none yet; the owner creates it. Until then each slice is a run of isolated commits on a local branch, ready to become a pull request unchanged.
+- The repository has no hosted remote yet. CI (U1.5), the canary and the release workflow run only once the owner creates one and pushes `main`; until then every gate runs locally.
 - A canary run against early-access releases needs a dedicated Catalyst account. The owner decides whether to provide one; without it, drift is reported only after a release is public.
 
 ---
@@ -345,7 +345,7 @@ Unless an example says otherwise, the view offers the quick filters it names.
 - KTD10. **A fast unit suite covers pure logic only.** Definition parsing, state keys, intersection, caption rules and filter composition run under Vitest. Nothing that depends on Bases is mocked.
 - KTD11. **The version matrix is the earliest supported and the latest public release, plus a daily canary.** Both are 1.15.1 at the start. The canary also runs the U2 characterization scenarios. Against public releases it reports internals drift within a day of a release becoming public. Warning ahead of users comes only from a run against early access.
 - KTD12. **Directory rules shape the scaffold from the first unit.** The id is `quick-filters` and the name is "Bases Quick Filters". There is no `innerHTML`, no inline style, no default hotkey, and the searchable list uses Obsidian's own suggest component.
-- KTD13. **Delivery is one scenario per commit and one small slice per pull request.** Each numbered scenario of a unit is an increment, such as U3.2. It is built on its own: write the specification, see it fail for the expected reason, add the one domain-language step and the one driver step it needs, add the least product code that passes, and commit. Nothing is built before a scenario needs it, so a unit's Files and Approach describe where the unit ends up, not what its first increment contains. A commit holds one increment and leaves every gate that exists passing. When one scenario is too large for a small commit, its specification lands first marked as an expected failure, and small commits grow the code until it passes and the marker is removed. A pull request is one slice: a unit with up to three increments is one pull request; a larger unit is split into its first increment alone, then the rest in order, at most three to a pull request. A pull request that passes roughly 300 changed lines, lockfiles and generated files aside, is split at an increment boundary. Pull requests target `main` from short-lived branches; when an earlier one is still open, the next branch starts from it and says which one it follows. Landing whole units was rejected because several units carry ten or more scenarios, which hides which scenario a change serves and makes review slow.
+- KTD13. **Delivery is trunk-based: one scenario per commit, straight to `main`.** Each numbered scenario of a unit is an increment, such as U3.2. It is built on its own: write the specification, see it fail for the expected reason, add the one domain-language step and the one driver step it needs, add the least product code that passes, and commit. Nothing is built before a scenario needs it, so a unit's Files and Approach describe where the unit ends up, not what its first increment contains. A commit holds one increment and leaves every gate that exists passing. When one scenario is too large for a small commit, its specification lands first marked as an expected failure, and small commits grow the code until it passes and the marker is removed. There are no feature branches and no pull requests: every commit goes to `main`, so `main` must pass every gate after every commit and stay usable in a vault. Unfinished behaviour is kept off users' paths by the expected-failure marker and by not wiring a control until its scenario passes, never by a long-lived branch. Landing whole units was rejected because several units carry ten or more scenarios, which hides which scenario a change serves. Pull requests were rejected by the owner in favour of the short integration loop acceptance-test-driven work depends on.
 
 ### High-Level Technical Design
 
@@ -992,14 +992,10 @@ A specification that is known to fail is marked as an expected failure, never sk
 **Per increment**
 
 - Its specification was written first and seen to fail for the expected reason, or, where an earlier increment already delivers the behaviour, seen to fail when that behaviour is deliberately disabled.
-- It is one commit that names its increment, holds nothing another increment needs first, and passes every gate in the Verification Contract that exists at that point.
+- It is one commit on `main` that names its increment, holds nothing another increment needs first, and passes every gate in the Verification Contract that exists at that point.
 - It adds no domain-language step, driver step or product code that its own scenario does not use.
+- It leaves no specification skipped or deselected; one still marked as an expected failure is named in the commit message.
 - The plugin remains usable in a vault after it.
-
-**Per pull request**
-
-- It is one slice under KTD13 and says which increments it holds.
-- It leaves no specification skipped or deselected; one still marked as an expected failure is named in the description.
 
 **Per unit**
 
