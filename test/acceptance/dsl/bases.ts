@@ -170,6 +170,14 @@ export const bases = {
 					);
 				});
 			},
+
+			/** The file of the base goes on defining these quick filters and no other, for as long as Bases could still write the base itself. */
+			async shouldGoOnDefiningQuickFilters(...definitions: QuickFilterDefinition[]): Promise<void> {
+				await steadily(async () => {
+					const stored = await obsidian.storedBase(name);
+					assert.deepEqual(stored.quickFilters, definitions, `The base "${name}" has stopped defining the expected quick filters`);
+				}, SAVE_WINDOW_MS);
+			},
 		};
 	},
 
@@ -361,6 +369,15 @@ export const bases = {
 						`Bases has not saved the filter of the view "${view}" of the base "${base}" asking for the tag "${newTag}"`,
 					);
 				});
+			},
+
+			/**
+			 * Changes, through Bases' own filter editor, the condition of the filter of the view that asks
+			 * for a tag to ask for another tag, and goes straight on, as a user does who does not wait:
+			 * Bases has the change, and has not written it to the file of the base yet.
+			 */
+			async changeTagAskedForThroughBasesAndGoStraightOn(tag: string, newTag: string): Promise<void> {
+				await obsidian.changeTagAskedForInViewFilter(base, view, tag, newTag);
 			},
 
 			/** The file of the base holds this as the filter the view has of its own, as the file writes a filter. */

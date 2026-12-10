@@ -4,6 +4,7 @@ import type { ViewHandle } from '../bases/locator';
 import type { SwitchStore } from '../state/switch-store';
 import type { Editing } from '../ui/editing';
 import type { ViewAction } from '../ui/menu';
+import type { BaseToChange } from './change';
 import { EDIT, editByCopy } from './edit';
 import { Edits } from './edits';
 import { NOT_WHILE_UNAVAILABLE, SAVE_FILTER, saveFilterAsQuickFilter, whyNothingToSave } from './save-as-quick-filter';
@@ -28,6 +29,12 @@ export interface Offering {
 	standing(): ViewState;
 }
 
+/** How long an action waits for Bases to write a change of its own to the file of a base, which it does about two seconds after the change. */
+const SETTLING_MS = 5000;
+
+/** How often it is looked whether Bases has written it, meanwhile. */
+const LOOK_AGAIN_MS = 100;
+
 /**
  * The authoring actions: what a user can do, from a view, that changes the file of its base. Each
  * action has the file written once, through the one writer, then keeps what this device remembers
@@ -49,7 +56,13 @@ export class Authoring {
 				title: SAVE_FILTER,
 				icon: 'filter',
 				// A filter saved where quick filters cannot narrow would stop narrowing the view at all.
-				withheld: async () => (offering.standing() === 'unavailable' ? NOT_WHILE_UNAVAILABLE : whyNothingToSave(this.around.app, baseFile, viewName)),
+				withheld: async () => {
+					if (offering.standing() === 'unavailable') {
+						return NOT_WHILE_UNAVAILABLE;
+					}
+					// While Bases holds a change it has not written, the file does not say what the view has to save: saving waits for it, and says then.
+					return this.unsavedIn(baseFile) ? null : whyNothingToSave(this.around.app, baseFile, viewName);
+				},
 				take: () => void this.saveFilter(offering),
 			},
 		];
@@ -85,7 +98,7 @@ export class Authoring {
 		if (overEdited && !edit) {
 			return;
 		}
-		const saved = await saveFilterAsQuickFilter(this.around.app, baseFile, viewName, edit);
+		const saved = await saveFilterAsQuickFilter(this.toChange(baseFile), viewName, edit);
 		if (saved === null) {
 			return;
 		}
@@ -103,13 +116,35 @@ export class Authoring {
 	 * view, in the file of the base, and the edit is remembered here, in memory, until it ends.
 	 */
 	private async edit({ baseFile, viewName }: Offering, caption: string): Promise<void> {
-		const edit = await editByCopy(this.around.app, baseFile, viewName, caption);
+		const edit = await editByCopy(this.toChange(baseFile), viewName, caption);
 		if (edit === null) {
 			return;
 		}
 		// By the path the base has now: it may have been renamed while its file was written.
 		this.edits.begin(baseFile.path, viewName, edit);
 		this.handOutViewsOf(baseFile);
+	}
+
+	/** The file of a base, as an action gets at it: read and written once Bases has written what it holds of the base. */
+	private toChange(file: TFile): BaseToChange {
+		return {
+			app: this.around.app,
+			file,
+			settled: async () => {
+				for (let waited = 0; this.unsavedIn(file); waited += LOOK_AGAIN_MS) {
+					if (waited >= SETTLING_MS) {
+						return false;
+					}
+					await new Promise((resolve) => window.setTimeout(resolve, LOOK_AGAIN_MS));
+				}
+				return true;
+			},
+		};
+	}
+
+	/** Whether Bases holds, in any live view of a base, a change of the base that it has not written to the file yet. */
+	private unsavedIn(baseFile: TFile): boolean {
+		return this.around.liveViews().some((live) => live.baseFile === baseFile && live.holdsUnsavedChange());
 	}
 
 	/**

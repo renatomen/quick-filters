@@ -3,7 +3,7 @@ import type { Criteria } from '../definitions/model';
 import type { Place } from '../state/place-key';
 import type { ViewState } from './capability';
 import { readCriteria } from './evaluator';
-import type { BasesController } from './internals';
+import type { BasesController, BasesTabView } from './internals';
 import { narrow, release } from './overlay';
 import { removeToggleHost, toggleHostOf, type ToggleHost } from './toolbar-host';
 
@@ -28,6 +28,12 @@ export interface ViewHandle {
 	 * narrow by something else.
 	 */
 	narrowBy(criteria: Criteria[], tell?: (state: ViewState) => void): void;
+	/**
+	 * Whether Bases holds a change of the base, made in the place, that it has not written to the
+	 * file yet: it writes one a moment after it is made. Until then the file does not hold what the
+	 * place shows, and what is written to the file meanwhile is written over.
+	 */
+	holdsUnsavedChange(): boolean;
 }
 
 /**
@@ -88,6 +94,7 @@ export class ViewLocator extends Component {
 					const { query } = controller;
 					narrow(controller, query ? criteria.map((one) => readCriteria(query, one)) : [], tell);
 				},
+				holdsUnsavedChange: () => holdsUnsavedChange(this.app, controller),
 			};
 			this.found.set(controller, {
 				view,
@@ -110,6 +117,18 @@ function baseTabControllers(app: App): BasesController[] {
 		// A base shown inside a note sits in an element Bases marks as an embed.
 		.filter((controller) => !controller.viewContainerEl.closest('.bases-embed'));
 }
+
+/** Whether the tab a controller runs holds a change of its base that it has not written to the file yet. */
+function holdsUnsavedChange(app: App, controller: BasesController): boolean {
+	return app.workspace.getLeavesOfType(BASE_TAB).some((leaf) => {
+		// A tab that has not been shown yet has no view of a base, and holds no change.
+		const view = leaf.view as unknown as BasesTabView;
+		return view.controller === controller && view.dirty === true;
+	});
+}
+
+/** What Obsidian calls the kind of tab that shows a base. */
+const BASE_TAB = 'bases';
 
 function isController(candidate: unknown): candidate is BasesController {
 	const controller = candidate as Partial<BasesController> | null | undefined;

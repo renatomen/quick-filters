@@ -2,7 +2,7 @@ import { Notice, parseYaml, type App, type TFile } from 'obsidian';
 import { filterOnOneLine, readViewFilter } from '../definitions/reader';
 import { captionTaken, savableOf, withFilterSaved, type Refusal } from '../definitions/writer';
 import { askCaption, askWhether, askWhich } from '../ui/prompts';
-import { change } from './change';
+import { change, read, WHY_NOT_CHANGED, type BaseToChange, type NotChanged } from './change';
 
 /** What the action is called, in the menu of a view and on the dialog that asks for the caption. */
 export const SAVE_FILTER = 'Save filter as quick filter';
@@ -20,14 +20,15 @@ const WHAT_TO_SAVE = 'Save which part of the filter?';
 const NO_CAPTION = 'A quick filter needs a caption.';
 
 /** What is said when nothing was saved, for each reason the file of the base was left as it is. */
-const REFUSALS: Record<Refusal, string> = {
+const REFUSALS: Record<Refusal | NotChanged, string> = {
 	'no-caption': 'Nothing was saved: a quick filter needs a caption.',
 	'view-gone': 'Nothing was saved: the base no longer has this view.',
 	'no-filter': 'Nothing was saved: this view has no filter of its own.',
 	'filter-changed': 'Nothing was saved: the filter of this view has changed. Try again.',
 	'caption-taken': 'Nothing was saved: the base already has a quick filter with this caption.',
 	'not-a-list': 'Nothing was saved: the quick filters in the file of this base are not written as a list.',
-	unreadable: 'Nothing was saved: the file of this base cannot be read.',
+	unreadable: `Nothing was saved: ${WHY_NOT_CHANGED.unreadable}`,
+	unsaved: `Nothing was saved: ${WHY_NOT_CHANGED.unsaved}`,
 };
 
 /** Why nothing is saved in a view where quick filters are unavailable: the quick filter made of its filter could not narrow it. */
@@ -84,16 +85,16 @@ export async function whyNothingToSave(app: App, baseFile: TFile, viewName: stri
  * was saved; with nothing when nothing was saved, because what asked was dismissed, or because the
  * base is no longer as it was read. Then the file is as it was, and why is said in a notice.
  */
-export async function saveFilterAsQuickFilter(app: App, baseFile: TFile, viewName: string, over?: Over): Promise<SavedAs | null> {
-	let base: unknown;
-	let filter: unknown;
-	try {
-		base = parseYaml(await app.vault.cachedRead(baseFile));
-		filter = readViewFilter(base, viewName);
-	} catch {
-		new Notice(REFUSALS.unreadable);
+export async function saveFilterAsQuickFilter(target: BaseToChange, viewName: string, over?: Over): Promise<SavedAs | null> {
+	const { app } = target;
+	// What is asked about is what the file holds once Bases has written what its own editor changed.
+	const held = await read(target);
+	if ('refused' in held) {
+		new Notice(REFUSALS[held.refused]);
 		return null;
 	}
+	const { base } = held;
+	const filter = readViewFilter(base, viewName);
 	const savable = savableOf(filter);
 	if (savable.length === 0) {
 		new Notice(REFUSALS['no-filter']);
@@ -139,7 +140,7 @@ export async function saveFilterAsQuickFilter(app: App, baseFile: TFile, viewNam
 		return null;
 	}
 	const request = { view: viewName, caption, filter, ...(condition === null ? {} : { condition }), ...(replace ? { replace } : {}) };
-	const outcome = await change(app, baseFile, (held) => withFilterSaved(held, request));
+	const outcome = await change(target, (now) => withFilterSaved(now, request));
 	if ('refused' in outcome) {
 		new Notice(REFUSALS[outcome.refused]);
 		return null;

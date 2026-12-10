@@ -488,4 +488,27 @@ describe('Changing a quick filter by editing a copy of it in the filter of a vie
 		await quickFilters.inView('Edited', 'Everything').switchOn('Project');
 		await bases.view('Edited', 'Everything').shouldShow('Beta');
 	});
+
+	it("should save the copy as Bases' own editor last changed it, when it is saved over straight after the change", async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.createTagged('Beta', 'client');
+		await notes.create('Delta');
+		await bases.create('Hurried', {
+			quickFilters: [{ caption: 'Project', criteria: 'file.hasTag("project")' }],
+			views: [{ name: 'Everything', offers: [{ caption: 'Project', pinned: true }] }],
+		});
+		await quickFilters.inView('Hurried', 'Everything').edit('Project');
+		await bases.view('Hurried', 'Everything').shouldShow('Alpha');
+
+		// Bases writes a change made in its editor to the file a moment later: a user is faster than that.
+		await bases.view('Hurried', 'Everything').changeTagAskedForThroughBasesAndGoStraightOn('project', 'client');
+		await quickFilters.inView('Hurried', 'Everything').saveCopyOver('Project');
+
+		await bases.base('Hurried').shouldDefineQuickFilters({ caption: 'Project', criteria: 'file.hasTag("client")' });
+		await bases.view('Hurried', 'Everything').shouldHaveNoFilterOfItsOwn();
+		await quickFilters.inView('Hurried', 'Everything').shouldShowAsOn('Project');
+		await bases.view('Hurried', 'Everything').shouldGoOnShowing('Beta');
+		// And Bases, which wrote its own change in between, does not put back what it held.
+		await bases.base('Hurried').shouldGoOnDefiningQuickFilters({ caption: 'Project', criteria: 'file.hasTag("client")' });
+	});
 });

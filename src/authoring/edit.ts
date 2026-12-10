@@ -1,6 +1,6 @@
-import { Notice, type App, type TFile } from 'obsidian';
+import { Notice } from 'obsidian';
 import { withCriteriaCopied } from '../definitions/writer';
-import { change } from './change';
+import { change, WHY_NOT_CHANGED, type BaseToChange } from './change';
 import type { Edit } from './edits';
 
 /** What the action that starts editing a quick filter is called, in the actions of its row. */
@@ -10,7 +10,8 @@ export const EDIT = 'Edit';
 const NOT_COPIED = {
 	'view-gone': 'Nothing was changed: the base no longer has this view.',
 	'not-defined': 'Nothing was changed: the base no longer defines this quick filter.',
-	unreadable: 'Nothing was changed: the file of this base cannot be read.',
+	unreadable: `Nothing was changed: ${WHY_NOT_CHANGED.unreadable}`,
+	unsaved: `Nothing was changed: ${WHY_NOT_CHANGED.unsaved}`,
 };
 
 /**
@@ -19,8 +20,8 @@ const NOT_COPIED = {
  * filter itself is not touched. Answers with the edit that is then in progress; with nothing when
  * the base could not be changed so, which is said in a notice.
  */
-export async function editByCopy(app: App, baseFile: TFile, viewName: string, caption: string): Promise<Edit | null> {
-	const outcome = await change(app, baseFile, (base) => withCriteriaCopied(base, { view: viewName, caption }));
+export async function editByCopy(base: BaseToChange, viewName: string, caption: string): Promise<Edit | null> {
+	const outcome = await change(base, (held) => withCriteriaCopied(held, { view: viewName, caption }));
 	if ('refused' in outcome) {
 		new Notice(NOT_COPIED[outcome.refused]);
 		return null;
