@@ -20,10 +20,11 @@ export interface ViewHandle {
 	 * Narrows the view to the notes that meet every one of the criteria, each written in Bases'
 	 * filter language, without changing the base. With no criteria the view shows all its notes again.
 	 *
-	 * `tell` is told how the view stands with this narrowing, once that is known: `available` once
-	 * the view has been seen to draw its notes with none among them that fails the criteria, and
-	 * `unavailable` when there is evidence that narrowing does not take effect in it; the view then
-	 * shows all its notes. Nothing is told after the view has been asked to narrow by something else.
+	 * From then on the view is pending. `tell` is told how it stands with this narrowing once that
+	 * is known: `available` once the view has been seen to draw its notes with none among them that
+	 * fails the criteria, and `unavailable` when there is evidence that narrowing does not take effect
+	 * in it; the view then shows all its notes. Nothing is told after the view has been asked to
+	 * narrow by something else.
 	 */
 	narrowBy(criteria: string[], tell?: (state: ViewState) => void): void;
 }

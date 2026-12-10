@@ -58,6 +58,14 @@ export const bases = {
 		await obsidian.closeBase(name);
 	},
 
+	/**
+	 * Opens the base in a new tab behind the tab in front, which stays in front: what Obsidian does
+	 * for a user who has it not go to the tabs they open. The base has not been on screen there yet.
+	 */
+	async openBehind(name: string): Promise<void> {
+		await obsidian.openBaseBehind(name);
+	},
+
 	/** Opens the base once more, in a pane beside what is on screen, which stays on screen. */
 	async openBeside(name: string): Promise<void> {
 		await obsidian.openBaseBeside(name);

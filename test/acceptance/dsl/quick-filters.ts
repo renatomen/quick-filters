@@ -21,6 +21,28 @@ export const quickFilters = {
 		await obsidian.switchOnQuickFilters();
 	},
 
+	/**
+	 * The quick filters of a base that is open in a tab behind another tab: what its toolbar holds,
+	 * drawn for the moment the tab is shown. The tab is left where it is.
+	 */
+	inTabBehind(base: string) {
+		return {
+			/**
+			 * The toggle of the quick filter is drawn as applying: its quick filter is switched on, and
+			 * the notes are not known to be narrowed by it yet. It is not drawn as on, and not as disabled.
+			 */
+			async shouldHoldAsApplying(caption: string): Promise<void> {
+				await eventually(async () => {
+					assert.deepEqual(
+						await obsidian.quickFilterDrawnBehind(base, caption),
+						{ on: false, applying: true, disabled: false },
+						`The tab of the base "${base}", behind another tab, does not hold the quick filter "${caption}" drawn as applying and nothing else`,
+					);
+				});
+			},
+		};
+	},
+
 	/** The quick filters a view of a base offers, where that view is on screen. */
 	inView(base: string, view: string) {
 		return {

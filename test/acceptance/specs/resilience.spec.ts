@@ -122,6 +122,53 @@ describe('A view quick filters cannot narrow', () => {
 	});
 });
 
+describe('A view Obsidian has not worked out yet', () => {
+	beforeEach(async () => {
+		await quickFilters.switchBackOn();
+		await vault.empty();
+		await devices.rememberNoSwitches();
+	});
+
+	const offeringProject = {
+		quickFilters: [{ caption: 'Project', criteria: 'file.hasTag("project")' }],
+		views: [{ name: 'Everything', offers: [{ caption: 'Project', pinned: true }] }],
+	};
+
+	it('should draw a remembered toggle as applying in a base opened behind another tab, and as on once that tab is shown', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('Behind', offeringProject);
+		await quickFilters.inView('Behind', 'Everything').switchOn('Project');
+		await quickFilters.inView('Behind', 'Everything').shouldShowAsOn('Project');
+		await bases.close('Behind');
+		await notes.open('Beta', 'reading');
+
+		await bases.openBehind('Behind');
+
+		await quickFilters.inTabBehind('Behind').shouldHoldAsApplying('Project');
+		await places.tab('Behind').bringToFront();
+		await bases.view('Behind', 'Everything').shouldShow('Alpha');
+		await quickFilters.inView('Behind', 'Everything').shouldShowAsOn('Project');
+	});
+
+	it('should show a remembered switch as on in a base restored behind another tab, once that tab is shown', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('Restored', offeringProject);
+		await quickFilters.inView('Restored', 'Everything').switchOn('Project');
+		await quickFilters.inView('Restored', 'Everything').shouldShowAsOn('Project');
+		await notes.open('Beta', 'reading');
+		await places.restoreTabsAsAtStartup();
+		// Until its tab is shown, Obsidian makes nothing of such a base: there is no toolbar to hold a toggle.
+		await places.tab('Restored').shouldHaveNoLiveView();
+
+		await places.tab('Restored').bringToFront();
+
+		await bases.view('Restored', 'Everything').shouldShow('Alpha');
+		await quickFilters.inView('Restored', 'Everything').shouldShowAsOn('Project');
+	});
+});
+
 describe('Switching quick filters off altogether', () => {
 	beforeEach(async () => {
 		await quickFilters.switchBackOn();

@@ -17,6 +17,7 @@ import type {
 	Place,
 	QuickFilterDefinition,
 	StoredBase,
+	ToggleDrawing,
 	ViewSignals,
 } from './obsidian-driver';
 
@@ -906,6 +907,39 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		return (await toggle.getAttribute('aria-disabled')) === 'true';
 	}
 
+	async quickFilterDrawnBehind(base: string, caption: string): Promise<ToggleDrawing> {
+		// In one step, and from the tab as it is: nothing is brought to the front.
+		const drawn = await browser.executeObsidian(
+			({ app, obsidian }, path, shownCaption) => {
+				const behind = app.workspace
+					.getLeavesOfType('bases')
+					.filter((leaf) => leaf.view instanceof obsidian.FileView && leaf.view.file?.path === path && !leaf.view.containerEl.isShown());
+				const [tab] = behind;
+				if (behind.length !== 1 || !tab) {
+					return `is open in ${behind.length} tabs that are behind another tab, not in one`;
+				}
+				const toggle = Array.from(tab.view.containerEl.querySelectorAll('.bases-header button.quick-filters-toggle')).find(
+					(button) => button.textContent.trim() === shownCaption,
+				);
+				if (!toggle) {
+					return `holds no toggle for the quick filter "${shownCaption}" in its tab behind another tab`;
+				}
+				// What a toggle says to assistive technology; how it looks follows from that.
+				return {
+					on: toggle.getAttribute('aria-pressed') === 'true',
+					applying: toggle.getAttribute('aria-busy') === 'true',
+					disabled: toggle.getAttribute('aria-disabled') === 'true',
+				};
+			},
+			basePath(base),
+			caption,
+		);
+		if (typeof drawn === 'string') {
+			throw new Error(`The base "${base}" ${drawn}.`);
+		}
+		return drawn;
+	}
+
 	async quickFilterShownAsOnInEachPaneOf(base: string, view: string, caption: string): Promise<boolean[]> {
 		const shownAsOn = await browser.executeObsidian(
 			({ app, obsidian }, path, viewName, shownCaption) =>
@@ -1089,6 +1123,29 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		const activePath = await browser.executeObsidian(({ app }) => app.workspace.getActiveFile()?.path);
 		if (activePath !== path) {
 			await obsidianPage.openFile(path);
+		}
+	}
+
+	async openBaseBehind(base: string): Promise<void> {
+		const opened = await browser.executeObsidian(async ({ app }, path) => {
+			const file = app.vault.getFileByPath(path);
+			if (!file) {
+				return false;
+			}
+			// Obsidian's setting "Always focus new tabs", switched off for the length of this step. With it
+			// off, a file a user opens in a new tab gets a tab behind the one in front, and is not gone to.
+			const settings = app.vault as unknown as { getConfig(key: string): unknown; setConfig(key: string, value: unknown): void };
+			const focusNewTabs = settings.getConfig('focusNewTab');
+			settings.setConfig('focusNewTab', false);
+			try {
+				await app.workspace.getLeaf('tab').openFile(file, { active: false });
+			} finally {
+				settings.setConfig('focusNewTab', focusNewTabs);
+			}
+			return true;
+		}, basePath(base));
+		if (!opened) {
+			throw new Error(`There is no base "${base}" to open.`);
 		}
 	}
 

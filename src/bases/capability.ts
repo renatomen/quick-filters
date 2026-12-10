@@ -1,18 +1,22 @@
 import type { BasesEntry, BasesResults } from './internals';
 
 /**
- * How a view stands with narrowing, as the rest of the plugin is told it. Nothing else about
+ * How a view stands with narrowing, as the rest of the plugin knows it. Nothing else about
  * Bases leaves this folder with it.
  *
+ * - `pending`: the view was asked to narrow, and Bases has not drawn it since. Nothing is known
+ *   yet: Bases draws a view in its own time, and a view in a tab behind another only once that tab
+ *   is shown. What the view shows is what Bases last drew. A view is pending from the moment it is
+ *   asked until it is told to be one of the other two.
  * - `available`: the view was seen to draw its notes with none among them that fails what it was
  *   asked to narrow by.
  * - `unavailable`: there is evidence that narrowing does not take effect in the view. The view
  *   shows all its notes, as Bases makes them.
  *
  * A view is told to be unavailable on evidence only, of one of the two kinds below. That Bases has
- * not drawn it yet is none.
+ * not drawn it yet is none: such a view stays pending.
  */
-export type ViewState = 'available' | 'unavailable';
+export type ViewState = 'pending' | 'available' | 'unavailable';
 
 /**
  * Puts a step where Bases takes the entries out of the results of a place, and tells whether it

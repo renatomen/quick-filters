@@ -74,10 +74,11 @@ export default class QuickFiltersPlugin extends Plugin {
 			const switchedOn = now ? this.switches.switchedOn(now, viewName) : [];
 			const narrowing = offered.filter(({ caption }) => switchedOn.includes(caption));
 			const captions = narrowing.map(({ caption }) => caption);
-			toggles.showSwitchedOn(captions, false);
+			// Asked to narrow, the view is pending until it is told how it stands.
+			toggles.show(captions, 'pending');
 			view.narrowBy(
 				narrowing.map(({ criteria }) => criteria),
-				(state) => (state === 'available' ? toggles.showSwitchedOn(captions, true) : toggles.showUnavailable()),
+				(state) => toggles.show(captions, state),
 			);
 		};
 		this.drawn.set(view, { viewName, narrowBySwitchedOn });

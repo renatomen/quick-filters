@@ -1,3 +1,4 @@
+import type { ViewState } from '../bases/capability';
 import type { ToggleHost } from '../bases/toolbar-host';
 import type { QuickFilterDefinition } from '../definitions/model';
 
@@ -7,19 +8,24 @@ const UNAVAILABLE = 'Quick filters are unavailable: this view cannot be narrowed
 /** The toggles of a view, as they are told what to show. */
 export interface Toggles {
 	/**
-	 * Shows which quick filters are switched on, by caption. A toggle whose quick filter is not among
-	 * them stops being shown as on at once. A toggle whose quick filter is among them is shown as on
-	 * only when the view is known to be `narrowed` by them; until then it stays as it is drawn. A view
-	 * known to be narrowed no longer says that quick filters are unavailable, and its toggles can be
-	 * switched again.
+	 * Shows which quick filters are switched on in the view, by caption, and how the view stands with
+	 * them. A toggle whose quick filter is not among them is drawn as off, however the view stands.
+	 * A toggle whose quick filter is among them is drawn by how the view stands:
+	 *
+	 * - `pending`: as applying, which is neither on nor off: its quick filter is switched on, and the
+	 *   notes on screen are not known to be narrowed by it. It can be switched, and tells assistive
+	 *   technology that it is busy and not pressed. A toggle already drawn as on stays so: the notes
+	 *   on screen were seen narrowed by its quick filter, and still are until the view draws again.
+	 * - `available`: as on. The view no longer says that quick filters are unavailable, and its
+	 *   toggles can be switched again.
+	 * - `unavailable`: as off and disabled, like every other toggle of the view: it stays where it
+	 *   is and can still be reached, and a click on it is not reported. The view says, in words that
+	 *   stay, that quick filters are unavailable in it.
+	 *
+	 * A view that says quick filters are unavailable goes on saying so, with its toggles as they
+	 * are, while it is pending: only being seen narrowed ends that.
 	 */
-	showSwitchedOn(switchedOn: string[], narrowed: boolean): void;
-	/**
-	 * Has the view say, in words that stay, that quick filters are unavailable in it. No toggle is
-	 * shown as on, and every toggle is disabled: it stays where it is and can still be reached, and
-	 * a click on it is not reported.
-	 */
-	showUnavailable(): void;
+	show(switchedOn: string[], state: ViewState): void;
 }
 
 /**
@@ -49,29 +55,31 @@ export function drawToggles(
 	});
 	let unavailable: HTMLElement | null = null;
 	return {
-		showSwitchedOn(switchedOn, narrowed) {
-			if (narrowed) {
+		show(switchedOn, state) {
+			if (state === 'available') {
 				unavailable?.remove();
 				unavailable = null;
+			} else if (state === 'unavailable') {
+				unavailable ??= host.words.createDiv({ cls: 'quick-filters-unavailable', text: UNAVAILABLE });
 			}
+			const disabled = unavailable !== null;
 			for (const { caption, toggle } of toggles) {
-				if (narrowed) {
-					toggle.removeAttribute('aria-disabled');
-				}
-				if (!switchedOn.includes(caption)) {
-					toggle.setAttribute('aria-pressed', 'false');
-				} else if (narrowed) {
-					toggle.setAttribute('aria-pressed', 'true');
-				}
-			}
-		},
-		showUnavailable() {
-			unavailable ??= host.words.createDiv({ cls: 'quick-filters-unavailable', text: UNAVAILABLE });
-			for (const { toggle } of toggles) {
-				toggle.setAttribute('aria-pressed', 'false');
+				const switched = !disabled && switchedOn.includes(caption);
+				const on = switched && (state === 'available' || toggle.getAttribute('aria-pressed') === 'true');
+				toggle.setAttribute('aria-pressed', String(on));
+				mark(toggle, 'aria-busy', switched && !on);
 				// Not the `disabled` of a button, which would take the toggle out of the reach of the keyboard.
-				toggle.setAttribute('aria-disabled', 'true');
+				mark(toggle, 'aria-disabled', disabled);
 			}
 		},
 	};
+}
+
+/** Has an element say that something holds of it, or say nothing about it. */
+function mark(element: HTMLElement, attribute: string, holds: boolean): void {
+	if (holds) {
+		element.setAttribute(attribute, 'true');
+	} else {
+		element.removeAttribute(attribute);
+	}
 }

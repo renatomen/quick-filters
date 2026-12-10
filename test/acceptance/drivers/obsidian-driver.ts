@@ -57,6 +57,16 @@ export interface OfferedQuickFilter {
 	pinned: boolean;
 }
 
+/** How the toggle of a quick filter is drawn. */
+export interface ToggleDrawing {
+	/** As switched on. */
+	on: boolean;
+	/** As applying: switched on, with the notes not known to be narrowed by it yet. */
+	applying: boolean;
+	/** As one that cannot be switched. */
+	disabled: boolean;
+}
+
 /** How a view lays out its notes. */
 export type Layout = 'table' | 'cards';
 
@@ -166,6 +176,12 @@ export interface ObsidianDriver {
 
 	/** Brings the tab of a base to the front, opening one when the base is not the file in front. */
 	openBase(base: string): Promise<void>;
+
+	/**
+	 * Opens a base in a new tab behind the tab in front, which stays in front, as Obsidian does for a
+	 * user who has it not go to new tabs.
+	 */
+	openBaseBehind(base: string): Promise<void>;
 
 	/** Opens a base once more, in a pane of its own beside what is on screen, which stays on screen. The new pane is in front. */
 	openBaseBeside(base: string): Promise<void>;
@@ -286,6 +302,12 @@ export interface ObsidianDriver {
 
 	/** Whether the toggle a view of a base shows for a quick filter is drawn as one that cannot be switched. */
 	quickFilterShownAsDisabled(base: string, view: string, caption: string): Promise<boolean>;
+
+	/**
+	 * How the toggle for a quick filter is drawn in the one tab of a base that is behind another tab:
+	 * as switched on, as applying, as one that cannot be switched. The tab is not brought to the front.
+	 */
+	quickFilterDrawnBehind(base: string, caption: string): Promise<ToggleDrawing>;
 
 	/**
 	 * Whether the toggle a view of a base shows for a quick filter is drawn as switched on, in each
