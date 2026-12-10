@@ -912,4 +912,54 @@ describe('Renaming a quick filter, deleting it, and choosing which views offer i
 		await quickFilters.shouldSayInANoticeThatNothingWasRenamed(/no longer defines this quick filter/i);
 		await base.shouldBeExactlyAsItWas();
 	});
+
+	it('should go on offering a renamed quick filter in every view that offered it, pinned or not as it was and in its place, and switched on wherever it was on', async () => {
+		await notes.create('Alpha', { tags: ['project'], priority: 'high' });
+		await notes.createTagged('Beta', 'project');
+		await notes.create('Gamma', { priority: 'high' });
+		await bases.create('Carried', {
+			quickFilters: [
+				{ caption: 'Project', criteria: 'file.hasTag("project")' },
+				{ caption: 'High', criteria: 'priority == "high"' },
+			],
+			views: [
+				{
+					name: 'Everything',
+					offers: [
+						{ caption: 'High', pinned: true },
+						{ caption: 'Project', pinned: true },
+					],
+				},
+				{
+					name: 'Mine',
+					offers: [
+						{ caption: 'Project', pinned: false },
+						{ caption: 'High', pinned: true },
+					],
+				},
+				{ name: 'Others', offers: [{ caption: 'High', pinned: false }] },
+			],
+		});
+		await quickFilters.inView('Carried', 'Everything').switchOn('Project');
+		await bases.view('Carried', 'Everything').shouldShow('Alpha', 'Beta');
+		await places.tab('Carried').switchTo('Mine');
+		await quickFilters.inView('Carried', 'Mine').openList();
+		await quickFilters.inView('Carried', 'Mine').chooseFromList('Project');
+		await quickFilters.dismissList();
+		await bases.view('Carried', 'Mine').shouldShow('Alpha', 'Beta');
+		await places.tab('Carried').switchTo('Everything');
+
+		await quickFilters.inView('Carried', 'Everything').rename('Project', 'Projects');
+
+		await quickFilters.inView('Carried', 'Everything').shouldShowAsOn('Projects');
+		await bases.view('Carried', 'Everything').shouldOffer({ caption: 'High', pinned: true }, { caption: 'Projects', pinned: true });
+		await bases.view('Carried', 'Mine').shouldOffer({ caption: 'Projects', pinned: false }, { caption: 'High', pinned: true });
+		await bases.view('Carried', 'Others').shouldOffer({ caption: 'High', pinned: false });
+		// The view that was not on screen when the quick filter was renamed has it on as well.
+		await places.tab('Carried').switchTo('Mine');
+		await quickFilters.inView('Carried', 'Mine').shouldShowAsOn('Projects');
+		await bases.view('Carried', 'Mine').shouldShow('Alpha', 'Beta');
+		// Not pinned there, it has a toggle for as long as it is on, after the pinned one.
+		await quickFilters.inView('Carried', 'Mine').shouldShowTogglesFor('High', 'Projects');
+	});
 });
