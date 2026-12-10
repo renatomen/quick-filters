@@ -450,6 +450,21 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		return noteNames(shownFiles);
 	}
 
+	async openNoteListedIn(base: string, view: string, note: string): Promise<void> {
+		await this.showView(base, view);
+		// A click on the link of a note opens the note in the same tab.
+		await click(
+			`${ACTIVE_TAB} .bases-view[data-view-name=${JSON.stringify(view)}] .bases-tbody .bases-tr ` +
+				`[data-property="file.name"] .internal-link[data-href=${JSON.stringify(notePath(note))}]`,
+			`The view "${view}" of the base "${base}" lists no note "${note}" to open.`,
+		);
+	}
+
+	async goBackInTab(): Promise<void> {
+		// The first of the two buttons in the header of a tab goes back; labels follow the system language.
+		await click(`${ACTIVE_TAB} .view-header-nav-buttons > button:first-child`, 'The tab in front has no way back.');
+	}
+
 	async notesMeeting(base: string, view: string, criteria: string): Promise<string[]> {
 		await this.openBase(base);
 
@@ -608,6 +623,15 @@ export class WdioObsidianDriver implements ObsidianDriver {
 	async switchOnQuickFilter(base: string, view: string, caption: string): Promise<void> {
 		await this.showView(base, view);
 		await click(toggleOf(caption), `The view "${view}" of the base "${base}" shows no toggle for the quick filter "${caption}".`);
+	}
+
+	async togglesShownIn(base: string, view: string): Promise<string[]> {
+		await this.showView(base, view);
+		// In one step, so a redraw cannot be caught half way.
+		return browser.execute(
+			(selector) => Array.from(document.querySelectorAll(selector)).map((toggle) => toggle.textContent.trim()),
+			`${ACTIVE_TAB} .bases-header button.quick-filters-toggle`,
+		);
 	}
 
 	async quickFilterShownAsOn(base: string, view: string, caption: string): Promise<boolean> {

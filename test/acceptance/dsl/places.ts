@@ -78,6 +78,11 @@ export const places = {
 		await obsidian.restoreTabs();
 	},
 
+	/** Goes back to what the tab in front showed before, the way a user does with the tab's back button. */
+	async goBackInTabInFront(): Promise<void> {
+		await obsidian.goBackInTab();
+	},
+
 	tab(base: string) {
 		return {
 			...at({ base }, `The tab of the base "${base}"`),

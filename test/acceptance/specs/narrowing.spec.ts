@@ -52,4 +52,36 @@ describe('Narrowing a view with quick filters', () => {
 		await places.tab('Overridden').shouldHaveDrawn('Everything', 'Alpha', 'Beta');
 		await quickFilters.inView('Overridden', 'Everything').shouldNotShowAsOn('Project');
 	});
+
+	describe('the toggles of a view', () => {
+		const offeringProject = {
+			quickFilters: [{ caption: 'Project', criteria: 'file.hasTag("project")' }],
+			views: [{ name: 'Everything', offers: [{ caption: 'Project', pinned: true }] }],
+		};
+
+		it('should still be shown after the layout of the view is changed through Bases', async () => {
+			await bases.create('Restyled', offeringProject);
+			await bases.open('Restyled');
+			await quickFilters.inView('Restyled', 'Everything').shouldShowTogglesFor('Project');
+
+			await bases.view('Restyled', 'Everything').changeLayoutTo('cards');
+
+			await quickFilters.inView('Restyled', 'Everything').shouldShowTogglesFor('Project');
+		});
+
+		it('should be shown again after the tab of the base showed a note and went back to the base', async () => {
+			await notes.createTagged('Alpha', 'project');
+			await bases.create('Revisited', offeringProject);
+			await bases.open('Revisited');
+			await quickFilters.inView('Revisited', 'Everything').shouldShowTogglesFor('Project');
+
+			// Bases builds the toolbar of a tab anew when the tab comes back to a base.
+			await bases.view('Revisited', 'Everything').openListedNote('Alpha');
+			await places.tab('Revisited').shouldHaveNoLiveView();
+			await places.goBackInTabInFront();
+			await places.tab('Revisited').shouldHaveLiveView('Everything');
+
+			await quickFilters.inView('Revisited', 'Everything').shouldShowTogglesFor('Project');
+		});
+	});
 });

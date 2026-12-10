@@ -21,6 +21,17 @@ export const quickFilters = {
 				await obsidian.switchOnQuickFilter(base, view, caption);
 			},
 
+			/** The view shows a toggle for each of the quick filters, in this order, and for no other. */
+			async shouldShowTogglesFor(...captions: string[]): Promise<void> {
+				await eventually(async () => {
+					assert.deepEqual(
+						await obsidian.togglesShownIn(base, view),
+						captions,
+						`The view "${view}" of the base "${base}" does not show the expected toggles`,
+					);
+				});
+			},
+
 			/** The toggle of the quick filter is drawn as switched on. */
 			async shouldShowAsOn(caption: string): Promise<void> {
 				await eventually(async () => {

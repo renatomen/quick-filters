@@ -141,6 +141,12 @@ export interface ObsidianDriver {
 	 */
 	writeBase(name: string, base: BaseDescription): Promise<void>;
 
+	/** Opens a note a view of a base lists, by its link in the view: the note takes the place of the base in its tab. */
+	openNoteListedIn(base: string, view: string, note: string): Promise<void>;
+
+	/** Goes back to what the tab in front showed before, the way a user does with the tab's back button. */
+	goBackInTab(): Promise<void>;
+
 	/** The names of the notes a view of a base shows right now. */
 	notesShownIn(base: string, view: string): Promise<string[]>;
 
@@ -176,6 +182,9 @@ export interface ObsidianDriver {
 
 	/** Switches a quick filter on in a view of a base, with the toggle the view shows for it. */
 	switchOnQuickFilter(base: string, view: string, caption: string): Promise<void>;
+
+	/** The captions of the quick filters a view of a base shows a toggle for, in the order shown. */
+	togglesShownIn(base: string, view: string): Promise<string[]>;
 
 	/** Whether the toggle a view of a base shows for a quick filter is drawn as switched on. */
 	quickFilterShownAsOn(base: string, view: string, caption: string): Promise<boolean>;

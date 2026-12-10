@@ -85,6 +85,11 @@ export const bases = {
 				});
 			},
 
+			/** Opens a note the view lists, by its link there: the note takes the place of the base in its tab. */
+			async openListedNote(note: string): Promise<void> {
+				await obsidian.openNoteListedIn(base, view, note);
+			},
+
 			/** Criteria as a quick filter would hold them, judged by Bases itself against the notes the open view holds. */
 			criteria(criteria: string) {
 				return {
