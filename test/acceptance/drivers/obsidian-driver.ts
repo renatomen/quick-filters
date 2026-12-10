@@ -146,6 +146,9 @@ export interface ObsidianDriver {
 	/** Brings the tab of a base to the front, opening one when the base is not the file in front. */
 	openBase(base: string): Promise<void>;
 
+	/** Opens a base once more, in a pane of its own beside what is on screen, which stays on screen. The new pane is in front. */
+	openBaseBeside(base: string): Promise<void>;
+
 	/**
 	 * Restores the open tabs the way Obsidian does when it starts: only the tab in front
 	 * of each group is loaded, the others wait until they are shown.
@@ -181,6 +184,12 @@ export interface ObsidianDriver {
 
 	/** The names of the notes a view of a base shows right now. */
 	notesShownIn(base: string, view: string): Promise<string[]>;
+
+	/**
+	 * The names of the notes a view of a base shows right now in each pane the base is open in:
+	 * one list for each pane. Every pane is read as it is, none is brought to the front.
+	 */
+	notesShownInEachPaneOf(base: string, view: string): Promise<string[][]>;
 
 	/** The groups a view of a base shows its notes in right now, each by the value its notes share. */
 	groupsShownIn(base: string, view: string): Promise<string[]>;
@@ -241,6 +250,12 @@ export interface ObsidianDriver {
 
 	/** Whether the toggle a view of a base shows for a quick filter is drawn as switched on. */
 	quickFilterShownAsOn(base: string, view: string, caption: string): Promise<boolean>;
+
+	/**
+	 * Whether the toggle a view of a base shows for a quick filter is drawn as switched on, in each
+	 * pane the base is open in: one answer for each pane. None is brought to the front.
+	 */
+	quickFilterShownAsOnInEachPaneOf(base: string, view: string, caption: string): Promise<boolean[]>;
 
 	/**
 	 * Has something other than quick filters decide which notes the base on screen at a place shows,

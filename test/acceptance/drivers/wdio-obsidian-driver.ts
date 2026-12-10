@@ -569,6 +569,34 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		return noteNames(shownFiles);
 	}
 
+	async notesShownInEachPaneOf(base: string, view: string): Promise<string[][]> {
+		// All panes are read in one step, so that they are compared as they are at one moment.
+		const shownFiles = await browser.executeObsidian(
+			({ app, obsidian }, path, viewName) =>
+				app.workspace
+					.getLeavesOfType('bases')
+					.filter((leaf) => leaf.view instanceof obsidian.FileView && leaf.view.file?.path === path)
+					.map((leaf) => {
+						const viewEl = Array.from(leaf.view.containerEl.querySelectorAll<HTMLElement>('.bases-view')).find(
+							(el) => el.dataset.viewName === viewName,
+						);
+						return viewEl
+							? Array.from(viewEl.querySelectorAll('.bases-tbody .bases-tr')).map(
+									(row) => row.querySelector('[data-property="file.name"] .internal-link')?.getAttribute('data-href') ?? '',
+								)
+							: null;
+					}),
+			basePath(base),
+			view,
+		);
+		return shownFiles.map((files) => {
+			if (files === null) {
+				throw new Error(`The view "${view}" is not on screen in every pane the base "${base}" is open in.`);
+			}
+			return noteNames(files);
+		});
+	}
+
 	async groupsShownIn(base: string, view: string): Promise<string[]> {
 		await this.showView(base, view);
 		// Each group of a table starts with a heading that holds the grouped property and the value of the group.
@@ -827,6 +855,36 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		return (await toggle.getAttribute('aria-pressed')) === 'true';
 	}
 
+	async quickFilterShownAsOnInEachPaneOf(base: string, view: string, caption: string): Promise<boolean[]> {
+		const shownAsOn = await browser.executeObsidian(
+			({ app, obsidian }, path, viewName, shownCaption) =>
+				app.workspace
+					.getLeavesOfType('bases')
+					.filter((leaf) => leaf.view instanceof obsidian.FileView && leaf.view.file?.path === path)
+					.map((leaf) => {
+						const pane = leaf.view.containerEl;
+						const showsView = Array.from(pane.querySelectorAll<HTMLElement>('.bases-view')).some(
+							(el) => el.dataset.viewName === viewName,
+						);
+						const toggle = Array.from(pane.querySelectorAll('.bases-header button.quick-filters-toggle')).find(
+							(button) => button.textContent.trim() === shownCaption,
+						);
+						return showsView && toggle ? toggle.getAttribute('aria-pressed') === 'true' : null;
+					}),
+			basePath(base),
+			view,
+			caption,
+		);
+		return shownAsOn.map((on) => {
+			if (on === null) {
+				throw new Error(
+					`The view "${view}" does not show a toggle for the quick filter "${caption}" in every pane the base "${base}" is open in.`,
+				);
+			}
+			return on;
+		});
+	}
+
 	async keepEveryNoteAt(place: Place): Promise<void> {
 		const found = await this.onScreenAt(place);
 		await browser.execute((position) => {
@@ -849,6 +907,23 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		const activePath = await browser.executeObsidian(({ app }) => app.workspace.getActiveFile()?.path);
 		if (activePath !== path) {
 			await obsidianPage.openFile(path);
+		}
+	}
+
+	async openBaseBeside(base: string): Promise<void> {
+		const opened = await browser.executeObsidian(async ({ app }, path) => {
+			const file = app.vault.getFileByPath(path);
+			if (!file) {
+				return false;
+			}
+			// A split: what is on screen stays where it is, and the base gets a pane of its own next to it.
+			const leaf = app.workspace.getLeaf('split');
+			await leaf.openFile(file);
+			app.workspace.setActiveLeaf(leaf, { focus: true });
+			return true;
+		}, basePath(base));
+		if (!opened) {
+			throw new Error(`There is no base "${base}" to open.`);
 		}
 	}
 

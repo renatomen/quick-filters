@@ -53,4 +53,21 @@ describe('The quick filters that are switched on in a view', () => {
 		await bases.view('There and back', 'First').shouldShow('Alpha');
 		await quickFilters.inView('There and back', 'First').shouldShowAsOn('Project');
 	});
+
+	it('should show the same switches for a view in both panes its base is open in', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('Twice', {
+			quickFilters: [project],
+			views: [{ name: 'Everything', offers: offeringProject }],
+		});
+		await bases.open('Twice');
+		await bases.openBeside('Twice');
+		await bases.view('Twice', 'Everything').shouldShowInBothPanes('Alpha', 'Beta');
+
+		await quickFilters.inView('Twice', 'Everything').switchOn('Project');
+
+		await bases.view('Twice', 'Everything').shouldShowInBothPanes('Alpha');
+		await quickFilters.inView('Twice', 'Everything').shouldShowAsOnInBothPanes('Project');
+	});
 });

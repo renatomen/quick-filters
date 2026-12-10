@@ -47,6 +47,17 @@ export const quickFilters = {
 				});
 			},
 
+			/** The base is open in two panes, and the toggle of the quick filter is drawn as switched on in the one and in the other. */
+			async shouldShowAsOnInBothPanes(caption: string): Promise<void> {
+				await eventually(async () => {
+					assert.deepEqual(
+						await obsidian.quickFilterShownAsOnInEachPaneOf(base, view, caption),
+						[true, true],
+						`The view "${view}" of the base "${base}" does not show the quick filter "${caption}" as on in both panes`,
+					);
+				});
+			},
+
 			/** The toggle of the quick filter is there, and is not drawn as switched on. */
 			async shouldNotShowAsOn(caption: string): Promise<void> {
 				await eventually(async () => {

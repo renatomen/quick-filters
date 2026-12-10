@@ -47,6 +47,11 @@ export const bases = {
 		await obsidian.openBase(name);
 	},
 
+	/** Opens the base once more, in a pane beside what is on screen, which stays on screen. */
+	async openBeside(name: string): Promise<void> {
+		await obsidian.openBaseBeside(name);
+	},
+
 	/** A base as its file holds it. */
 	base(name: string) {
 		return {
@@ -102,6 +107,19 @@ export const bases = {
 
 	view(base: string, view: string) {
 		return {
+			/** The base is open in two panes, and the view shows these notes in the one and in the other. */
+			async shouldShowInBothPanes(...notes: string[]): Promise<void> {
+				const expected = [...notes].sort();
+				await eventually(async () => {
+					const shown = await obsidian.notesShownInEachPaneOf(base, view);
+					assert.deepEqual(
+						shown.map((inOnePane) => [...inOnePane].sort()),
+						[expected, expected],
+						`The view "${view}" of the base "${base}" does not show the expected notes in both panes`,
+					);
+				});
+			},
+
 			async shouldShow(...notes: string[]): Promise<void> {
 				await eventually(async () => {
 					const shown = await obsidian.notesShownIn(base, view);

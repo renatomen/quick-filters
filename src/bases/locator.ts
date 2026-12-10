@@ -31,8 +31,8 @@ export interface ViewHandle {
  * when the base is found, and again each time its tab shows another view, another base, or none.
  */
 export class ViewLocator extends Component {
-	/** The places found so far, each with its subscription to changes of view. */
-	private readonly found = new WeakMap<BasesController, EventRef>();
+	/** The places found so far, each with its view handle and its subscription to changes of view. */
+	private readonly found = new WeakMap<BasesController, { view: ViewHandle; subscription: EventRef }>();
 
 	constructor(
 		private readonly app: App,
@@ -46,9 +46,14 @@ export class ViewLocator extends Component {
 		this.registerEvent(this.app.workspace.on('layout-change', () => this.locate()));
 	}
 
+	/** The view handles of the places that are live right now; one that was closed is no longer among them. */
+	liveViews(): ViewHandle[] {
+		return baseTabControllers(this.app).flatMap((controller) => this.found.get(controller)?.view ?? []);
+	}
+
 	onunload(): void {
 		for (const controller of baseTabControllers(this.app)) {
-			const subscription = this.found.get(controller);
+			const subscription = this.found.get(controller)?.subscription;
 			if (subscription) {
 				controller.events.offref(subscription);
 				this.found.delete(controller);
@@ -80,10 +85,10 @@ export class ViewLocator extends Component {
 					narrow(controller, query ? criteria.map((one) => readCriteria(query, one)) : [], whenNarrowed);
 				},
 			};
-			this.found.set(
-				controller,
-				controller.events.on('view-changed', () => this.onView(view)),
-			);
+			this.found.set(controller, {
+				view,
+				subscription: controller.events.on('view-changed', () => this.onView(view)),
+			});
 			this.onView(view);
 		}
 	}
