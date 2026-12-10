@@ -48,8 +48,14 @@ U1 verified by a second run on 2026-12-10 at `51fd367`: lint, unit, build and ac
 | U2.6 controller, host note and block position found for tab, embed, written base | done | `a90b91f` | five specifications; no stop condition; `dsl/places.ts` added |
 | U2.7 a background tab not shown yet is found once shown | done | `e630d51` | tabs restored by loading the layout again, not by a restart |
 | U2.8 render-completed and view-changed signals for tab, embed, written base | done | `81e9915` | three specifications; no event for render completed, a wrapped view method serves |
-| U2.9 evaluator tells unreadable, failing and sound criteria apart | done | see git log | three specifications; unreadable is told at reading, an unknown function only when a note is judged |
-| U3.1 to U3.10 narrow a view | todo | | feasibility proof; see U3 execution note |
+| U2.9 evaluator tells unreadable, failing and sound criteria apart | done | `e27b1d9` | three specifications; unreadable is told at reading, an unknown function only when a note is judged |
+U2 verified by a second run on 2026-12-11 at `e27b1d9`: lint and unit exit 0; 25 specifications pass on Obsidian 1.15.1 (2 smoke, 23 characterization); nothing under `src/` changed; no specification or domain-language file names a tool or an internal.
+
+| Increment | Status | Commit | Note |
+|---|---|---|---|
+| U3.1 to U3.3 narrow a view: AE1 plus the reader | in progress | | build session started 2026-12-11; U3.1 lands first as an expected failure; feasibility gate and first stop condition |
+| U3.4 to U3.7 confirmation, redraw, byte comparison, phone size | todo | | starts after U3.1 passes |
+| U3.8 to U3.10 alternative-route conditions | todo | | only if the alternative route of KTD1 is used |
 
 Later units are added to this table when they start.
 
