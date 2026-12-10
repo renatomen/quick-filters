@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { browser } from '@wdio/globals';
 import type { MarkdownView, TFile } from 'obsidian';
 import { obsidianPage } from 'wdio-obsidian-service';
@@ -10,8 +11,10 @@ import type {
 	NoteProperties,
 	ObsidianDriver,
 	OfferedQuickFilter,
+	Place,
 	QuickFilterDefinition,
 	StoredBase,
+	ViewSignals,
 } from './obsidian-driver';
 
 /** The plugin id from manifest.json. */
@@ -56,7 +59,27 @@ interface BasesController {
 	viewContainerEl: HTMLElement;
 	/** The step that applies the search box, before sorting. */
 	applySearchQuery: unknown;
+	/** The toolbar of the place, with the button that lists the views. */
+	viewHeaderEl: HTMLElement;
+	/** Tells with "view-changed" that the place shows another view. */
+	events: { on(name: 'view-changed', callback: () => void): unknown };
+	/**
+	 * The view on screen, replaced by a new object when the layout changes. Each time Bases has
+	 * worked out the notes to show, it sets `data` and calls `onDataUpdated`, which draws them.
+	 */
+	view: { data: { data: { file: TFile }[] }; onDataUpdated: (...rest: unknown[]) => unknown } | null;
 }
+
+/** What the page keeps for this driver between two steps. */
+interface PageMemory {
+	/** The controllers the latest search for live views found, in the order it reported them. */
+	basesFound?: BasesController[];
+	/** What each watched controller has signalled; the files a view held are kept by path. */
+	basesSignals?: WeakMap<BasesController, { drawn: { view: string; files: string[] }[]; changedTo: string[] }>;
+}
+
+/** A live view as the search in the page reports it, with the position of its controller in the page's memory. */
+type FoundView = LiveView & { found: number };
 
 /** The undocumented parts of a note's tab used to tell where in the note a base sits. */
 interface NoteViewInternals {
@@ -179,6 +202,96 @@ export class WdioObsidianDriver implements ObsidianDriver {
 	}
 
 	async liveViews(): Promise<LiveView[]> {
+		return (await this.findLiveViews()).map(({ place, view, noteMode, onScreen }) => ({
+			place,
+			view,
+			onScreen,
+			...(noteMode ? { noteMode } : {}),
+		}));
+	}
+
+	async watchSignals(place: Place): Promise<void> {
+		const found = await this.onScreenAt(place);
+		await browser.execute((position) => {
+			const memory = window as unknown as PageMemory;
+			const controller = memory.basesFound?.[position];
+			if (!controller) {
+				return;
+			}
+			const signals: { drawn: { view: string; files: string[] }[]; changedTo: string[] } = { drawn: [], changedTo: [] };
+			(memory.basesSignals ??= new WeakMap()).set(controller, signals);
+
+			// Drawing completed: the step of the view that Bases calls with new data has returned.
+			// It is wrapped on the view object itself, so no other place is touched.
+			const watched = new WeakSet<object>();
+			const watchDrawing = () => {
+				const view = controller.view;
+				if (!view || watched.has(view)) {
+					return;
+				}
+				watched.add(view);
+				const draw = view.onDataUpdated;
+				view.onDataUpdated = function (this: typeof view, ...rest: unknown[]) {
+					const result = draw.apply(this, rest);
+					signals.drawn.push({ view: controller.viewName, files: this.data.data.map((entry) => entry.file.path) });
+					return result;
+				};
+			};
+			// View changed: an event of the controller. A change of layout brings a new view object to watch.
+			controller.events.on('view-changed', () => {
+				signals.changedTo.push(controller.viewName);
+				watchDrawing();
+			});
+			watchDrawing();
+		}, found);
+	}
+
+	async signalsOf(place: Place): Promise<ViewSignals> {
+		const found = await this.onScreenAt(place);
+		const signals = await browser.execute((position) => {
+			const memory = window as unknown as PageMemory;
+			const controller = memory.basesFound?.[position];
+			return (controller && memory.basesSignals?.get(controller)) ?? null;
+		}, found);
+		if (signals === null) {
+			throw new Error(`${describePlace(place)} is not being watched for signals.`);
+		}
+		return {
+			drawn: signals.drawn.map(({ view, files }) => ({ view, notes: noteNames(files).sort() })),
+			changedTo: signals.changedTo,
+		};
+	}
+
+	async switchView(place: Place, view: string): Promise<void> {
+		const where = describePlace(place);
+		const found = await this.onScreenAt(place);
+		// Bases' own controls: the Views button in the toolbar of the place, then the row of the view.
+		const viewsButton = await browser.execute((position) => {
+			const toolbar = (window as unknown as PageMemory).basesFound?.[position]?.viewHeaderEl;
+			return toolbar?.querySelector<HTMLElement>('.bases-toolbar-views-menu .text-icon-button') ?? null;
+		}, found);
+		if (viewsButton === null) {
+			throw new Error(`${where} has no list of views.`);
+		}
+		const control = browser.$(viewsButton);
+		await control.waitForClickable({ timeout: CONTROL_TIMEOUT_MS, timeoutMsg: `The list of views of ${where} cannot be opened.` });
+		await control.click();
+		await click(rowOfView(view), `${where} has no view "${view}" to change to.`);
+		await closeMenus();
+	}
+
+	/** The position, in the page's memory, of the controller of the one base on screen at a place. */
+	private async onScreenAt(place: Place): Promise<number> {
+		const onScreen = (await this.findLiveViews()).filter((candidate) => candidate.onScreen && isDeepStrictEqual(candidate.place, place));
+		const [only] = onScreen;
+		if (onScreen.length !== 1 || !only) {
+			throw new Error(`${describePlace(place)} has ${onScreen.length} live views on screen, not one.`);
+		}
+		return only.found;
+	}
+
+	/** Finds every live view, and leaves its controller in the page's memory for the step that asked. */
+	private async findLiveViews(): Promise<FoundView[]> {
 		const found = await browser.executeObsidian(({ app, obsidian }) => {
 			// The one discovery technique, for tabs, embeds and bases written in notes alike: every
 			// controller listens for changes of the vault's settings, and the vault keeps each
@@ -203,7 +316,10 @@ export class WdioObsidianDriver implements ObsidianDriver {
 			// The first line of a base written in a note, also inside a quote or a list item.
 			const startOfWrittenBase = /^[\s>]*(?:[-*+]\s+|\d+[.)]\s+)?(?:`{3,}|~{3,})\s*base\s*$/;
 
+			const controllers: BasesController[] = [];
+			(window as unknown as PageMemory).basesFound = controllers;
 			const views: {
+				found: number;
 				baseFile: string | null;
 				hostNote: string | null;
 				position: number | null;
@@ -220,12 +336,14 @@ export class WdioObsidianDriver implements ObsidianDriver {
 				const view = controller.viewName;
 				const onScreen = viewEl.isShown();
 				const baseFile = controller.query?.file?.path ?? null;
+				const found = controllers.length;
 
 				// A base shown inside a note sits in an element Bases marks as an embed.
 				const hostEl = viewEl.closest('.bases-embed');
 				if (!hostEl) {
 					if (baseFile) {
-						views.push({ baseFile, hostNote: null, position: null, view, noteMode: null, onScreen });
+						controllers.push(controller);
+						views.push({ found, baseFile, hostNote: null, position: null, view, noteMode: null, onScreen });
 					}
 					continue;
 				}
@@ -240,7 +358,8 @@ export class WdioObsidianDriver implements ObsidianDriver {
 				const reading = internals.previewMode.containerEl.contains(viewEl);
 				const noteMode = reading ? 'reading' : 'editing';
 				if (baseFile) {
-					views.push({ baseFile, hostNote, position: null, view, noteMode, onScreen });
+					controllers.push(controller);
+					views.push({ found, baseFile, hostNote, position: null, view, noteMode, onScreen });
 					continue;
 				}
 
@@ -265,13 +384,14 @@ export class WdioObsidianDriver implements ObsidianDriver {
 					.slice(0, line)
 					.filter((text) => startOfWrittenBase.test(text)).length;
 				const before = blockEl ? Array.from(blockEl.querySelectorAll('.block-language-base')).indexOf(hostEl) : 0;
-				views.push({ baseFile: null, hostNote, position: above + before + 1, view, noteMode, onScreen });
+				controllers.push(controller);
+				views.push({ found, baseFile: null, hostNote, position: above + before + 1, view, noteMode, onScreen });
 			}
 			return views;
 		});
 
-		return found.map(({ baseFile, hostNote, position, view, noteMode, onScreen }) => {
-			const shown = { view, onScreen, ...(noteMode ? { noteMode } : {}) };
+		return found.map(({ found: memoryPosition, baseFile, hostNote, position, view, noteMode, onScreen }) => {
+			const shown = { found: memoryPosition, view, onScreen, ...(noteMode ? { noteMode } : {}) };
 			if (hostNote === null) {
 				return { place: { base: nameOf(baseFile ?? '') }, ...shown };
 			}
@@ -452,15 +572,10 @@ export class WdioObsidianDriver implements ObsidianDriver {
 	/** Opens Bases' settings page of a view, through the Views button of the base. */
 	private async openViewSettings(base: string, view: string): Promise<void> {
 		const where = `the view "${view}" of the base "${base}"`;
-		if (view.includes('"')) {
-			throw new Error(`The driver cannot look up a view whose name holds a double quote: ${view}`);
-		}
 		await this.openBase(base);
 		await click(`${ACTIVE_TAB} .bases-toolbar-views-menu .text-icon-button`, `The list of views of the base "${base}" was not found.`);
 		await click(
-			'//div[contains(@class,"bases-toolbar-views-menu")]//div[contains(@class,"suggestion-item")]' +
-				`[.//div[contains(@class,"bases-toolbar-menu-item-name")][normalize-space()="${view}"]]` +
-				'//div[contains(@class,"bases-toolbar-menu-item-icon")]',
+			`${rowOfView(view)}//div[contains(@class,"bases-toolbar-menu-item-icon")]`,
 			`The list of views of the base "${base}" does not offer settings for ${where}.`,
 		);
 		await browser.$(VIEW_SETTINGS).waitForExist({
@@ -509,6 +624,27 @@ async function click(selector: string, problem: string): Promise<void> {
 	const control = browser.$(selector);
 	await control.waitForClickable({ timeout: CONTROL_TIMEOUT_MS, timeoutMsg: problem });
 	await control.click();
+}
+
+/** The row of a view in the open list of views of a base. */
+function rowOfView(view: string): string {
+	if (view.includes('"')) {
+		throw new Error(`The driver cannot look up a view whose name holds a double quote: ${view}`);
+	}
+	return (
+		'//div[contains(@class,"bases-toolbar-views-menu")]//div[contains(@class,"suggestion-item")]' +
+		`[.//div[contains(@class,"bases-toolbar-menu-item-name")][normalize-space()="${view}"]]`
+	);
+}
+
+/** A place in the words used for a problem. */
+function describePlace(place: Place): string {
+	if (!('note' in place)) {
+		return `The tab of the base "${place.base}"`;
+	}
+	return 'base' in place
+		? `The base "${place.base}" embedded in the note "${place.note}"`
+		: `Base ${place.writtenBase} written in the note "${place.note}"`;
 }
 
 /** Closes every menu and list that is open, the way a user dismisses them. */

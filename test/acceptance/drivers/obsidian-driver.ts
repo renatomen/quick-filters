@@ -25,6 +25,14 @@ export interface LiveView {
 	onScreen: boolean;
 }
 
+/** What a place has told about itself since it was watched, oldest first. */
+export interface ViewSignals {
+	/** Each time the place finished drawing its notes: the view it drew and the notes that view held. */
+	drawn: { view: string; notes: string[] }[];
+	/** Each time the place changed to another view: the name of that view. */
+	changedTo: string[];
+}
+
 /** A quick filter as a base defines it: a caption and the criteria a note must meet. */
 export interface QuickFilterDefinition {
 	caption: string;
@@ -105,6 +113,15 @@ export interface ObsidianDriver {
 
 	/** Every view of a base that is live right now, with the place it is shown at. */
 	liveViews(): Promise<LiveView[]>;
+
+	/** Starts collecting the signals of the base that is on screen at a place. */
+	watchSignals(place: Place): Promise<void>;
+
+	/** The signals collected at a place since it was watched. */
+	signalsOf(place: Place): Promise<ViewSignals>;
+
+	/** Changes the base on screen at a place to another of its views, through the list of views of Bases. */
+	switchView(place: Place, view: string): Promise<void>;
 
 	/**
 	 * Writes the file of a base, creating the base when it does not exist yet.

@@ -91,3 +91,16 @@ The key name is a proposal; the plan does not fix it. Constraints found so far a
 - **Pitfall:** a tab that is not loaded still reports the view type `bases`, so `getLeavesOfType('bases')` returns it, but its view has no `controller`.
 - **Not covered:** a real restart of Obsidian, and which event tells the plugin that the tab was shown. The specification polls.
 - **Means for KTD2 and KTD3:** wrappers cannot be installed for such a tab when the layout is ready, only once the tab is shown. Until then the view is pending, not unavailable.
+
+## U2.8 A render-completed signal and a view-changed signal are found for a tab, an embed and a base written in a note
+
+- **Done:** a base with two views was put on screen in a tab, embedded in a note, and written in a note (the notes shown for reading). Its controller was found as in U2.6 and watched. A note that the view lets through was then created, and after that the place was changed to the other view through Bases' own list of views (the Views button in the toolbar of the place, then the row of the view).
+- **Result on 1.15.1:** both signals exist for all three kinds of place, and neither touches the step that applies the search (`applySearchQuery`).
+- **View changed:** `controller.events.on('view-changed', callback)`. It fired once for each change made through the list of views; `controller.viewName` already holds the new name when it fires.
+- **Render completed:** there is no event for it (source: the method that pushes data to the view triggers nothing). The signal is the return of `controller.view.onDataUpdated()`, a method of the public view class, which Bases calls each time it has worked out the notes to show, right after setting `controller.view.data`. Wrapping it on the view object itself gave one signal for the new note and one after the change of view. At that moment `view.data.data` holds the entries the view shows.
+- **Probed by hand, not in a specification:**
+  - When the method returns, the rows are in the document, for the table and the cards layout with a handful of notes. Long lists that are drawn in parts were not probed.
+  - A change to a view of another layout fires `view-changed` twice and replaces `controller.view` with a new object, so the wrapper must be put on again at each `view-changed`. A change between views of the same layout keeps the object.
+  - A place that is hidden (background tab, the hidden editor of a note shown for reading) fires `view-changed` when its view is changed by a call, but draws nothing until it is shown.
+- **Source:** the same event also fires when the base is read again and the shown view is gone or was replaced, and when the controller is cleared. After `onDataUpdated` returns, Bases still updates the result count of the toolbar, so the wrapper runs before that count is current. `view.data.data` is the very array `applySearchQuery` returned, sorted and cut to the view's limit in place.
+- **Means for KTD3:** a redraw after narrowing can be confirmed by wrapping `onDataUpdated` per view object, and a change of view by the controller's event. Both are separate from the narrowing wrapper, so each can fail and be reported on its own. The wrapper has to follow the view object across changes of layout.

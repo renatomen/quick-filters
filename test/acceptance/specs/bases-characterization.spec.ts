@@ -214,4 +214,61 @@ describe('Bases, with quick filters switched off', () => {
 			await places.tab('Restored in the background').shouldHaveLiveView('Everything');
 		});
 	});
+
+	// Signals that are read without touching the step in which a view applies its search.
+	describe('the signals of a live view', () => {
+		it('should tell when a base in a tab has drawn its notes again, and when it shows another view', async () => {
+			await bases.create('Signalling in a tab', {
+				views: [{ name: 'One', filter: 'file.name.contains("Noticed in a tab")' }, { name: 'Two', filter: 'file.name.contains("Noticed in a tab")' }],
+			});
+			await bases.open('Signalling in a tab');
+			const place = places.tab('Signalling in a tab');
+			await place.shouldHaveLiveView('One');
+			await place.watchForSignals();
+
+			await notes.create('Noticed in a tab');
+			await place.shouldHaveDrawn('One', 'Noticed in a tab');
+
+			await place.switchTo('Two');
+			await place.shouldHaveChangedViewTo('Two');
+			await place.shouldHaveDrawn('Two', 'Noticed in a tab');
+		});
+
+		it('should tell when a base embedded in a note has drawn its notes again, and when it shows another view', async () => {
+			await bases.create('Signalling when embedded', {
+				views: [{ name: 'One', filter: 'file.name.contains("Noticed by an embed")' }, { name: 'Two', filter: 'file.name.contains("Noticed by an embed")' }],
+			});
+			await notes.createHolding('Host of a signalling embed', { embed: 'Signalling when embedded' });
+			await notes.open('Host of a signalling embed', 'reading');
+			const place = places.embed('Signalling when embedded', { in: 'Host of a signalling embed' });
+			await place.shouldHaveLiveView('One', 'reading');
+			await place.watchForSignals();
+
+			await notes.create('Noticed by an embed');
+			await place.shouldHaveDrawn('One', 'Noticed by an embed');
+
+			await place.switchTo('Two');
+			await place.shouldHaveChangedViewTo('Two');
+			await place.shouldHaveDrawn('Two', 'Noticed by an embed');
+		});
+
+		it('should tell when a base written in a note has drawn its notes again, and when it shows another view', async () => {
+			await notes.createHolding(
+				'Host of a signalling written base',
+				{ text: 'A base is written below.' },
+				{ base: { views: [{ name: 'One', filter: 'file.name.contains("Noticed by a written base")' }, { name: 'Two', filter: 'file.name.contains("Noticed by a written base")' }] } },
+			);
+			await notes.open('Host of a signalling written base', 'reading');
+			const place = places.writtenBase(1, { in: 'Host of a signalling written base' });
+			await place.shouldHaveLiveView('One', 'reading');
+			await place.watchForSignals();
+
+			await notes.create('Noticed by a written base');
+			await place.shouldHaveDrawn('One', 'Noticed by a written base');
+
+			await place.switchTo('Two');
+			await place.shouldHaveChangedViewTo('Two');
+			await place.shouldHaveDrawn('Two', 'Noticed by a written base');
+		});
+	});
 });

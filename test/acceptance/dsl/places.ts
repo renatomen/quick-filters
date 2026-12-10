@@ -26,6 +26,40 @@ function at(place: Place, description: string) {
 				assert.deepEqual(live, [view], `${description} does not have the expected live view on screen`);
 			});
 		},
+
+		/** Starts collecting what the base on screen at the place tells about itself. */
+		async watchForSignals(): Promise<void> {
+			await obsidian.watchSignals(place);
+		},
+
+		/** Changes the base at the place to another of its views, through the list of views of Bases. */
+		async switchTo(view: string): Promise<void> {
+			await obsidian.switchView(place, view);
+		},
+
+		/** The latest drawing the place signalled was of the named view, holding exactly the given notes. */
+		async shouldHaveDrawn(view: string, ...notes: string[]): Promise<void> {
+			await eventually(async () => {
+				const { drawn } = await obsidian.signalsOf(place);
+				assert.deepEqual(
+					drawn[drawn.length - 1],
+					{ view, notes: [...notes].sort() },
+					`${description} has not signalled the expected drawing; it signalled ${drawn.length} drawings`,
+				);
+			});
+		},
+
+		/** The latest change of view the place signalled was to the named view. */
+		async shouldHaveChangedViewTo(view: string): Promise<void> {
+			await eventually(async () => {
+				const { changedTo } = await obsidian.signalsOf(place);
+				assert.equal(
+					changedTo[changedTo.length - 1],
+					view,
+					`${description} has not signalled a change to the view "${view}"; it signalled ${changedTo.length} changes of view`,
+				);
+			});
+		},
 	};
 }
 

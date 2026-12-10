@@ -46,7 +46,8 @@ U1 verified by a second run on 2026-12-10 at `51fd367`: lint, unit, build and ac
 | U2.4 a write to an open base is picked up and survives | done | `5ca175e` | written with `vault.process`, as KTD8 plans |
 | U2.5 Bases' evaluator judges criteria against a live view | done | `161a0cc` | three specifications: property, formula, current file |
 | U2.6 controller, host note and block position found for tab, embed, written base | done | `a90b91f` | five specifications; no stop condition; `dsl/places.ts` added |
-| U2.7 a background tab not shown yet is found once shown | done | see git log | tabs restored by loading the layout again, not by a restart |
+| U2.7 a background tab not shown yet is found once shown | done | `e630d51` | tabs restored by loading the layout again, not by a restart |
+| U2.8 render-completed and view-changed signals for tab, embed, written base | done | see git log | three specifications; no event for render completed, a wrapped view method serves |
 | U3.1 to U3.10 narrow a view | todo | | feasibility proof; see U3 execution note |
 
 Later units are added to this table when they start.
@@ -80,6 +81,8 @@ One line each, newest last.
 - 2026-12-10: One place can have several controllers: a note shown for reading keeps a hidden editor with controllers of its own. While a note is edited, a base written in it has no controller when the cursor is inside its code block. Acceptance notes that hold written bases therefore start with a line of text.
 - 2026-12-10: The driver reports live views through `liveViews()`; `dsl/places.ts` names a place as a tab, an embed in a note, or a written base by its position in a note (counted from 1).
 - 2026-12-10: A base tab restored in the background has no controller until it is shown (U2.7); it still reports the view type `bases`. The driver restores tabs with `workspace.changeLayout(workspace.getLayout())`. Every `openFile` in the driver adds a tab, so late specifications run with many tabs open.
+- 2026-12-11: View changed is `controller.events` `view-changed`; render completed has no event and is read from the return of `controller.view.onDataUpdated()`, wrapped per view object (U2.8). A change of layout replaces the view object and fires `view-changed` twice.
+- 2026-12-11: Driver steps that act on a found controller keep the found controllers in the page (`window.basesFound`) and pass an index, because functions sent to the page cannot share references with the driver. `switchView` clicks Bases' Views button inside the place, so it works for embeds and written bases too.
 
 ## Open items for the owner
 
