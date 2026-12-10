@@ -1,7 +1,5 @@
-import { parseYaml, Plugin, type TFile } from 'obsidian';
-import { EDIT, editByCopy } from './authoring/edit';
-import { Edits } from './authoring/edits';
-import { NOT_WHILE_UNAVAILABLE, SAVE_FILTER, saveFilterAsQuickFilter, whyNothingToSave } from './authoring/save-as-quick-filter';
+import { parseYaml, Plugin } from 'obsidian';
+import { Authoring, type Offering } from './authoring/authoring';
 import type { ViewState } from './bases/capability';
 import { ViewLocator, type ViewHandle } from './bases/locator';
 import type { QuickFilterDefinition } from './definitions/model';
@@ -34,8 +32,13 @@ export default class QuickFiltersPlugin extends Plugin {
 		write: (document) => this.app.saveLocalStorage(SWITCHES_KEY, document),
 	});
 	private readonly locator = new ViewLocator(this.app, (view) => void this.showToggles(view));
-	/** The quick filters that are being edited, by base and view. Kept for as long as the plugin runs, and nowhere else. */
-	private readonly edits = new Edits();
+	/** What a user can do, from a view, that changes the file of its base. */
+	private readonly authoring = new Authoring({
+		app: this.app,
+		switches: this.switches,
+		liveViews: () => this.locator.liveViews(),
+		handOut: (view) => void this.showToggles(view),
+	});
 	/** What is said in passing, once for each reason for as long as the plugin runs. */
 	private readonly notices = new Notices();
 	/** The live views that show toggles. Kept by view handle only to find them again; no switch is kept here. */
@@ -81,10 +84,12 @@ export default class QuickFiltersPlugin extends Plugin {
 		if (!place || !host) {
 			return;
 		}
+		// How the view last said it stands with narrowing.
+		let standing: ViewState = 'pending';
+		// What the authoring actions offered in the view are about; none are offered where no file of a base is shown.
+		const offering: Offering | null = baseFile && { view, baseFile, viewName, standing: () => standing };
 		// While a quick filter is being edited in the view, the view says so, with what ends the edit.
-		drawEditing(host, (baseFile && this.edits.of(baseFile.path, viewName)?.caption) ?? null, {
-			saveOver: () => baseFile && void this.saveFilter(view, baseFile, viewName, true),
-		});
+		drawEditing(host, offering && this.authoring.editingIn(offering));
 		const offered = readOffered(base, viewName);
 		// A switch for a quick filter the view has stopped offering is forgotten for good, and nothing is said about it.
 		this.switches.keepOnly(
@@ -103,8 +108,6 @@ export default class QuickFiltersPlugin extends Plugin {
 		};
 		// How each quick filter the view offers is drawn right now, as a toggle and as a row of the list.
 		let looks: ReadonlyMap<string, Look> = new Map();
-		// How the view last said it stands with narrowing.
-		let standing: ViewState = 'pending';
 		// The control of the list is there whatever the view offers: a view that offers nothing has an empty list.
 		const list = drawListControl(
 			this.app,
@@ -113,23 +116,10 @@ export default class QuickFiltersPlugin extends Plugin {
 			({ caption }) => looks.get(caption) ?? 'off',
 			flip,
 			// What can be done about one quick filter, in a menu in its row of the list.
-			({ caption }) => (baseFile ? [{ title: EDIT, icon: 'pencil', take: () => void this.edit(baseFile, viewName, caption) }] : []),
+			({ caption }) => (offering ? this.authoring.actionsOfQuickFilter(offering, caption) : []),
 		);
 		// What can be done about the quick filters of the view as a whole, in a menu beside the control of the list.
-		drawActionsControl(
-			host,
-			baseFile
-				? [
-						{
-							title: SAVE_FILTER,
-							icon: 'filter',
-							// A filter saved where quick filters cannot narrow would stop narrowing the view at all.
-							withheld: async () => (standing === 'unavailable' ? NOT_WHILE_UNAVAILABLE : whyNothingToSave(this.app, baseFile, viewName)),
-							take: () => void this.saveFilter(view, baseFile, viewName),
-						},
-					]
-				: [],
-		);
+		drawActionsControl(host, offering ? this.authoring.actionsOfView(offering) : []);
 		// A pinned quick filter has a toggle, and one that is not pinned has one while it narrows the view.
 		const toggles = drawToggles(host, offered, flip);
 		const narrowBySwitchedOn = (): void => {
@@ -164,64 +154,6 @@ export default class QuickFiltersPlugin extends Plugin {
 		};
 		this.drawn.set(view, { viewName, narrowBySwitchedOn });
 		narrowBySwitchedOn();
-	}
-
-	/**
-	 * Saves the filter a view has of its own as a quick filter, and switches that quick filter on
-	 * in the view, in its place, on this device: the view goes on showing the notes it showed.
-	 *
-	 * The order matters. A switch for a quick filter that the file does not offer is dropped at a
-	 * hand-out. So the quick filter is switched on only once the file is written, and every view
-	 * of the base is handed out anew right then, in the same turn: a hand-out that was under way
-	 * with the file as it was before is no longer the last one of its view, and drops nothing.
-	 *
-	 * With `overEdited`, what is saved is offered to go over the quick filter that is being edited
-	 * in the view. Either way, an edit whose copy has left the view with what was saved is over.
-	 */
-	private async saveFilter(view: ViewHandle, baseFile: TFile, viewName: string, overEdited = false): Promise<void> {
-		const edit = overEdited ? this.edits.of(baseFile.path, viewName) : undefined;
-		if (overEdited && !edit) {
-			return;
-		}
-		const saved = await saveFilterAsQuickFilter(this.app, baseFile, viewName, edit);
-		if (saved === null) {
-			return;
-		}
-		const { caption } = saved;
-		this.edits.saved(baseFile.path, viewName, saved.condition);
-		// The place is asked for now: a base renamed in the meantime is known by its new path.
-		const place = view.place;
-		if (place && view.baseFile === baseFile && view.viewName === viewName) {
-			this.switches.switchOn(place, viewName, caption);
-		}
-		this.handOutViewsOf(baseFile);
-	}
-
-	/**
-	 * Starts editing a quick filter in a view: a copy of its criteria goes into the filter of the
-	 * view, in the file of the base, and the edit is remembered here, in memory, until it ends.
-	 */
-	private async edit(baseFile: TFile, viewName: string, caption: string): Promise<void> {
-		const edit = await editByCopy(this.app, baseFile, viewName, caption);
-		if (edit === null) {
-			return;
-		}
-		// By the path the base has now: it may have been renamed while its file was written.
-		this.edits.begin(baseFile.path, viewName, edit);
-		this.handOutViewsOf(baseFile);
-	}
-
-	/**
-	 * Hands every live view of a base out again, once its file was written by an authoring action:
-	 * Bases tells of no change of view when a file changes under a view that stays as it is, so the
-	 * toggles and the list are drawn from here.
-	 */
-	private handOutViewsOf(baseFile: TFile): void {
-		for (const live of this.locator.liveViews()) {
-			if (live.baseFile === baseFile) {
-				void this.showToggles(live);
-			}
-		}
 	}
 
 	/** Has every live view of a place that shows the view narrow by what is switched on there now. */

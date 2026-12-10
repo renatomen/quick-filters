@@ -1,0 +1,127 @@
+import type { App, TFile } from 'obsidian';
+import type { ViewState } from '../bases/capability';
+import type { ViewHandle } from '../bases/locator';
+import type { SwitchStore } from '../state/switch-store';
+import type { Editing } from '../ui/editing';
+import type { ViewAction } from '../ui/menu';
+import { EDIT, editByCopy } from './edit';
+import { Edits } from './edits';
+import { NOT_WHILE_UNAVAILABLE, SAVE_FILTER, saveFilterAsQuickFilter, whyNothingToSave } from './save-as-quick-filter';
+
+/** What the authoring actions work with, of the rest of the plugin. */
+export interface Surroundings {
+	app: App;
+	/** Which quick filters are switched on, on this device. */
+	switches: SwitchStore;
+	/** The views that are live right now. */
+	liveViews(): ViewHandle[];
+	/** Hands a view out again: its toggles, its list and what it says are drawn anew from the file of its base. */
+	handOut(view: ViewHandle): void;
+}
+
+/** A view of a base as it was handed out: what the actions offered in it are about. */
+export interface Offering {
+	view: ViewHandle;
+	baseFile: TFile;
+	viewName: string;
+	/** How the view stands with narrowing right now. */
+	standing(): ViewState;
+}
+
+/**
+ * The authoring actions: what a user can do, from a view, that changes the file of its base. Each
+ * action has the file written once, through the one writer, then keeps what this device remembers
+ * in step, and then has every live view of the base handed out again, in that order and in one
+ * turn: a hand-out that was under way with the file as it was before is no longer the last one of
+ * its view, and drops nothing.
+ */
+export class Authoring {
+	/** The quick filters that are being edited, by base and view. Kept for as long as the plugin runs, and nowhere else. */
+	private readonly edits = new Edits();
+
+	constructor(private readonly around: Surroundings) {}
+
+	/** What can be done about the quick filters of a view as a whole, for the menu beside the control of its list. */
+	actionsOfView(offering: Offering): ViewAction[] {
+		const { baseFile, viewName } = offering;
+		return [
+			{
+				title: SAVE_FILTER,
+				icon: 'filter',
+				// A filter saved where quick filters cannot narrow would stop narrowing the view at all.
+				withheld: async () => (offering.standing() === 'unavailable' ? NOT_WHILE_UNAVAILABLE : whyNothingToSave(this.around.app, baseFile, viewName)),
+				take: () => void this.saveFilter(offering),
+			},
+		];
+	}
+
+	/** What can be done about one quick filter a view offers, for the menu in its row of the list. */
+	actionsOfQuickFilter(offering: Offering, caption: string): ViewAction[] {
+		return [{ title: EDIT, icon: 'pencil', take: () => void this.edit(offering, caption) }];
+	}
+
+	/**
+	 * The quick filter that is being edited in a view of a base, by its caption, with what can be
+	 * done about it from where the view says so; nothing when none is being edited there.
+	 */
+	editingIn(offering: Offering): Editing | null {
+		const edit = this.edits.of(offering.baseFile.path, offering.viewName);
+		return edit ? { caption: edit.caption, actions: { saveOver: () => void this.saveFilter(offering, true) } } : null;
+	}
+
+	/**
+	 * Saves the filter a view has of its own as a quick filter, and switches that quick filter on
+	 * in the view, in its place, on this device: the view goes on showing the notes it showed.
+	 *
+	 * The order matters. A switch for a quick filter that the file does not offer is dropped at a
+	 * hand-out. So the quick filter is switched on only once the file is written, and every view
+	 * of the base is handed out anew right then, in the same turn.
+	 *
+	 * With `overEdited`, what is saved is offered to go over the quick filter that is being edited
+	 * in the view. Either way, an edit whose copy has left the view with what was saved is over.
+	 */
+	private async saveFilter({ view, baseFile, viewName }: Offering, overEdited = false): Promise<void> {
+		const edit = overEdited ? this.edits.of(baseFile.path, viewName) : undefined;
+		if (overEdited && !edit) {
+			return;
+		}
+		const saved = await saveFilterAsQuickFilter(this.around.app, baseFile, viewName, edit);
+		if (saved === null) {
+			return;
+		}
+		this.edits.saved(baseFile.path, viewName, saved.condition);
+		// The place is asked for now: a base renamed in the meantime is known by its new path.
+		const place = view.place;
+		if (place && view.baseFile === baseFile && view.viewName === viewName) {
+			this.around.switches.switchOn(place, viewName, saved.caption);
+		}
+		this.handOutViewsOf(baseFile);
+	}
+
+	/**
+	 * Starts editing a quick filter in a view: a copy of its criteria goes into the filter of the
+	 * view, in the file of the base, and the edit is remembered here, in memory, until it ends.
+	 */
+	private async edit({ baseFile, viewName }: Offering, caption: string): Promise<void> {
+		const edit = await editByCopy(this.around.app, baseFile, viewName, caption);
+		if (edit === null) {
+			return;
+		}
+		// By the path the base has now: it may have been renamed while its file was written.
+		this.edits.begin(baseFile.path, viewName, edit);
+		this.handOutViewsOf(baseFile);
+	}
+
+	/**
+	 * Hands every live view of a base out again, once its file was written by an authoring action:
+	 * Bases tells of no change of view when a file changes under a view that stays as it is, so the
+	 * toggles and the list are drawn from here.
+	 */
+	private handOutViewsOf(baseFile: TFile): void {
+		for (const live of this.around.liveViews()) {
+			if (live.baseFile === baseFile) {
+				this.around.handOut(live);
+			}
+		}
+	}
+}
