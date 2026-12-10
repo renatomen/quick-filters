@@ -7,6 +7,7 @@ import type { ViewAction } from '../ui/menu';
 import type { BaseToChange } from './change';
 import { discardCopy, EDIT, editByCopy } from './edit';
 import { Edits } from './edits';
+import { RENAME, renameQuickFilter } from './manage';
 import { NOT_WHILE_UNAVAILABLE, SAVE_FILTER, saveFilterAsQuickFilter, whyNothingToSave } from './save-as-quick-filter';
 
 /** What the authoring actions work with, of the rest of the plugin. */
@@ -87,6 +88,7 @@ export class Authoring {
 				withheld: () => Promise.resolve(this.whyNotEdit(offering)),
 				take: () => void this.edit(offering, caption),
 			},
+			{ title: RENAME, icon: 'text-cursor-input', take: () => void this.rename(offering, caption) },
 		];
 	}
 
@@ -174,6 +176,24 @@ export class Authoring {
 			return;
 		}
 		this.edits.end(baseFile.path, viewName);
+		this.handOutViewsOf(baseFile);
+	}
+
+	/**
+	 * Renames a quick filter of the base of a view, and keeps it switched on under its new caption
+	 * wherever it was on, on this device.
+	 *
+	 * The order matters, as it does for saving. A switch for a caption the file does not offer is
+	 * dropped at a hand-out. So the switches follow the caption once the file is written, and every
+	 * view of the base is handed out anew right then, in the same turn.
+	 */
+	private async rename({ baseFile }: Offering, caption: string): Promise<void> {
+		const renamed = await renameQuickFilter(this.toChange(baseFile), caption);
+		if (renamed === null) {
+			return;
+		}
+		// By the path the base has now: it may have been renamed while its file was written.
+		this.around.switches.renamed(baseFile.path, renamed.from, renamed.to);
 		this.handOutViewsOf(baseFile);
 	}
 

@@ -1,6 +1,5 @@
 import { bases } from '../dsl/bases';
 import { devices } from '../dsl/devices';
-import { expectedFailure } from './expected-failure';
 import { notes } from '../dsl/notes';
 import { places } from '../dsl/places';
 import { quickFilters } from '../dsl/quick-filters';
@@ -811,7 +810,7 @@ describe('Renaming a quick filter, deleting it, and choosing which views offer i
 	});
 
 	// AE16
-	expectedFailure('should rename a quick filter without losing its switches', 'do not offer to rename it', async () => {
+	it('should rename a quick filter without losing its switches', async () => {
 		await notes.createTagged('Alpha', 'project');
 		await notes.create('Beta');
 		await bases.create('Renamed', {
