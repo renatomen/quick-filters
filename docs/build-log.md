@@ -88,8 +88,8 @@ U3.1 to U3.7 verified by a second run on 2026-12-11 at `6aed819`: lint exit 0; 6
 | U5.2 a base-level filter excluding "Delta" still excludes it with "Project" on | done | `416b883` | one specification, no product change; a base can be given a filter of its own, and every specification of `narrowing.spec.ts` now starts with an empty vault |
 | U6.1 AE4: "Project" and "High" on show only "Alpha" | done | `8167d8e` | one specification, no product change and no new step; no unit test, because the composition is not pure logic |
 | U6.2 switching off "High" then shows "Alpha" and "Delta" | done | `769a0a4` | one specification, no product change and no new step |
-| U6.3 a set no note meets shows an empty view, not an error | done | see git log | one specification, no product change; the domain language gains "shows no notes and no problem", the driver what Obsidian shows as gone wrong with a base |
-| U7.1 AE5: "Project" on and then off leaves the base exactly as it was | todo | | |
+| U6.3 a set no note meets shows an empty view, not an error | done | `ab1de1f` | one specification, no product change; the domain language gains "shows no notes and no problem", the driver what Obsidian shows as gone wrong with a base |
+| U7.1 AE5: "Project" on and then off leaves the base exactly as it was | done | see git log | one specification, no product change and no new step: "exactly as it was" came with U3.6 |
 | U7.2 two quick filters on and left on leave the base identical | todo | | |
 
 U4 to U7 are built in a build session started on 2026-12-11. Most of the behaviour exists since U3, so each specification is seen to fail in a throwaway run with that behaviour disabled; the note of each increment's finding says which disabling was used.
@@ -179,6 +179,8 @@ One line each, newest last.
 - 2026-12-11: U6.3 was seen to fail four times, none committed: for the missing step; with the narrowing step made to throw when nothing passes (the view kept "Alpha", from the first switch); made to raise a notice then; and made to show Bases' own error in place of the view once it had drawn empty. Each of the last three failed in the part of the step that is there for it.
 - 2026-12-11: Not changed, noted for U12: the driver reads the rows of a view whether or not the view can be seen. When Bases' error was shown at once in a throwaway run, the hidden view kept a stale row and the driver reported it as shown.
 - 2026-12-11: U6 as a whole: AE4, U6.2 and U6.3 together pin down "every quick filter that is on". AE4 alone would pass if only the last switch counted, U6.2 would not if a switched-off one lingered, and U6.3 passes only for "every": "one is enough" would show "Alpha" and "Delta", and "the last one" would show "Delta".
+- 2026-12-11: Switching "Project" on and then off leaves the file of the base byte for byte as it was, for the four seconds Bases could still save in, with no product change (U7.1, AE5). The domain language needed nothing: `rememberedAsItIs()` and `shouldBeExactlyAsItWas()` are those of U3.6, and the file is remembered before the first switch and watched after the last. The specification passed when first run. It was seen to fail in two throwaway runs: with the plugin made to write the base when the last quick filter is switched off (181 bytes against 180; the U3.6 specification, which only switches on, still passed, so only this one sees a write at the switch off), and with the view sorted through Bases before the comparison (241 bytes against 180).
+- 2026-12-11: A throwaway run that names a desktop specification file with `--spec` also runs it at phone size (finding of U3.7). There a step that uses Bases' Sort control fails with "was not found", because Bases hides that control on a phone; it is not a defect of the toggles.
 
 ## Open items for the owner
 
