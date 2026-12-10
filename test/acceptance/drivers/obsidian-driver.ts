@@ -303,6 +303,9 @@ export interface ObsidianDriver {
 	/** Whether the toggle a view of a base shows for a quick filter is drawn as one that cannot be switched. */
 	quickFilterShownAsDisabled(base: string, view: string, caption: string): Promise<boolean>;
 
+	/** How the toggle a view of a base shows for a quick filter is drawn. */
+	quickFilterDrawnIn(base: string, view: string, caption: string): Promise<ToggleDrawing>;
+
 	/**
 	 * How the toggle for a quick filter is drawn in the one tab of a base that is behind another tab:
 	 * as switched on, as applying, as one that cannot be switched. The tab is not brought to the front.
@@ -341,6 +344,15 @@ export interface ObsidianDriver {
 	 * and can be used as before; nothing comes of using it.
 	 */
 	leaveNarrowingWithoutEffectAt(place: Place): Promise<void>;
+
+	/**
+	 * From now on Obsidian does not get to working out the notes of the base on screen at a place, as
+	 * while it is busy: every request to work them out again is kept until `workOutAgainAt`.
+	 */
+	holdBackWorkingOutAt(place: Place): Promise<void>;
+
+	/** Ends `holdBackWorkingOutAt`: the notes of the base on screen at the place are worked out again when that was asked meanwhile. */
+	workOutAgainAt(place: Place): Promise<void>;
 
 	/**
 	 * Has something other than quick filters take part in which notes the base on screen at a place

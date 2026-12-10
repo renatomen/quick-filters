@@ -85,6 +85,20 @@ function at(place: Place, description: string) {
 			await obsidian.leaveOutOnTopOfNarrowingAt(place, note);
 		},
 
+		/**
+		 * From now on Obsidian does not get to working out the notes of the base at the place, as while
+		 * it is busy with a large vault: whatever asks for them to be worked out again has to wait, and
+		 * the base goes on showing what it showed.
+		 */
+		async holdBackWorkingOutItsNotes(): Promise<void> {
+			await obsidian.holdBackWorkingOutAt(place);
+		},
+
+		/** Ends `holdBackWorkingOutItsNotes`: Obsidian works out the notes of the base at the place again, as was asked of it meanwhile. */
+		async workOutItsNotesAgain(): Promise<void> {
+			await obsidian.workOutAgainAt(place);
+		},
+
 		/** Changes the base at the place to another of its views, through the list of views of Bases. */
 		async switchTo(view: string): Promise<void> {
 			await obsidian.switchView(place, view);

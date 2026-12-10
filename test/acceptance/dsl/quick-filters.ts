@@ -85,6 +85,31 @@ export const quickFilters = {
 				});
 			},
 
+			/**
+			 * The toggle of the quick filter is drawn as applying: its quick filter is switched on, and
+			 * the notes are not known to be narrowed by it yet. It is not drawn as on, and not as disabled.
+			 */
+			async shouldShowAsApplying(caption: string): Promise<void> {
+				await eventually(async () => {
+					assert.deepEqual(
+						await obsidian.quickFilterDrawnIn(base, view, caption),
+						{ on: false, applying: true, disabled: false },
+						`The view "${view}" of the base "${base}" does not show the quick filter "${caption}" as applying and nothing else`,
+					);
+				});
+			},
+
+			/** The toggle of the quick filter is drawn as switched off, and as one that can be switched: not as on, not as applying, not as disabled. */
+			async shouldShowAsOff(caption: string): Promise<void> {
+				await eventually(async () => {
+					assert.deepEqual(
+						await obsidian.quickFilterDrawnIn(base, view, caption),
+						{ on: false, applying: false, disabled: false },
+						`The view "${view}" of the base "${base}" does not show the quick filter "${caption}" as off`,
+					);
+				});
+			},
+
 			/** The base is open in two panes, and the toggle of the quick filter is drawn as switched on in the one and in the other. */
 			async shouldShowAsOnInBothPanes(caption: string): Promise<void> {
 				await eventually(async () => {

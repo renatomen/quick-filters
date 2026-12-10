@@ -101,6 +101,8 @@ interface PageMemory {
 	freezeWatch?: PerformanceObserver;
 	/** The controllers the latest search for live views found, in the order it reported them. */
 	basesFound?: BasesController[];
+	/** For each controller held back from working out its notes: how it is asked to, and whether it was asked since. */
+	basesHeldBack?: WeakMap<BasesController, { ask: () => void; asked: boolean }>;
 	/** What each watched controller has signalled; the files a view held are kept by path. */
 	basesSignals?: WeakMap<BasesController, { drawn: { view: string; files: string[] }[]; changedTo: string[] }>;
 }
@@ -907,6 +909,25 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		return (await toggle.getAttribute('aria-disabled')) === 'true';
 	}
 
+	async quickFilterDrawnIn(base: string, view: string, caption: string): Promise<ToggleDrawing> {
+		await this.showView(base, view);
+		// What a toggle says to assistive technology, read in one step; how it looks follows from that.
+		const drawn = await browser.execute((xpath) => {
+			const toggle = document.evaluate(xpath, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE).singleNodeValue as Element | null;
+			return (
+				toggle && {
+					on: toggle.getAttribute('aria-pressed') === 'true',
+					applying: toggle.getAttribute('aria-busy') === 'true',
+					disabled: toggle.getAttribute('aria-disabled') === 'true',
+				}
+			);
+		}, toggleOf(caption));
+		if (!drawn) {
+			throw new Error(`The view "${view}" of the base "${base}" shows no toggle for the quick filter "${caption}".`);
+		}
+		return drawn;
+	}
+
 	async quickFilterDrawnBehind(base: string, caption: string): Promise<ToggleDrawing> {
 		// In one step, and from the tab as it is: nothing is brought to the front.
 		const drawn = await browser.executeObsidian(
@@ -1054,6 +1075,45 @@ export class WdioObsidianDriver implements ObsidianDriver {
 				}, 50);
 			};
 		}, found);
+	}
+
+	async holdBackWorkingOutAt(place: Place): Promise<void> {
+		const found = await this.onScreenAt(place);
+		await browser.execute((position) => {
+			const memory = window as unknown as PageMemory;
+			const controller = memory.basesFound?.[position];
+			if (!controller || memory.basesHeldBack?.has(controller)) {
+				return;
+			}
+			// Everything that wants the notes of a base worked out again asks through this one function of
+			// its controller, which Bases itself has wait a little. Here it waits until it is let go.
+			const held = { ask: controller.requestNotifyView, asked: false };
+			(memory.basesHeldBack ??= new WeakMap()).set(controller, held);
+			controller.requestNotifyView = () => {
+				held.asked = true;
+			};
+		}, found);
+	}
+
+	async workOutAgainAt(place: Place): Promise<void> {
+		const found = await this.onScreenAt(place);
+		const done = await browser.execute((position) => {
+			const memory = window as unknown as PageMemory;
+			const controller = memory.basesFound?.[position];
+			const held = controller && memory.basesHeldBack?.get(controller);
+			if (!controller || !held) {
+				return false;
+			}
+			memory.basesHeldBack?.delete(controller);
+			controller.requestNotifyView = held.ask;
+			if (held.asked) {
+				controller.requestNotifyView();
+			}
+			return true;
+		}, found);
+		if (!done) {
+			throw new Error(`${describePlace(place)} was not held back from working out its notes.`);
+		}
 	}
 
 	async leaveOutOnTopOfNarrowingAt(place: Place, note: string): Promise<void> {

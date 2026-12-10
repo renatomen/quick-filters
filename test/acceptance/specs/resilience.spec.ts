@@ -167,6 +167,27 @@ describe('A view Obsidian has not worked out yet', () => {
 		await bases.view('Restored', 'Everything').shouldShow('Alpha');
 		await quickFilters.inView('Restored', 'Everything').shouldShowAsOn('Project');
 	});
+
+	it('should switch a quick filter off again when its toggle is clicked while it is drawn as applying', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('Held back', offeringProject);
+		await bases.view('Held back', 'Everything').shouldShow('Alpha', 'Beta');
+		await places.tab('Held back').holdBackWorkingOutItsNotes();
+		await quickFilters.inView('Held back', 'Everything').switchOn('Project');
+		await quickFilters.inView('Held back', 'Everything').shouldShowAsApplying('Project');
+
+		await quickFilters.inView('Held back', 'Everything').clickToggleOf('Project');
+
+		await quickFilters.inView('Held back', 'Everything').shouldShowAsOff('Project');
+		await places.tab('Held back').workOutItsNotesAgain();
+		await bases.view('Held back', 'Everything').shouldGoOnShowing('Alpha', 'Beta');
+		await quickFilters.inView('Held back', 'Everything').shouldShowAsOff('Project');
+		// Opened anew, the base shows what is remembered: nothing switched on.
+		await bases.close('Held back');
+		await bases.view('Held back', 'Everything').shouldGoOnShowing('Alpha', 'Beta');
+		await quickFilters.inView('Held back', 'Everything').shouldShowAsOff('Project');
+	});
 });
 
 describe('Switching quick filters off altogether', () => {
