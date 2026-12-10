@@ -54,8 +54,8 @@ U2 verified by a second run on 2026-12-11 at `e27b1d9`: lint and unit exit 0; 25
 | Increment | Status | Commit | Note |
 |---|---|---|---|
 | U3.1 AE1: a view shows only "Alpha" after "Project" is switched on | in progress | `9a679d9` specification | landed as an expected failure on 2026-12-11: the view shows no toggle for "Project"; feasibility gate and first stop condition |
-| U3.2 reader returns caption and criteria of a well-formed definition | done | see git log | `readDefinitions` in `src/definitions/reader.ts` takes the parsed base; first unit test |
-| U3.3 reader ignores an entry with no caption or no criteria | todo | | |
+| U3.2 reader returns caption and criteria of a well-formed definition | done | `12cb8d9` | `readDefinitions` in `src/definitions/reader.ts` takes the parsed base; first unit test |
+| U3.3 reader ignores an entry with no caption or no criteria | done | see git log | a caption or criteria that is missing, empty, blank or not text counts as none; so does an entry that is not a map |
 | U3.4 to U3.7 confirmation, redraw, byte comparison, phone size | todo | | starts after U3.1 passes |
 | U3.8 to U3.10 alternative-route conditions | todo | | only if the alternative route of KTD1 is used |
 
