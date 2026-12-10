@@ -195,6 +195,24 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		return problems;
 	}
 
+	async noticesShown(): Promise<string[]> {
+		// In one step, so that a notice cannot go between two looks.
+		return browser.execute((selector) => Array.from(document.querySelectorAll<HTMLElement>(selector)).map((notice) => notice.innerText.trim()), NOTICE);
+	}
+
+	async dismissNotices(): Promise<void> {
+		// Obsidian takes a notice away a moment after it is clicked. Each is clicked once, where it is on screen.
+		const notices = await browser.$$(NOTICE).getElements();
+		for (const notice of notices) {
+			// One that went by itself in the meantime is no longer there to click.
+			await notice.click().catch(() => undefined);
+		}
+		await browser.waitUntil(async () => (await this.noticesShown()).length === 0, {
+			timeout: CONTROL_TIMEOUT_MS,
+			timeoutMsg: 'A notice stayed on screen after it was clicked.',
+		});
+	}
+
 	async switchOffQuickFilters(): Promise<void> {
 		await obsidianPage.disablePlugin(PLUGIN_ID);
 		const stillOn = await browser.executeObsidian(({ plugins }, key) => key in plugins, PLUGIN_KEY);
@@ -673,17 +691,17 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		await this.openBase(base);
 		// Bases reports a base it cannot read in an element of its own, which it shows in the place of
 		// the view, and a filter that fails on a note in a notice. Both in one step, as for the notes.
-		return browser.execute((tab) => {
+		return browser.execute((tab, notices) => {
 			const problems: string[] = [];
 			const inPlaceOfView = document.querySelector<HTMLElement>(`${tab} .bases-error`);
 			if (inPlaceOfView?.isShown()) {
 				problems.push(inPlaceOfView.innerText.trim());
 			}
-			for (const notice of Array.from(document.querySelectorAll<HTMLElement>('.notice-container .notice'))) {
+			for (const notice of Array.from(document.querySelectorAll<HTMLElement>(notices))) {
 				problems.push(notice.innerText.trim());
 			}
 			return problems;
-		}, ACTIVE_TAB);
+		}, ACTIVE_TAB, NOTICE);
 	}
 
 	async openNoteListedIn(base: string, view: string, note: string): Promise<void> {
@@ -1326,6 +1344,9 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		});
 	}
 }
+
+/** A notice: a message Obsidian shows in a corner for a few seconds. */
+const NOTICE = '.notice-container .notice';
 
 /** The tab that is in front in the main area. */
 const ACTIVE_TAB = '.workspace-leaf.mod-active';

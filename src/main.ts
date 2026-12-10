@@ -3,6 +3,7 @@ import { ViewLocator, type ViewHandle } from './bases/locator';
 import { readOffered } from './definitions/reader';
 import { placeKey, type Place } from './state/place-key';
 import { SwitchStore } from './state/switch-store';
+import { Notices } from './ui/notices';
 import { drawToggles } from './ui/toggles';
 
 /** The one key the switch document is kept under on a device. Obsidian keeps it apart for each vault. */
@@ -24,6 +25,8 @@ export default class QuickFiltersPlugin extends Plugin {
 		write: (document) => this.app.saveLocalStorage(SWITCHES_KEY, document),
 	});
 	private readonly locator = new ViewLocator(this.app, (view) => void this.showToggles(view));
+	/** What is said in passing, once for each reason for as long as the plugin runs. */
+	private readonly notices = new Notices();
 	/** The live views that show toggles. Kept by view handle only to find them again; no switch is kept here. */
 	private readonly drawn = new WeakMap<ViewHandle, Drawn>();
 
@@ -78,7 +81,13 @@ export default class QuickFiltersPlugin extends Plugin {
 			toggles.show(captions, 'pending');
 			view.narrowBy(
 				narrowing.map(({ criteria }) => criteria),
-				(state) => toggles.show(captions, state),
+				(state) => {
+					toggles.show(captions, state);
+					if (state === 'unavailable') {
+						// The view goes on saying so itself; the notice is for whoever is not looking at it.
+						this.notices.raiseOnce('unavailable');
+					}
+				},
 			);
 		};
 		this.drawn.set(view, { viewName, narrowBySwitchedOn });

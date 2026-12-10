@@ -138,6 +138,12 @@ export interface ObsidianDriver {
 	/** Problems seen while the quick filters plugin loaded; empty when it loaded cleanly. */
 	pluginLoadProblems(): Promise<string[]>;
 
+	/** What each notice on screen says right now: the messages Obsidian shows for a few seconds, oldest first. */
+	noticesShown(): Promise<string[]>;
+
+	/** Has every notice on screen go, with a click on it, as a user does. */
+	dismissNotices(): Promise<void>;
+
 	/** Switches the quick filters plugin off, as on a device that does not have it. */
 	switchOffQuickFilters(): Promise<void>;
 

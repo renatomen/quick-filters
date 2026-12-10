@@ -140,6 +140,54 @@ describe('A view quick filters cannot narrow', () => {
 		await places.tab('Later').shouldComeToRest();
 	});
 
+	describe('and says so', () => {
+		// Quick filters say a thing in passing once for as long as they run. So each specification here
+		// has them start anew, with no notice of an earlier specification left on screen.
+		beforeEach(async () => {
+			await quickFilters.switchOff();
+			await quickFilters.switchBackOn();
+			await quickFilters.dismissNotices();
+		});
+
+		it('should say so in a notice, and go on saying so in the view once the notice has gone', async () => {
+			await notes.createTagged('Alpha', 'project');
+			await notes.create('Beta');
+			await bases.create('Reason', {
+				quickFilters: [project],
+				views: [{ name: 'Everything', offers: offeringProject }],
+			});
+			await bases.view('Reason', 'Everything').shouldShow('Alpha', 'Beta');
+			await places.tab('Reason').keepEveryNoteWhateverNarrowsIt();
+
+			await quickFilters.inView('Reason', 'Everything').switchOn('Project');
+
+			await quickFilters.shouldSayInANoticeThatTheyAreUnavailable();
+			await quickFilters.dismissNotices();
+			await quickFilters.shouldShowNoNotice();
+			await quickFilters.inView('Reason', 'Everything').shouldSayTheyAreUnavailable();
+		});
+
+		it('should raise the notice once, not again for the next view that cannot be narrowed', async () => {
+			await notes.createTagged('Alpha', 'project');
+			await notes.create('Beta');
+			const offering = { quickFilters: [project], views: [{ name: 'Everything', offers: offeringProject }] };
+			await bases.create('First', offering);
+			await bases.view('First', 'Everything').shouldShow('Alpha', 'Beta');
+			await places.tab('First').keepEveryNoteWhateverNarrowsIt();
+			await quickFilters.inView('First', 'Everything').switchOn('Project');
+			await quickFilters.shouldSayInANoticeThatTheyAreUnavailable();
+			await quickFilters.dismissNotices();
+			await bases.create('Second', offering);
+			await bases.view('Second', 'Everything').shouldShow('Alpha', 'Beta');
+			await places.tab('Second').keepEveryNoteWhateverNarrowsIt();
+
+			await quickFilters.inView('Second', 'Everything').switchOn('Project');
+
+			await quickFilters.inView('Second', 'Everything').shouldSayTheyAreUnavailable();
+			await quickFilters.shouldShowNoNotice();
+		});
+	});
+
 	it('should apply the remembered switch once narrowing can be applied again', async () => {
 		await notes.createTagged('Alpha', 'project');
 		await notes.create('Beta');

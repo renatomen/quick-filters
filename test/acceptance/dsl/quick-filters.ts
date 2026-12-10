@@ -21,6 +21,27 @@ export const quickFilters = {
 		await obsidian.switchOnQuickFilters();
 	},
 
+	/** Obsidian shows a notice, the kind that goes away by itself, in which quick filters say they are unavailable; and it shows one such notice only. */
+	async shouldSayInANoticeThatTheyAreUnavailable(): Promise<void> {
+		await eventually(async () => {
+			const notices = await obsidian.noticesShown();
+			assert.ok(
+				notices.length === 1 && /quick filters are unavailable/i.test(notices[0] ?? ''),
+				`Obsidian does not show one notice that says quick filters are unavailable; it shows ${notices.length === 0 ? 'none' : notices.map((notice) => `"${notice}"`).join(', ')}`,
+			);
+		});
+	},
+
+	/** Clicks away every notice on screen, the way a user does who does not wait for it to go. */
+	async dismissNotices(): Promise<void> {
+		await obsidian.dismissNotices();
+	},
+
+	/** Obsidian shows no notice right now. One look: a notice that is raised is on screen at once, and goes away by itself. */
+	async shouldShowNoNotice(): Promise<void> {
+		assert.deepEqual(await obsidian.noticesShown(), [], 'Obsidian shows a notice');
+	},
+
 	/**
 	 * The quick filters of a base that is open in a tab behind another tab: what its toolbar holds,
 	 * drawn for the moment the tab is shown. The tab is left where it is.
