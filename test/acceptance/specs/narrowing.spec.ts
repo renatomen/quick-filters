@@ -103,6 +103,22 @@ describe('Narrowing a view with quick filters', () => {
 		await quickFilters.inView('Switched again', 'Everything').shouldShowAsOn('Project');
 	});
 
+	// AE3
+	it("should narrow within the view's own filter, never widen it", async () => {
+		await notes.create('Alpha', { tags: ['project'], status: 'open' });
+		await notes.create('Beta', { status: 'open' });
+		await notes.create('Gamma', { tags: ['project'], status: 'closed' });
+		await bases.create('Open work', {
+			quickFilters: [{ caption: 'Project', criteria: 'file.hasTag("project")' }],
+			views: [{ name: 'Open', filter: 'status == "open"', offers: [{ caption: 'Project', pinned: true }] }],
+		});
+		await bases.view('Open work', 'Open').shouldShow('Alpha', 'Beta');
+
+		await quickFilters.inView('Open work', 'Open').switchOn('Project');
+
+		await bases.view('Open work', 'Open').shouldShow('Alpha');
+	});
+
 	describe('the toggles of a view', () => {
 		const offeringProject = {
 			quickFilters: [{ caption: 'Project', criteria: 'file.hasTag("project")' }],
