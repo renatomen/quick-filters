@@ -226,6 +226,15 @@ export const quickFilters = {
 		},
 
 		/**
+		 * Deletes with the keyboard alone, the way a user does who uses no pointer: goes from where
+		 * the keyboard starts in the question to the button that deletes, key by key, and presses it
+		 * with a key.
+		 */
+		async confirmWithKeyboard(): Promise<void> {
+			await obsidian.answerWhether('keys that go ahead');
+		},
+
+		/**
 		 * Presses the key that confirms as the question opens, the way a user does who types on
 		 * without reading: wherever the keyboard starts in the question is what gets pressed.
 		 */

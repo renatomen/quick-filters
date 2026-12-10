@@ -470,10 +470,12 @@ export interface ObsidianDriver {
 
 	/**
 	 * Answers what asks whether to go ahead with something, and returns once it has gone: with its
-	 * button that goes ahead, with its button that does not, or with the key that confirms, pressed
-	 * where the keyboard is as the question opens. Fails when nothing of the kind asks.
+	 * button that goes ahead, with its button that does not, with the key that confirms, pressed
+	 * where the keyboard is as the question opens, or with the keyboard alone: from where the
+	 * keyboard starts, one stop a press to the button that goes ahead, then the key that presses
+	 * it. Fails when nothing of the kind asks, or the button is not reached.
 	 */
-	answerWhether(how: 'go ahead' | 'cancel' | 'key that confirms'): Promise<void>;
+	answerWhether(how: 'go ahead' | 'cancel' | 'key that confirms' | 'keys that go ahead'): Promise<void>;
 
 	/**
 	 * Saves the filter of a view of a base as a quick filter with the keyboard alone: goes to the

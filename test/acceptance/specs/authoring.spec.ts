@@ -1070,4 +1070,44 @@ describe('Renaming a quick filter, deleting it, and choosing which views offer i
 		await bases.view('Deleted while edited', 'Everything').shouldHaveAsItsOwnFilter({ and: ['file.hasTag("project")'] });
 		await bases.view('Deleted while edited', 'Everything').shouldShow('Alpha');
 	});
+
+	it('should delete a quick filter with the keyboard alone, after asking with the keyboard where a key pressed without reading deletes nothing', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('Deleted by keyboard', {
+			quickFilters: [
+				{ caption: 'Project', criteria: 'file.hasTag("project")' },
+				{ caption: 'High', criteria: 'priority == "high"' },
+			],
+			views: [
+				{
+					name: 'Everything',
+					offers: [
+						{ caption: 'High', pinned: true },
+						{ caption: 'Project', pinned: true },
+					],
+				},
+				{ name: 'Mine', offers: [{ caption: 'Project', pinned: false }] },
+			],
+		});
+		await bases.view('Deleted by keyboard', 'Everything').shouldShow('Alpha', 'Beta');
+		const base = await bases.base('Deleted by keyboard').rememberedAsItIs();
+		await quickFilters.inView('Deleted by keyboard', 'Everything').openListWithKeyboard();
+		await quickFilters.inView('Deleted by keyboard', 'Everything').openActionsWithKeyboardOf('Project');
+		await quickFilters.actions.takeWithKeyboard('Delete');
+
+		await quickFilters.deletingQuestion.shouldAskAbout('Project', 2);
+		await quickFilters.deletingQuestion.pressTheKeyThatConfirms();
+		await base.shouldBeExactlyAsItWas();
+
+		await quickFilters.inView('Deleted by keyboard', 'Everything').openListWithKeyboard();
+		await quickFilters.inView('Deleted by keyboard', 'Everything').openActionsWithKeyboardOf('Project');
+		await quickFilters.actions.takeWithKeyboard('Delete');
+		await quickFilters.deletingQuestion.confirmWithKeyboard();
+
+		await bases.base('Deleted by keyboard').shouldDefineQuickFilters({ caption: 'High', criteria: 'priority == "high"' });
+		await quickFilters.inView('Deleted by keyboard', 'Everything').shouldShowTogglesFor('High');
+		// The row the keyboard was in has gone with the quick filter: the keyboard is not left nowhere.
+		await quickFilters.inView('Deleted by keyboard', 'Everything').shouldShowThatTheKeyboardIsOnTheListControl();
+	});
 });

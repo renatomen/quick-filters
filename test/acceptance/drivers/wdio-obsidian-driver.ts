@@ -1287,7 +1287,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		return browser.execute((selector) => document.querySelector<HTMLElement>(selector)?.innerText.trim() ?? null, CONFIRMATION);
 	}
 
-	async answerWhether(how: 'go ahead' | 'cancel' | 'key that confirms'): Promise<void> {
+	async answerWhether(how: 'go ahead' | 'cancel' | 'key that confirms' | 'keys that go ahead'): Promise<void> {
 		// What asks slides into place at the size of a phone: a click meant for a button of it while it moves lands somewhere else.
 		await browser.waitUntil(() => atRest(CONFIRMATION), {
 			timeout: CONTROL_TIMEOUT_MS,
@@ -1297,6 +1297,16 @@ export class WdioObsidianDriver implements ObsidianDriver {
 			await click(`${CONFIRMATION} button.mod-destructive`, 'What asks whether to go ahead has no button that goes ahead.');
 		} else if (how === 'cancel') {
 			await click(`${CONFIRMATION} button:not(.mod-destructive)`, 'What asks whether to go ahead has no button that does not.');
+		} else if (how === 'keys that go ahead') {
+			// The keyboard starts on the button that does not go ahead; the one that does is a stop or more away.
+			const goAhead = `${CONFIRMATION} button.mod-destructive`;
+			for (let presses = 0; presses < MOST_KEY_PRESSES && !(await keyboardIsOn(goAhead)); presses++) {
+				await browser.keys([SHIFT_KEY, TAB_KEY]);
+			}
+			if (!(await keyboardIsOn(goAhead))) {
+				throw new Error('The button that goes ahead was not reached with the keyboard in what asks whether to go ahead.');
+			}
+			await browser.keys(ENTER_KEY);
 		} else {
 			await browser.keys(ENTER_KEY);
 		}
