@@ -126,3 +126,8 @@
 .quick-filters-prompt-problem:empty {
 	display: none;
 }
+
+/* Something said about a caption that can be saved all the same. */
+.quick-filters-prompt-problem.is-note {
+	color: var(--text-muted);
+}

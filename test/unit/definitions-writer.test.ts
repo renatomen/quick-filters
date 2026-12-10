@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { savableOf, withFilterSaved } from '../../src/definitions/writer';
+import { captionTaken, savableOf, withFilterSaved } from '../../src/definitions/writer';
 
 const tagged = 'file.hasTag("project")';
 const high = 'priority == "high"';
@@ -301,5 +301,121 @@ describe('saving the filter of a view as a quick filter', () => {
 			expect(withFilterSaved(withSection({ Project: tagged }), request)).toEqual({ refused: 'not-a-list' });
 			expect(withFilterSaved(withChoices('Project'), request)).toEqual({ refused: 'not-a-list' });
 		});
+	});
+});
+
+describe('saving the filter of a view over a quick filter the base already defines', () => {
+	const base = {
+		quickFilters: [
+			{ caption: 'Open', criteria: 'status == "open"' },
+			{ caption: 'Project', criteria: high, note: 'kept' },
+			{ caption: 'Late', criteria: 'due < today()' },
+		],
+		views: [
+			{ type: 'table', name: 'Everything', filters: { and: [tagged] }, quickFilters: [{ caption: 'Open', pinned: true }] },
+			{ type: 'table', name: 'Other', quickFilters: [{ caption: 'Project', pinned: false }] },
+		],
+	};
+	const request = { view: 'Everything', caption: 'Project', filter: { and: [tagged] }, replace: true };
+
+	it('should give that quick filter what was saved as its criteria, where it is, and leave the others as they are', () => {
+		expect(withFilterSaved(base, request)).toEqual({
+			caption: 'Project',
+			base: {
+				quickFilters: [
+					{ caption: 'Open', criteria: 'status == "open"' },
+					{ caption: 'Project', criteria: tagged, note: 'kept' },
+					{ caption: 'Late', criteria: 'due < today()' },
+				],
+				views: [
+					{
+						type: 'table',
+						name: 'Everything',
+						quickFilters: [
+							{ caption: 'Open', pinned: true },
+							{ caption: 'Project', pinned: true },
+						],
+					},
+					{ type: 'table', name: 'Other', quickFilters: [{ caption: 'Project', pinned: false }] },
+				],
+			},
+		});
+	});
+
+	it('should keep the caption as the base spells it, whatever the capitals of the caption asked for', () => {
+		const saved = withFilterSaved(base, { ...request, caption: '  pROJECT ' });
+
+		expect(saved).toMatchObject({
+			caption: 'Project',
+			base: { quickFilters: [{}, { caption: 'Project', criteria: tagged }, {}], views: [{ quickFilters: [{}, { caption: 'Project', pinned: true }] }, {}] },
+		});
+	});
+
+	it('should pin the choice the view already has of it, where it is', () => {
+		const offering = {
+			...base,
+			views: [
+				{
+					type: 'table',
+					name: 'Everything',
+					filters: { and: [tagged] },
+					quickFilters: [
+						{ caption: 'project', pinned: false },
+						{ caption: 'Open', pinned: true },
+					],
+				},
+			],
+		};
+
+		expect(withFilterSaved(offering, request)).toMatchObject({
+			base: {
+				views: [
+					{
+						quickFilters: [
+							{ caption: 'Project', pinned: true },
+							{ caption: 'Open', pinned: true },
+						],
+					},
+				],
+			},
+		});
+	});
+
+	it('should define the quick filter when the base does not define one with the caption after all', () => {
+		const saved = withFilterSaved(base, { ...request, caption: 'Tagged' });
+
+		expect(saved).toMatchObject({ caption: 'Tagged', base: { quickFilters: [{}, {}, {}, { caption: 'Tagged', criteria: tagged }] } });
+	});
+
+	it('should refuse the caption unless replacing was asked for', () => {
+		expect(withFilterSaved(base, { ...request, replace: false })).toEqual({ refused: 'caption-taken' });
+		expect(withFilterSaved(base, { view: 'Everything', caption: 'Project', filter: { and: [tagged] } })).toEqual({ refused: 'caption-taken' });
+	});
+
+	it('should leave what it was given as it was', () => {
+		const before = structuredClone(base);
+
+		withFilterSaved(base, request);
+
+		expect(base).toEqual(before);
+	});
+});
+
+describe('whether a base already defines a quick filter with a caption', () => {
+	const base = { quickFilters: [{ caption: 'Open', criteria: 'status == "open"' }, { caption: ' Project ' }, 'not an entry'] };
+
+	it('should give the caption as the base spells it, whatever the capitals and the blanks around the caption asked about', () => {
+		expect(captionTaken(base, 'open')).toBe('Open');
+		expect(captionTaken(base, '  OPEN ')).toBe('Open');
+		// An entry counts by its caption alone: one that cannot be read as a quick filter still holds the caption in the file.
+		expect(captionTaken(base, 'project')).toBe('Project');
+	});
+
+	it('should give nothing for a caption the base defines no quick filter with, or when it keeps no list of them', () => {
+		expect(captionTaken(base, 'Late')).toBeUndefined();
+		expect(captionTaken(base, '')).toBeUndefined();
+		expect(captionTaken({ views: [] }, 'Open')).toBeUndefined();
+		expect(captionTaken({ quickFilters: { Open: 'x' } }, 'Open')).toBeUndefined();
+		expect(captionTaken(null, 'Open')).toBeUndefined();
 	});
 });

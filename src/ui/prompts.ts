@@ -1,22 +1,29 @@
 import { Modal, Setting, SuggestModal, type App } from 'obsidian';
 
+/** Something to say about a caption as it is typed. */
+export interface Remark {
+	/** What is said, under the box. */
+	words: string;
+	/** Whether a caption this is said about cannot be saved. Otherwise it is said, and the caption can be saved all the same. */
+	refuses: boolean;
+}
+
 /**
  * Asks for the caption of a quick filter, in a dialog of Obsidian's own with a box to type in.
  * Answers with what was typed once it is saved, with the button or with Enter in the box, and with
  * nothing when the dialog is dismissed.
  *
- * What is typed is checked as it is typed: `problemWith` says, in words, what is wrong with a
- * caption, or nothing when it can be saved. A caption with something wrong is not saved: the
- * dialog stays, and says what is wrong under the box.
+ * What is typed is checked as it is typed: `remarkOn` gives what there is to say about a caption,
+ * or nothing. It is said under the box. A caption it refuses is not saved: the dialog stays.
  */
-export function askCaption(app: App, title: string, problemWith: (caption: string) => string | null): Promise<string | null> {
-	return new Promise((answer) => new CaptionPrompt(app, title, problemWith, answer).open());
+export function askCaption(app: App, title: string, remarkOn: (caption: string) => Remark | null): Promise<string | null> {
+	return new Promise((answer) => new CaptionPrompt(app, title, remarkOn, answer).open());
 }
 
 class CaptionPrompt extends Modal {
 	private typed = '';
 	private saved: string | null = null;
-	/** Whether what is wrong is said: not before something was typed or a save was tried. Nobody is told off for a box they have not got to yet. */
+	/** Whether anything is said about the caption: not before something was typed or a save was tried. Nobody is told off for a box they have not got to yet. */
 	private saying = false;
 	private box!: HTMLInputElement;
 	private problem!: HTMLElement;
@@ -25,7 +32,7 @@ class CaptionPrompt extends Modal {
 	constructor(
 		app: App,
 		title: string,
-		private readonly problemWith: (caption: string) => string | null,
+		private readonly remarkOn: (caption: string) => Remark | null,
 		private readonly answer: (caption: string | null) => void,
 	) {
 		super(app);
@@ -49,7 +56,7 @@ class CaptionPrompt extends Modal {
 				}
 			});
 		});
-		// What is wrong with the caption, said under the box and read out when it changes; the box points at it.
+		// What there is to say about the caption, said under the box and read out when it changes; the box points at it.
 		this.problem = this.contentEl.createDiv({
 			cls: 'quick-filters-prompt-problem',
 			attr: { id: `quick-filters-prompt-problem-${++promptsOpened}`, role: 'alert' },
@@ -73,27 +80,95 @@ class CaptionPrompt extends Modal {
 		this.answer(this.saved);
 	}
 
-	/** Draws the dialog for what the box holds: whether it can be saved, and what is wrong with it when that is to be said. */
-	private check(): string | null {
-		const wrong = this.problemWith(this.typed);
-		const said = this.saying ? wrong : null;
-		this.problem.setText(said ?? '');
+	/** Draws the dialog for what the box holds: whether it can be saved, and what there is to say about it when that is to be said. Answers whether it can be saved. */
+	private check(): boolean {
+		const remark = this.remarkOn(this.typed);
+		const refused = remark?.refuses === true;
+		const said = this.saying ? remark : null;
+		this.problem.setText(said?.words ?? '');
+		// Something said about a caption that can be saved all the same is not drawn as something wrong.
+		this.problem.toggleClass('is-note', said !== null && !refused);
 		// Not the `disabled` of a button, which would take the button out of the reach of the keyboard: pressed, it says why it does not save.
-		say(this.saveButton, 'aria-disabled', wrong !== null && 'true');
-		say(this.box, 'aria-invalid', said !== null && 'true');
+		say(this.saveButton, 'aria-disabled', refused && 'true');
+		say(this.box, 'aria-invalid', said !== null && refused && 'true');
 		say(this.box, 'aria-describedby', said !== null && this.problem.id);
-		return wrong;
+		return !refused;
 	}
 
 	private save(): void {
 		this.saying = true;
-		if (this.check() !== null) {
+		if (!this.check()) {
 			// Whoever tried to save is where the caption is put right.
 			this.box.focus();
 			return;
 		}
 		this.saved = this.typed;
 		this.close();
+	}
+}
+
+/** What a dialog that asks before something is done says. */
+export interface Question {
+	title: string;
+	/** What is asked, in a sentence or two. */
+	words: string;
+	/** What the button that goes ahead is called. */
+	yes: string;
+}
+
+/**
+ * Asks whether to go ahead with something that cannot be taken back by pressing again, in a dialog
+ * of Obsidian's own with a button that goes ahead and one that does not. Answers whether the
+ * button that goes ahead was pressed: dismissing the dialog any other way is no.
+ *
+ * The keyboard starts on the button that does not go ahead, so that a key pressed without reading
+ * changes nothing.
+ */
+export function askWhether(app: App, question: Question): Promise<boolean> {
+	return new Promise((answer) => new Confirmation(app, question, answer).open());
+}
+
+class Confirmation extends Modal {
+	private confirmed = false;
+	private cancel: HTMLButtonElement | undefined;
+
+	constructor(
+		app: App,
+		private readonly question: Question,
+		private readonly answer: (confirmed: boolean) => void,
+	) {
+		super(app);
+		this.modalEl.addClass('quick-filters-confirmation');
+		this.setTitle(question.title);
+	}
+
+	override onOpen(): void {
+		this.contentEl.createEl('p', { text: this.question.words });
+		new Setting(this.contentEl)
+			.addButton((button) =>
+				button
+					.setButtonText(this.question.yes)
+					.setDestructive()
+					.onClick(() => {
+						this.confirmed = true;
+						this.close();
+					}),
+			)
+			.addButton((button) => {
+				this.cancel = button.buttonEl;
+				button.setButtonText('Cancel').onClick(() => this.close());
+			});
+	}
+
+	/** Opens with the keyboard on the button that does not go ahead. Obsidian puts it on the first thing in a dialog once the dialog is open, so it is moved after that. */
+	override open(): void {
+		super.open();
+		this.cancel?.focus();
+	}
+
+	override onClose(): void {
+		this.contentEl.empty();
+		this.answer(this.confirmed);
 	}
 }
 

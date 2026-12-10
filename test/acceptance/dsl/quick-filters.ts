@@ -118,6 +118,15 @@ export const quickFilters = {
 			}, QUESTION_WINDOW_MS);
 		},
 
+		/** The caption is asked for, and what asks says, in words, something that matches about what the box holds. */
+		async shouldAskAndSay(words: RegExp): Promise<void> {
+			await eventually(async () => {
+				const asked = await obsidian.captionAsked();
+				assert.ok(asked, 'Nothing asks for the caption of a quick filter');
+				assert.match(asked.says ?? '', words, 'What asks for the caption of a quick filter does not say the expected about the caption');
+			});
+		},
+
 		/** The caption is asked for, and what asks says nothing against what the box holds. */
 		async shouldAskAndSayNothing(): Promise<void> {
 			await eventually(async () => {
@@ -126,6 +135,38 @@ export const quickFilters = {
 				assert.equal(asked.says, null, 'What asks for the caption of a quick filter says something against the caption');
 			});
 		},
+	},
+
+	/** What asks whether to replace a quick filter the base already has, open over the window. */
+	replacingQuestion: {
+		/** It is asked whether to replace a quick filter, and what asks names the quick filter by its caption, in quotes. */
+		async shouldAskAbout(caption: string): Promise<void> {
+			await eventually(async () => {
+				const asked = await obsidian.replacingAsked();
+				assert.ok(asked !== null, 'Nothing asks whether to replace a quick filter');
+				assert.ok(/replace/i.test(asked) && asked.includes(`"${caption}"`), `What asks does not ask whether to replace the quick filter "${caption}"; it says "${asked}"`);
+			});
+		},
+
+		/** Presses the button that replaces, the way a user does who means it. */
+		async replace(): Promise<void> {
+			await obsidian.answerReplacing('replace');
+		},
+
+		/**
+		 * Presses the key that confirms as the question opens, the way a user does who types on
+		 * without reading: wherever the keyboard starts in the question is what gets pressed.
+		 */
+		async pressTheKeyThatConfirms(): Promise<void> {
+			await obsidian.answerReplacing('key that confirms');
+		},
+	},
+
+	/** Nothing asks anything over the window, a dialog or a list to choose from; watched for a moment. */
+	async shouldAskNothing(): Promise<void> {
+		await steadily(async () => {
+			assert.equal(await obsidian.somethingAsks(), false, 'Something asks over the window');
+		}, QUESTION_WINDOW_MS);
 	},
 
 	/** No list of quick filters is open over the window. */

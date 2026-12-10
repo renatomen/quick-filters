@@ -1,7 +1,7 @@
 import { Notice, parseYaml, stringifyYaml, type App, type TFile } from 'obsidian';
 import { filterOnOneLine, readViewFilter } from '../definitions/reader';
-import { savableOf, saveFilter, type Refusal } from '../definitions/writer';
-import { askCaption, askWhich } from '../ui/prompts';
+import { captionTaken, savableOf, saveFilter, type Refusal } from '../definitions/writer';
+import { askCaption, askWhether, askWhich } from '../ui/prompts';
 
 /** What the action is called, in the menu of a view and on the dialog that asks for the caption. */
 export const SAVE_FILTER = 'Save filter as quick filter';
@@ -52,15 +52,21 @@ export async function whyNothingToSave(app: App, baseFile: TFile, viewName: stri
  * the others staying on the view: then it is asked first which, each condition written on one
  * line. Any other filter is saved whole, and nothing is asked but the caption.
  *
+ * A caption the base already has a quick filter with, whatever its capitals, is said to be taken
+ * as it is typed, and can be saved all the same: then it is asked, naming that quick filter,
+ * whether to replace it, and nothing is saved on anything but a yes.
+ *
  * Answers with the caption the file then knows the quick filter by; with nothing when nothing was
  * saved, because what asked was dismissed, or because the base is no longer as it was read. Then
  * the file is as it was, and why is said in a notice.
  */
 export async function saveFilterAsQuickFilter(app: App, baseFile: TFile, viewName: string): Promise<string | null> {
 	const yaml = { parse: (text: string): unknown => parseYaml(text), stringify: (value: unknown): string => stringifyYaml(value) };
+	let base: unknown;
 	let filter: unknown;
 	try {
-		filter = readViewFilter(yaml.parse(await app.vault.cachedRead(baseFile)), viewName);
+		base = yaml.parse(await app.vault.cachedRead(baseFile));
+		filter = readViewFilter(base, viewName);
 	} catch {
 		new Notice(REFUSALS.unreadable);
 		return null;
@@ -76,11 +82,35 @@ export async function saveFilterAsQuickFilter(app: App, baseFile: TFile, viewNam
 		}
 		condition = part.condition;
 	}
-	const caption = await askCaption(app, SAVE_FILTER, (typed) => (typed.trim() === '' ? NO_CAPTION : null));
+	const caption = await askCaption(app, SAVE_FILTER, (typed) => {
+		if (typed.trim() === '') {
+			return { words: NO_CAPTION, refuses: true };
+		}
+		const taken = captionTaken(base, typed);
+		return taken === undefined ? null : { words: `This base already has a quick filter "${taken}". Saving asks before it replaces it.`, refuses: false };
+	});
 	if (caption === null) {
 		return null;
 	}
-	const outcome = await saveFilter(app.vault, yaml, baseFile, { view: viewName, caption, filter, ...(condition === null ? {} : { condition }) });
+	// A quick filter is replaced only on a yes that names it. The writer refuses one it was not told to replace.
+	const taken = captionTaken(base, caption);
+	const replace =
+		taken !== undefined &&
+		(await askWhether(app, {
+			title: 'Replace quick filter?',
+			words: `This base already has a quick filter "${taken}". Replace it? Every view that offers "${taken}" will then filter by what is saved now.`,
+			yes: 'Replace',
+		}));
+	if (taken !== undefined && !replace) {
+		return null;
+	}
+	const outcome = await saveFilter(app.vault, yaml, baseFile, {
+		view: viewName,
+		caption,
+		filter,
+		...(condition === null ? {} : { condition }),
+		...(replace ? { replace } : {}),
+	});
 	if ('refused' in outcome) {
 		new Notice(REFUSALS[outcome.refused]);
 		return null;

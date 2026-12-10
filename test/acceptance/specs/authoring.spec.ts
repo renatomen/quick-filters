@@ -149,6 +149,57 @@ describe('Making a quick filter from the filter of a view', () => {
 		await base.shouldBeExactlyAsItWas();
 	});
 
+	describe('with a caption the base already has a quick filter with', () => {
+		// "Project" is, to begin with, the notes of high priority; another view offers it too.
+		beforeEach(async () => {
+			await notes.create('Alpha', { tags: ['project'], priority: 'high' });
+			await notes.create('Beta', { tags: ['project'] });
+			await notes.create('Delta', { priority: 'high' });
+			await bases.create('Taken', {
+				quickFilters: [{ caption: 'Project', criteria: 'priority == "high"' }],
+				views: [
+					{ name: 'Everything', filter: 'file.hasTag("project")' },
+					{ name: 'Other', offers: [{ caption: 'Project', pinned: false }] },
+				],
+			});
+			await bases.view('Taken', 'Everything').shouldShow('Alpha', 'Beta');
+		});
+
+		it('should say so as the caption is typed, ask before it replaces, and replace nothing at a key pressed without reading', async () => {
+			const base = await bases.base('Taken').rememberedAsItIs();
+			await quickFilters.inView('Taken', 'Everything').askToSaveFilter();
+
+			// Captions are told apart whatever their capitals.
+			await quickFilters.captionQuestion.type('project');
+			await quickFilters.captionQuestion.shouldAskAndSay(/already has a quick filter "Project"/);
+			await quickFilters.captionQuestion.save();
+			await quickFilters.replacingQuestion.shouldAskAbout('Project');
+			await quickFilters.replacingQuestion.pressTheKeyThatConfirms();
+
+			await quickFilters.shouldAskNothing();
+			await base.shouldBeExactlyAsItWas();
+			await quickFilters.inView('Taken', 'Everything').shouldShowTogglesFor();
+			await bases.view('Taken', 'Everything').shouldShow('Alpha', 'Beta');
+		});
+
+		it('should give that quick filter the filter of the view once replacing is confirmed, for every view that offers it', async () => {
+			await quickFilters.inView('Taken', 'Everything').askToSaveFilter();
+			await quickFilters.captionQuestion.type('project');
+			await quickFilters.captionQuestion.save();
+			await quickFilters.replacingQuestion.shouldAskAbout('Project');
+
+			await quickFilters.replacingQuestion.replace();
+
+			// It keeps the caption as the base spells it.
+			await quickFilters.inView('Taken', 'Everything').shouldShowAsOn('Project');
+			await bases.view('Taken', 'Everything').shouldGoOnShowing('Alpha', 'Beta');
+			await bases.base('Taken').shouldDefineQuickFilters({ caption: 'Project', criteria: 'file.hasTag("project")' });
+			await bases.view('Taken', 'Everything').shouldHaveNoFilterOfItsOwn();
+			await bases.view('Taken', 'Everything').shouldOffer({ caption: 'Project', pinned: true });
+			await bases.view('Taken', 'Other').shouldOffer({ caption: 'Project', pinned: false });
+		});
+	});
+
 	it('should save nothing, and say why, when the filter of the view is no longer the one it was asked to save', async () => {
 		await notes.create('Alpha', { tags: ['project'], priority: 'high' });
 		await notes.create('Beta', { priority: 'high' });

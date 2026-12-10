@@ -1023,6 +1023,30 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		);
 	}
 
+	async replacingAsked(): Promise<string | null> {
+		if (!(await atRest(REPLACING_QUESTION))) {
+			return null;
+		}
+		return browser.execute((selector) => document.querySelector<HTMLElement>(selector)?.innerText.trim() ?? null, REPLACING_QUESTION);
+	}
+
+	async answerReplacing(how: 'replace' | 'key that confirms'): Promise<void> {
+		// What asks slides into place at the size of a phone: a click meant for a button of it while it moves lands somewhere else.
+		await browser.waitUntil(() => atRest(REPLACING_QUESTION), {
+			timeout: CONTROL_TIMEOUT_MS,
+			timeoutMsg: 'Nothing asks whether to replace a quick filter.',
+		});
+		if (how === 'replace') {
+			await click(`${REPLACING_QUESTION} button.mod-destructive`, 'What asks whether to replace a quick filter has no button that replaces.');
+		} else {
+			await browser.keys(ENTER_KEY);
+		}
+		await browser.waitUntil(async () => !(await browser.$(REPLACING_QUESTION).isExisting()), {
+			timeout: CONTROL_TIMEOUT_MS,
+			timeoutMsg: 'What asks whether to replace a quick filter stayed open after it was answered.',
+		});
+	}
+
 	async saveViewFilterAsQuickFilterByKeyboard(base: string, view: string, caption: string, condition?: string): Promise<void> {
 		const where = `the view "${view}" of the base "${base}"`;
 		await this.showView(base, view);
@@ -1907,6 +1931,9 @@ const WHOLE_FILTER = 'The whole filter';
 
 /** What asks for the caption of a quick filter, open over the window: one of Obsidian's own dialogs, which the plugin marks as its own. */
 const CAPTION_PROMPT = '.modal.quick-filters-caption-prompt';
+
+/** What asks whether to replace a quick filter, open over the window: a dialog of Obsidian's own, which the plugin marks as its own. */
+const REPLACING_QUESTION = '.modal.quick-filters-confirmation';
 
 /** Where what asks for a caption says what is wrong with the caption in its box. */
 const CAPTION_PROBLEM = '.quick-filters-prompt-problem';

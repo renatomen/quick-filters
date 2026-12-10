@@ -49,6 +49,11 @@ export interface SaveRequest {
 	filter: unknown;
 	/** Which of the conditions that filter requires is saved, counted from 0, as `savableOf` numbers them. Without one, the whole filter. */
 	condition?: number;
+	/**
+	 * Whether a quick filter the base already defines with the caption, whatever its capitals, is
+	 * given what is saved in place of its criteria. Without this such a caption is refused.
+	 */
+	replace?: boolean;
 }
 
 /** A base as it is to be written, and the caption its file then knows the saved quick filter by. */
@@ -64,7 +69,7 @@ export interface Saved {
  * - `view-gone`: the base has no view of that name.
  * - `no-filter`: the view has no filter of its own that asks anything of a note.
  * - `filter-changed`: the filter of the view is not the one that was to be saved, or has no such condition to save.
- * - `caption-taken`: the base already defines a quick filter with that caption, whatever its capitals.
+ * - `caption-taken`: the base already defines a quick filter with that caption, whatever its capitals, and replacing it was not asked for.
  * - `not-a-list`: where the base keeps its quick filters, or the view its choices, there is something else than a list.
  * - `unreadable`: what the file holds cannot be read as a base at all.
  */
@@ -76,10 +81,12 @@ export type Refusal = 'no-caption' | 'view-gone' | 'no-filter' | 'filter-changed
  * the view offers it, pinned; and the view no longer has of its own what was saved: no filter, or
  * a filter that requires the conditions that are left. Everything else is as it was given, in the
  * order it was given. What was given is not changed.
+ *
+ * A caption the base already defines a quick filter with is refused, unless replacing was asked
+ * for: then that quick filter gets what was saved as its criteria, for every view that offers it.
  */
 export function withFilterSaved(base: unknown, request: SaveRequest): Saved | { refused: Refusal } {
-	const caption = request.caption.trim();
-	if (caption === '') {
+	if (request.caption.trim() === '') {
 		return { refused: 'no-caption' };
 	}
 	const file = mapOf(base);
@@ -108,9 +115,13 @@ export function withFilterSaved(base: unknown, request: SaveRequest): Saved | { 
 	if (!definitions || !choices) {
 		return { refused: 'not-a-list' };
 	}
-	if (definitions.some((definition) => sameCaption(mapOf(definition)?.caption, caption))) {
+	const defined = definitions.findIndex((definition) => sameCaption(mapOf(definition)?.caption, request.caption));
+	const held = mapOf(definitions[defined]);
+	if (held && !request.replace) {
 		return { refused: 'caption-taken' };
 	}
+	// A quick filter the base defines already keeps its caption as the base spells it: views that offer it know it by that.
+	const caption = held ? String(held.caption).trim() : request.caption.trim();
 	// The view keeps every key it had, in the order it had them, with what is left of its filter where its filter was. Its choices stay where they were, or come last.
 	const rest = Object.fromEntries(Object.entries(view).flatMap(([key, value]) => (key === 'filters' ? kept.map((filter) => [key, filter]) : [[key, value]])));
 	const chosen = choices.findIndex((choice) => sameCaption(mapOf(choice)?.caption, caption));
@@ -122,10 +133,21 @@ export function withFilterSaved(base: unknown, request: SaveRequest): Saved | { 
 			// The first quick filter of a base goes where Bases itself writes what is not its own: in front. Otherwise they stay where they are.
 			...('quickFilters' in file ? {} : { quickFilters: [] }),
 			...file,
-			quickFilters: [...definitions, { caption, criteria }],
+			// One that is replaced stays where it is, with whatever else its entry holds; a new one comes last.
+			quickFilters: held ? definitions.map((other, at) => (at === defined ? { ...held, caption, criteria } : other)) : [...definitions, { caption, criteria }],
 			views: views.map((other, at) => (at === position ? viewSaved : other)),
 		},
 	};
+}
+
+/**
+ * The caption, as the base spells it, of the quick filter a base already defines with a caption,
+ * whatever its capitals; nothing when it defines none. This is what saving with that caption would
+ * replace, as far as the base given tells: the writer finds out again in the file it writes.
+ */
+export function captionTaken(base: unknown, caption: string): string | undefined {
+	const held = (listOf(mapOf(base)?.quickFilters) ?? []).map((definition) => mapOf(definition)?.caption).find((one) => sameCaption(one, caption));
+	return typeof held === 'string' ? held.trim() : undefined;
 }
 
 /** Something of the filter of a view that can be saved as a quick filter. */

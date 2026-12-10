@@ -364,6 +364,19 @@ export interface ObsidianDriver {
 	captionAsked(): Promise<{ says: string | null } | null>;
 
 	/**
+	 * What asks whether to replace a quick filter says right now, title and words, once it has come
+	 * to rest over the window. Null when nothing of the kind asks.
+	 */
+	replacingAsked(): Promise<string | null>;
+
+	/**
+	 * Answers what asks whether to replace a quick filter, and returns once it has gone: with its
+	 * button that replaces, or with the key that confirms, pressed where the keyboard is as the
+	 * question opens. Fails when nothing of the kind asks.
+	 */
+	answerReplacing(how: 'replace' | 'key that confirms'): Promise<void>;
+
+	/**
 	 * Saves the filter of a view of a base as a quick filter with the keyboard alone: goes to the
 	 * button of the actions of quick filters key by key and presses it, goes down the menu to the
 	 * action that saves the filter of the view and takes it, types the caption where it is asked
