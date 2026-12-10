@@ -62,7 +62,7 @@ export default class QuickFiltersPlugin extends Plugin {
 		);
 		// The toggles outlive a change of the place itself: a base renamed while it is open keeps them,
 		// and is known by its new path from then on. So the place is asked for each time it is needed.
-		const show = drawToggles(host, offered, ({ caption }) => {
+		const toggles = drawToggles(host, offered, ({ caption }) => {
 			const now = view.place;
 			if (now) {
 				this.switches.flip(now, viewName, caption);
@@ -74,10 +74,10 @@ export default class QuickFiltersPlugin extends Plugin {
 			const switchedOn = now ? this.switches.switchedOn(now, viewName) : [];
 			const narrowing = offered.filter(({ caption }) => switchedOn.includes(caption));
 			const captions = narrowing.map(({ caption }) => caption);
-			show(captions, false);
+			toggles.showSwitchedOn(captions, false);
 			view.narrowBy(
 				narrowing.map(({ criteria }) => criteria),
-				() => show(captions, true),
+				(state) => (state === 'available' ? toggles.showSwitchedOn(captions, true) : toggles.showUnavailable()),
 			);
 		};
 		this.drawn.set(view, { viewName, narrowBySwitchedOn });

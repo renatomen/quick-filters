@@ -196,6 +196,15 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		}
 	}
 
+	async switchOnQuickFilters(): Promise<void> {
+		// What the switch of a plugin in the settings of Obsidian does. Obsidian leaves a plugin that is on as it is.
+		await obsidianPage.enablePlugin(PLUGIN_ID);
+		const on = await browser.executeObsidian(({ plugins }, key) => key in plugins, PLUGIN_KEY);
+		if (!on) {
+			throw new Error('Quick filters could not be switched on.');
+		}
+	}
+
 	async emptyVault(): Promise<void> {
 		// Back to the files the run started with, which are none: the vault of the suite holds only Obsidian's settings.
 		// The files are deleted through Obsidian, which stays open and keeps its settings and plugins.
@@ -928,6 +937,35 @@ export class WdioObsidianDriver implements ObsidianDriver {
 				return step.call(this, Array.from(this.results, ([, entry]) => entry), order);
 			};
 		}, found);
+	}
+
+	async makeNarrowingImpossibleAt(place: Place): Promise<void> {
+		const found = await this.onScreenAt(place);
+		const done = await browser.execute((position) => {
+			const results = (window as unknown as PageMemory).basesFound?.[position]?.results;
+			// With a step of quick filters already there, this would keep that step in place for good.
+			if (!results || Object.prototype.hasOwnProperty.call(results, 'values')) {
+				return false;
+			}
+			// Quick filters narrow by putting a step of their own where Bases takes the notes out of its
+			// results. The step Bases has there is not taken away, since Bases calls it itself: it is
+			// fixed where it is, so that nothing can be put in its place.
+			const step: unknown = Reflect.get(results, 'values');
+			Object.defineProperty(results, 'values', { value: step, writable: false, configurable: false });
+			return true;
+		}, found);
+		if (!done) {
+			throw new Error(`${describePlace(place)} is already set up for narrowing, or has no notes to narrow.`);
+		}
+	}
+
+	async unavailabilitySaidIn(base: string, view: string): Promise<string | null> {
+		await this.showView(base, view);
+		// The words are on a line of their own under the toolbar of the base. In one step, as for the toggles.
+		return browser.execute((selector) => {
+			const said = document.querySelector<HTMLElement>(selector);
+			return said?.isShown() ? said.innerText.trim() : null;
+		}, `${ACTIVE_TAB} .quick-filters-unavailable`);
 	}
 
 	async openBase(base: string): Promise<void> {

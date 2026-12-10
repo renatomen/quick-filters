@@ -1,18 +1,20 @@
+import { takesStep, type ViewState } from './capability';
 import type { EntryTest } from './evaluator';
 import type { BasesController, BasesEntry, BasesResults } from './internals';
 import { stopWatchingDrawing, watchDrawing } from './render-signal';
 
 type TakeEntries = BasesResults['values'];
 
-/** What narrows one place: the wrapper put on the results of its controller, and the tests an entry must pass right now. */
+/** What narrows one place: the tests an entry must pass right now, and the step put on the results of its controller. */
 interface Overlay {
 	tests: EntryTest[];
-	/** The entries that passed, the last time the wrapper ran with the tests of now; absent until it has. */
+	/** The entries that passed, the last time the step ran with the tests of now; absent until it has. */
 	kept?: Set<BasesEntry>;
-	/** To be called once the view is seen to hold no entry but ones that passed the tests of now. */
-	whenNarrowed?: () => void;
-	wrapper: TakeEntries;
-	/** What the results themselves held in the wrapper's place, when they held anything: another plugin's wrapper. */
+	/** To be told once the view is seen to hold no entry but ones that passed the tests of now. */
+	tell?: (state: ViewState) => void;
+	/** The step that narrows, once it is in place on the results; absent while they do not take it. */
+	step?: TakeEntries;
+	/** What the results themselves held in the step's place, when they held anything: another plugin's step. */
 	replaced?: TakeEntries;
 }
 
@@ -25,38 +27,48 @@ const overlays = new WeakMap<BasesController, Overlay>();
  * The narrowing sits where Bases takes the entries out of the results of a place, each time it
  * works out what to show. Everything Bases makes of them comes after: its count of results, its
  * search box, sorting, the limit, groups and summaries. The step that applies the search box comes
- * too late for the count. The results of a controller are wrapped the first time it is narrowed.
+ * too late for the count. A step is put on the results of a controller the first time it is narrowed.
  *
- * That the wrapper ran does not show the view is narrowed: something else may sit on the same
- * step, or between it and the view. So `whenNarrowed` is called only once the view has drawn,
- * after the wrapper ran with these tests, and every entry it was given is one that passed them.
+ * `tell` is told how the view stands with this narrowing, once that is known:
+ *
+ * - `unavailable`, at once, when the results do not take the step. The view is left as Bases makes it.
+ * - `available`, once the view has drawn after the step ran with these tests, and every entry it
+ *   was given is one that passed them. That the step ran does not show the view is narrowed:
+ *   something else may sit on the same step, or between it and the view.
+ *
+ * Nothing is told after the view has been asked to narrow by something else.
  */
-export function narrow(controller: BasesController, tests: EntryTest[], whenNarrowed?: () => void): void {
-	const overlay = overlays.get(controller) ?? (tests.length > 0 ? wrap(controller) : undefined);
+export function narrow(controller: BasesController, tests: EntryTest[], tell?: (state: ViewState) => void): void {
+	const overlay = overlays.get(controller) ?? (tests.length > 0 ? overlayOf(controller) : undefined);
 	if (!overlay || (overlay.tests.length === 0 && tests.length === 0)) {
 		return;
 	}
 	overlay.tests = tests;
 	delete overlay.kept;
-	if (tests.length > 0 && whenNarrowed) {
-		overlay.whenNarrowed = whenNarrowed;
-		watchDrawing(controller, (shown) => confirm(overlay, shown));
-	} else {
-		delete overlay.whenNarrowed;
+	delete overlay.tell;
+	if (tests.length > 0) {
+		if (!overlay.step && !putInPlace(controller, overlay)) {
+			tell?.('unavailable');
+			return;
+		}
+		if (tell) {
+			overlay.tell = tell;
+			watchDrawing(controller, (shown) => confirm(overlay, shown));
+		}
 	}
 	controller.requestNotifyView();
 }
 
 /** Called each time the view of a narrowed place has drawn: tells, once, when it is seen to be narrowed. */
 function confirm(overlay: Overlay, shown: BasesEntry[]): void {
-	const { kept, whenNarrowed } = overlay;
-	if (kept && whenNarrowed && shown.every((entry) => kept.has(entry))) {
-		delete overlay.whenNarrowed;
-		whenNarrowed();
+	const { kept, tell } = overlay;
+	if (kept && tell && shown.every((entry) => kept.has(entry))) {
+		delete overlay.tell;
+		tell('available');
 	}
 }
 
-/** Leaves a place as Bases made it: the view is no longer narrowed, and the wrapper is taken off. */
+/** Leaves a place as Bases made it: the view is no longer narrowed, and the step is taken off. */
 export function release(controller: BasesController): void {
 	const overlay = overlays.get(controller);
 	if (!overlay) {
@@ -64,12 +76,12 @@ export function release(controller: BasesController): void {
 	}
 	overlays.delete(controller);
 	stopWatchingDrawing(controller);
-	// Under a wrapper another plugin put on top, this one stays, and passes every entry through.
+	// Under a step another plugin put on top, this one stays, and passes every entry through.
 	overlay.tests = [];
 	delete overlay.kept;
-	delete overlay.whenNarrowed;
+	delete overlay.tell;
 	const { results } = controller;
-	if (results.values === overlay.wrapper) {
+	if (overlay.step && results.values === overlay.step) {
 		if (overlay.replaced) {
 			results.values = overlay.replaced;
 		} else {
@@ -79,25 +91,33 @@ export function release(controller: BasesController): void {
 	controller.requestNotifyView();
 }
 
-function wrap(controller: BasesController): Overlay {
-	const { results } = controller;
-	const original = results.values;
-	const overlay: Overlay = {
-		tests: [],
-		wrapper() {
-			const { tests } = overlay;
-			if (tests.length === 0) {
-				return original.call(results);
-			}
-			const kept = Array.from(original.call(results)).filter((entry) => tests.every((test) => test(entry)));
-			overlay.kept = new Set(kept);
-			return kept.values();
-		},
-	};
-	if (Object.prototype.hasOwnProperty.call(results, 'values')) {
-		overlay.replaced = original;
-	}
-	results.values = overlay.wrapper;
+function overlayOf(controller: BasesController): Overlay {
+	const overlay: Overlay = { tests: [] };
 	overlays.set(controller, overlay);
 	return overlay;
+}
+
+/**
+ * Puts the step that narrows on the results of a place, in front of the step they have, and tells
+ * whether they took it. The results of a controller are the same map for as long as it lives.
+ */
+function putInPlace(controller: BasesController, overlay: Overlay): boolean {
+	const { results } = controller;
+	const original = results.values;
+	const replaced = Object.prototype.hasOwnProperty.call(results, 'values') ? original : undefined;
+	const step: TakeEntries = () => {
+		const { tests } = overlay;
+		if (tests.length === 0) {
+			return original.call(results);
+		}
+		const kept = Array.from(original.call(results)).filter((entry) => tests.every((test) => test(entry)));
+		overlay.kept = new Set(kept);
+		return kept.values();
+	};
+	if (!takesStep(results, step)) {
+		return false;
+	}
+	overlay.step = step;
+	overlay.replaced = replaced;
+	return true;
 }

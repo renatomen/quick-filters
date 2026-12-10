@@ -131,6 +131,12 @@ export interface ObsidianDriver {
 	/** Switches the quick filters plugin off, as on a device that does not have it. */
 	switchOffQuickFilters(): Promise<void>;
 
+	/**
+	 * Switches the quick filters plugin on, the way a user does in the settings of Obsidian: it starts
+	 * with whatever is open. Nothing happens when it is on already.
+	 */
+	switchOnQuickFilters(): Promise<void>;
+
 	/** Takes every file out of the vault, so that it holds no note and no base. A tab that showed one of them no longer does. */
 	emptyVault(): Promise<void>;
 
@@ -290,4 +296,17 @@ export interface ObsidianDriver {
 	 * narrowing asks for.
 	 */
 	keepEveryNoteAt(place: Place): Promise<void>;
+
+	/**
+	 * From now on nothing can narrow the base on screen at a place, as in a version of Obsidian that
+	 * leaves quick filters no way in: the base goes on working out and showing its notes as it always
+	 * does. It has to be done before quick filters act on the place.
+	 */
+	makeNarrowingImpossibleAt(place: Place): Promise<void>;
+
+	/**
+	 * What a view of a base says, in words that stay on screen, about quick filters being unavailable
+	 * in it; null when it says nothing of the kind.
+	 */
+	unavailabilitySaidIn(base: string, view: string): Promise<string | null>;
 }

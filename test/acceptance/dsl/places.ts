@@ -40,6 +40,15 @@ function at(place: Place, description: string) {
 			await obsidian.keepEveryNoteAt(place);
 		},
 
+		/**
+		 * From now on narrowing cannot be applied to the base at the place, as in a version of Obsidian
+		 * quick filters cannot work with. The base goes on showing its notes as it always does. Quick
+		 * filters have to be switched off while this is done: it comes before they act on the place.
+		 */
+		async makeNarrowingImpossible(): Promise<void> {
+			await obsidian.makeNarrowingImpossibleAt(place);
+		},
+
 		/** Changes the base at the place to another of its views, through the list of views of Bases. */
 		async switchTo(view: string): Promise<void> {
 			await obsidian.switchView(place, view);

@@ -1,9 +1,10 @@
 import { Component, type App, type EventRef, type TFile } from 'obsidian';
 import type { Place } from '../state/place-key';
+import type { ViewState } from './capability';
 import { readCriteria } from './evaluator';
 import type { BasesController } from './internals';
 import { narrow, release } from './overlay';
-import { removeToggleHost, toggleHostOf } from './toolbar-host';
+import { removeToggleHost, toggleHostOf, type ToggleHost } from './toolbar-host';
 
 /** A view of a base that is live in Obsidian, as the rest of the plugin sees it. */
 export interface ViewHandle {
@@ -13,17 +14,18 @@ export interface ViewHandle {
 	readonly baseFile: TFile | null;
 	/** The name of the view on screen; empty while the place shows no view. */
 	readonly viewName: string;
-	/** The element the toggles of the view are drawn in; null when the place cannot hold them. */
-	toggleHost(): HTMLElement | null;
+	/** Where the view shows its quick filters; null when the place cannot show them. */
+	toggleHost(): ToggleHost | null;
 	/**
 	 * Narrows the view to the notes that meet every one of the criteria, each written in Bases'
 	 * filter language, without changing the base. With no criteria the view shows all its notes again.
 	 *
-	 * `whenNarrowed` is called once the view has been seen to draw its notes with none among them
-	 * that fails the criteria. It is not called when that is never seen, nor after the view has been
-	 * asked to narrow by something else.
+	 * `tell` is told how the view stands with this narrowing, once that is known: `available` once
+	 * the view has been seen to draw its notes with none among them that fails the criteria, and
+	 * `unavailable` when there is evidence that narrowing does not take effect in it; the view then
+	 * shows all its notes. Nothing is told after the view has been asked to narrow by something else.
 	 */
-	narrowBy(criteria: string[], whenNarrowed?: () => void): void;
+	narrowBy(criteria: string[], tell?: (state: ViewState) => void): void;
 }
 
 /**
@@ -80,9 +82,9 @@ export class ViewLocator extends Component {
 					return controller.viewName;
 				},
 				toggleHost: () => toggleHostOf(controller),
-				narrowBy: (criteria, whenNarrowed) => {
+				narrowBy: (criteria, tell) => {
 					const { query } = controller;
-					narrow(controller, query ? criteria.map((one) => readCriteria(query, one)) : [], whenNarrowed);
+					narrow(controller, query ? criteria.map((one) => readCriteria(query, one)) : [], tell);
 				},
 			};
 			this.found.set(controller, {

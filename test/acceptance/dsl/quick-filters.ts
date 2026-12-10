@@ -8,9 +8,17 @@ export const quickFilters = {
 		assert.deepEqual(problems, [], 'Quick filters did not load cleanly');
 	},
 
-	/** Runs the rest of the specifications as on a device that does not have quick filters. */
+	/** Switches quick filters off altogether: from then on Obsidian runs as on a device that does not have them. */
 	async switchOff(): Promise<void> {
 		await obsidian.switchOffQuickFilters();
+	},
+
+	/**
+	 * Switches quick filters on again, the way a user does in the settings of Obsidian: they start
+	 * with whatever is open. Nothing happens when they are on already.
+	 */
+	async switchBackOn(): Promise<void> {
+		await obsidian.switchOnQuickFilters();
 	},
 
 	/** The quick filters a view of a base offers, where that view is on screen. */
@@ -54,6 +62,17 @@ export const quickFilters = {
 						await obsidian.quickFilterShownAsOnInEachPaneOf(base, view, caption),
 						[true, true],
 						`The view "${view}" of the base "${base}" does not show the quick filter "${caption}" as on in both panes`,
+					);
+				});
+			},
+
+			/** The view says, in words that stay on screen, that quick filters are unavailable in it. */
+			async shouldSayTheyAreUnavailable(): Promise<void> {
+				await eventually(async () => {
+					const said = await obsidian.unavailabilitySaidIn(base, view);
+					assert.ok(
+						said !== null && /unavailable/i.test(said),
+						`The view "${view}" of the base "${base}" does not say that quick filters are unavailable; it says ${said === null ? 'nothing' : `"${said}"`}`,
 					);
 				});
 			},

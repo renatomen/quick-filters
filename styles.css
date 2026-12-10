@@ -27,3 +27,15 @@
 .quick-filters-toggle[aria-pressed='true']:hover {
 	background-color: var(--interactive-accent-hover);
 }
+
+/* The line under the header of a view, where the view says in words how it stands with its quick filters. */
+.quick-filters-words {
+	padding: var(--size-2-2) var(--size-4-2);
+	border-bottom: var(--border-width) solid var(--background-modifier-border);
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+.quick-filters-words:empty {
+	display: none;
+}
