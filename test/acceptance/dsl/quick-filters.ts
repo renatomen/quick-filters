@@ -372,6 +372,11 @@ export const quickFilters = {
 				await quickFilters.replacingQuestion.shouldAskAbout(caption);
 			},
 
+			/** Presses the button that saves the copy over its quick filter, where the view says the quick filter is being edited, and nothing more. */
+			async pressSaveOver(): Promise<void> {
+				await obsidian.pressSaveCopyOver(base, view);
+			},
+
 			/**
 			 * Discards the copy that is being edited in the filter of the view, the way a user does:
 			 * presses the button that discards it where the view says the quick filter is being edited.

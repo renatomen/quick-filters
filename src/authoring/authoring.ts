@@ -1,4 +1,4 @@
-import type { App, TFile } from 'obsidian';
+import { Notice, type App, type TFile } from 'obsidian';
 import type { ViewState } from '../bases/capability';
 import type { ViewHandle } from '../bases/locator';
 import type { SwitchStore } from '../state/switch-store';
@@ -26,7 +26,7 @@ export interface Offering {
 	baseFile: TFile;
 	viewName: string;
 	/** How the view stands with narrowing right now. */
-	standing(): ViewState;
+	standing: () => ViewState;
 }
 
 /** How long an action waits for Bases to write a change of its own to the file of a base, which it does about two seconds after the change. */
@@ -91,7 +91,11 @@ export class Authoring {
 	}
 
 	/** Why no quick filter can be edited in a view right now, in words; nothing when one can. */
-	private whyNotEdit({ baseFile, viewName }: Offering): string | null {
+	private whyNotEdit({ baseFile, viewName, standing }: Offering): string | null {
+		// A copy in the filter of a view that cannot be narrowed could not be saved from there: saving is withheld in such a view.
+		if (standing() === 'unavailable') {
+			return NOT_WHILE_UNAVAILABLE;
+		}
 		// One copy at a time in the filter of a view: which condition is the copy is remembered for one.
 		const edit = this.edits.of(baseFile.path, viewName);
 		return edit ? `"${edit.caption}" is already being edited in this view.` : null;
@@ -117,9 +121,14 @@ export class Authoring {
 	 * With `overEdited`, what is saved is offered to go over the quick filter that is being edited
 	 * in the view. Either way, an edit whose copy has left the view with what was saved is over.
 	 */
-	private async saveFilter({ view, baseFile, viewName }: Offering, overEdited = false): Promise<void> {
+	private async saveFilter({ view, baseFile, viewName, standing }: Offering, overEdited = false): Promise<void> {
 		const edit = overEdited ? this.edits.of(baseFile.path, viewName) : undefined;
 		if (overEdited && !edit) {
+			return;
+		}
+		// The menu of a view withholds saving where quick filters are unavailable; the button that saves over says so when it is pressed.
+		if (standing() === 'unavailable') {
+			new Notice('Nothing was saved: quick filters are unavailable in this view.');
 			return;
 		}
 		const saved = await saveFilterAsQuickFilter(this.toChange(baseFile), viewName, edit);

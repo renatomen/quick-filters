@@ -685,4 +685,62 @@ describe('Changing a quick filter by editing a copy of it in the filter of a vie
 		await bases.base('Declined').shouldDefineQuickFilters({ caption: 'Project', criteria: 'file.hasTag("client")' });
 		await quickFilters.inView('Declined', 'Everything').shouldNotSayItIsEditing();
 	});
+
+	it('should not offer to edit a quick filter in a view where quick filters are unavailable, and say why', async () => {
+		await notes.create('Alpha', { tags: ['project'], priority: 'high' });
+		await notes.create('Beta', { tags: ['project'] });
+		await bases.create('No edit', {
+			quickFilters: [{ caption: 'High', criteria: 'priority == "high"' }],
+			views: [{ name: 'Everything', offers: [{ caption: 'High', pinned: true }] }],
+		});
+		await bases.view('No edit', 'Everything').shouldShow('Alpha', 'Beta');
+		await places.tab('No edit').keepEveryNoteWhateverNarrowsIt();
+		await quickFilters.inView('No edit', 'Everything').switchOn('High');
+		await quickFilters.inView('No edit', 'Everything').shouldSayTheyAreUnavailable();
+		const base = await bases.base('No edit').rememberedAsItIs();
+
+		await quickFilters.inView('No edit', 'Everything').openActionsOf('High');
+
+		// A copy put into the filter of a view that cannot be narrowed could not be seen to do anything, nor saved from there.
+		await quickFilters.actions.shouldWithhold('Edit', /unavailable in this view/i);
+		await quickFilters.actions.dismiss();
+		await base.shouldBeExactlyAsItWas();
+	});
+
+	it('should save nothing over a quick filter from a view where quick filters have become unavailable, say why, and still discard the copy', async () => {
+		await notes.create('Alpha', { tags: ['project'], priority: 'high' });
+		await notes.create('Beta', { tags: ['project'] });
+		await notes.create('Delta');
+		await bases.create('Unavailable since', {
+			quickFilters: [
+				{ caption: 'Project', criteria: 'file.hasTag("project")' },
+				{ caption: 'High', criteria: 'priority == "high"' },
+			],
+			views: [
+				{
+					name: 'Everything',
+					offers: [
+						{ caption: 'Project', pinned: true },
+						{ caption: 'High', pinned: true },
+					],
+				},
+			],
+		});
+		await quickFilters.inView('Unavailable since', 'Everything').edit('Project');
+		await bases.view('Unavailable since', 'Everything').shouldShow('Alpha', 'Beta');
+		await places.tab('Unavailable since').keepEveryNoteWhateverNarrowsIt();
+		await quickFilters.inView('Unavailable since', 'Everything').switchOn('High');
+		await quickFilters.inView('Unavailable since', 'Everything').shouldSayTheyAreUnavailable();
+		const base = await bases.base('Unavailable since').rememberedAsItIs();
+
+		await quickFilters.inView('Unavailable since', 'Everything').pressSaveOver();
+
+		await quickFilters.shouldSayInANoticeThatNothingWasSaved(/unavailable in this view/i);
+		await quickFilters.shouldAskNothing();
+		await base.shouldBeExactlyAsItWas();
+		// Discarding is the way out of an edit wherever the view stands.
+		await quickFilters.inView('Unavailable since', 'Everything').discardCopy();
+		await bases.view('Unavailable since', 'Everything').shouldHaveNoFilterOfItsOwn();
+		await quickFilters.inView('Unavailable since', 'Everything').shouldNotSayItIsEditing();
+	});
 });

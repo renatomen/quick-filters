@@ -410,6 +410,13 @@ export interface ObsidianDriver {
 	takeActionOnQuickFilter(base: string, view: string, caption: string, action: QuickFilterAction): Promise<void>;
 
 	/**
+	 * Presses the button that saves the copy of a quick filter that is being edited in a view of a
+	 * base over that quick filter, where the view says the quick filter is being edited, and waits
+	 * for nothing.
+	 */
+	pressSaveCopyOver(base: string, view: string): Promise<void>;
+
+	/**
 	 * Discards the copy of a quick filter that is being edited in a view of a base, the way a user
 	 * does: presses the button that discards it, where the view says the quick filter is being edited.
 	 */

@@ -1166,10 +1166,14 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		await click(`${EDITING_BANNER} button.quick-filters-editing-discard`, `The view "${view}" of the base "${base}" shows no button that discards the copy of the quick filter that is being edited.`);
 	}
 
-	async askToSaveCopyOver(base: string, view: string): Promise<void> {
-		const where = `the view "${view}" of the base "${base}"`;
+	async pressSaveCopyOver(base: string, view: string): Promise<void> {
 		await this.showView(base, view);
 		await click(`${EDITING_BANNER} button.quick-filters-editing-save`, `The view "${view}" of the base "${base}" shows no button that saves a copy over the quick filter that is being edited.`);
+	}
+
+	async askToSaveCopyOver(base: string, view: string): Promise<void> {
+		const where = `the view "${view}" of the base "${base}"`;
+		await this.pressSaveCopyOver(base, view);
 		await browser.waitUntil(async () => (await atRest(PART_CHOOSER)) || (await captionAsked()), {
 			timeout: CONTROL_TIMEOUT_MS,
 			timeoutMsg: `Nothing asked what to save of the filter of ${where}, or for the caption to save it as.`,
