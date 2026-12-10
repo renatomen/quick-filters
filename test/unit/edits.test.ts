@@ -97,3 +97,21 @@ describe('the edits in progress', () => {
 		expect(edits.of('Home.base', 'Everything')).toMatchObject({ caption: 'Chores' });
 	});
 });
+
+describe('the edits of a quick filter that is renamed', () => {
+	it('should be known by its new caption in every view of its base, and leave the other edits as they are', () => {
+		const edits = new Edits();
+		edits.begin('Work.base', 'Everything', { caption: 'Project', at: 0, before: undefined });
+		edits.begin('Work.base', 'Mine', { caption: 'Project', at: 1, before: tagged });
+		edits.begin('Work.base', 'Other', { caption: 'High', at: 0, before: undefined });
+		edits.begin('Home.base', 'Everything', { caption: 'Project', at: 0, before: undefined });
+
+		edits.renamed('Work.base', 'Project', 'Projects');
+		edits.renamed('Never.base', 'Project', 'Projects');
+
+		expect(edits.of('Work.base', 'Everything')).toEqual({ caption: 'Projects', at: 0, before: undefined });
+		expect(edits.of('Work.base', 'Mine')).toEqual({ caption: 'Projects', at: 1, before: tagged });
+		expect(edits.of('Work.base', 'Other')).toMatchObject({ caption: 'High' });
+		expect(edits.of('Home.base', 'Everything')).toMatchObject({ caption: 'Project' });
+	});
+});

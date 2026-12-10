@@ -962,4 +962,23 @@ describe('Renaming a quick filter, deleting it, and choosing which views offer i
 		// Not pinned there, it has a toggle for as long as it is on, after the pinned one.
 		await quickFilters.inView('Carried', 'Mine').shouldShowTogglesFor('High', 'Projects');
 	});
+
+	it('should go on with the edit of a quick filter that is renamed meanwhile, and save its copy over it under its new caption', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('Renamed while edited', {
+			quickFilters: [{ caption: 'Project', criteria: 'file.hasTag("project")' }],
+			views: [{ name: 'Everything', offers: [{ caption: 'Project', pinned: true }] }],
+		});
+		await quickFilters.inView('Renamed while edited', 'Everything').edit('Project');
+		await quickFilters.inView('Renamed while edited', 'Everything').shouldSayItIsEditing('Project');
+
+		await quickFilters.inView('Renamed while edited', 'Everything').rename('Project', 'Projects');
+
+		await quickFilters.inView('Renamed while edited', 'Everything').shouldSayItIsEditing('Projects');
+		await quickFilters.inView('Renamed while edited', 'Everything').saveCopyOver('Projects');
+		await quickFilters.inView('Renamed while edited', 'Everything').shouldNotSayItIsEditing();
+		await bases.base('Renamed while edited').shouldDefineQuickFilters({ caption: 'Projects', criteria: 'file.hasTag("project")' });
+		await bases.view('Renamed while edited', 'Everything').shouldHaveNoFilterOfItsOwn();
+	});
 });

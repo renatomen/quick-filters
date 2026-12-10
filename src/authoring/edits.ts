@@ -54,6 +54,15 @@ export class Edits {
 		}
 	}
 
+	/** A quick filter of a base was renamed: the edits of it, in whichever views of the base, are known by its new caption from now on. */
+	renamed(base: string, from: string, to: string): void {
+		for (const [view, edit] of this.inProgress.get(base) ?? []) {
+			if (edit.caption === from) {
+				this.begin(base, view, { ...edit, caption: to });
+			}
+		}
+	}
+
 	/** A file was renamed or moved: the edits of a base of the old path are known by the new path from now on. */
 	moved(from: string, to: string): void {
 		const ofBase = this.inProgress.get(from);

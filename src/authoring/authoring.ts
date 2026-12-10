@@ -194,6 +194,8 @@ export class Authoring {
 		}
 		// By the path the base has now: it may have been renamed while its file was written.
 		this.around.switches.renamed(baseFile.path, renamed.from, renamed.to);
+		// A copy of it that is being edited is saved over it under its new caption.
+		this.edits.renamed(baseFile.path, renamed.from, renamed.to);
 		this.handOutViewsOf(baseFile);
 	}
 
