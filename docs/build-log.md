@@ -32,12 +32,14 @@ Status values: todo, in progress, done (with commit), blocked.
 |---|---|---|---|
 | Plan and research | done | `60f5a2c` | on `main` |
 | Plan review settled, re-cut into 125 increments | done | `5e26da2` | |
-| U1.1 plugin shell builds and lints | done | `9dfded0` | gates not yet re-run by the orchestrator |
-| U1.2 walking skeleton: plugin loads | in progress | | build session, started 2026-12-10 |
-| U1.3 base shows its notes | todo | | |
-| U1.4 unit-test command | todo | | |
-| U1.5 CI workflow | todo | | cannot be run locally |
-| U2.1 to U2.9 characterize Bases | todo | | plugin disabled; stop conditions depend on these |
+| U1.1 plugin shell builds and lints | done | `9dfded0` | |
+| U1.2 walking skeleton: plugin loads | done | `7d4d8cd` | |
+| U1.3 base shows its notes | done | `71548eb` | |
+| U1.4 unit-test command | done | `421bd6f` | passes with no test files |
+| U1.5 CI workflow | done | `51fd367` | never run: no remote; Linux acceptance unproven |
+
+U1 verified by a second run on 2026-12-10 at `51fd367`: lint, unit, build and acceptance all exit 0; 2 specifications pass on Obsidian 1.15.1 (Windows).
+| U2.1 to U2.9 characterize Bases | in progress | | build session started 2026-12-10 after U1; plugin disabled; stop conditions depend on these; one row per increment is added as each lands |
 | U3.1 to U3.10 narrow a view | todo | | feasibility proof; see U3 execution note |
 
 Later units are added to this table when they start.
@@ -47,6 +49,19 @@ Later units are added to this table when they start.
 One line each, newest last.
 
 - 2026-12-10: Git warns that LF will become CRLF on checkout in this repo. Byte-identical assertions run on the sandbox copy of the vault, so they are not affected; revisit if a seed `.base` file is ever compared against the repository copy.
+
+- 2026-12-10: Tool versions held back on purpose. WebdriverIO `~10.1.0` (10.2 needs Node >= 22.23.4; this machine has 22.23.2). ESLint 9 (the Obsidian lint plugin's peers need `^9`). TypeScript 5.9 (typescript-eslint needs `<6.1`).
+- 2026-12-10: `npm run lint` uses `--max-warnings 0` because `innerHTML` and default-hotkey rules are only warnings in the recommended config. It also type-checks the tests.
+- 2026-12-10: `npm run test:acceptance` builds first, so specifications never run against a stale `main.js`. The Obsidian download cache is `.obsidian-cache/` (git-ignored, about 524 MB).
+- 2026-12-10: Test layout. `test/acceptance/drivers/index.ts` is the one place that picks the driver implementation (a hook in `wdio.conf.mts` did not work: config and specifications get separate module instances). `test/acceptance/dsl/eventually.ts` is the polling helper; the domain language waits and asserts, the driver only reports.
+- 2026-12-10: Bases is already enabled in a fresh 1.15.1 sandbox vault, so the seed vault has no `core-plugins.json`.
+- 2026-12-10: A base with no filter lists every file in the vault, itself included. The driver keeps only notes.
+- 2026-12-10: A plugin whose `onload` throws is still listed as loaded; the failure shows only as a console entry and a Notice. Reading the browser log drains it.
+- 2026-12-10: All specifications in one file share one Obsidian and one vault copy; nothing resets the vault between them yet.
+- 2026-12-10: The driver reads a view from `.bases-view[data-view-name]`, table rows `.bases-tbody .bases-tr`, and the file-name cell's link. It assumes the table layout with its file-name column, and that every row is drawn (long lists may be virtualised).
+- 2026-12-10: Seen on 1.15.1: a base tab's view type is `bases`; `view.controller` has `query`, `results`, `viewName`, `view`, `viewHeaderEl`, `events`, `requestNotifyView`, `queryState`. Toolbar items use `.bases-toolbar-*` classes.
+- 2026-12-10: `npm install` reported 22 vulnerabilities in dev-tool dependencies; not force-fixed, because that would downgrade the Obsidian lint plugin.
+- 2026-12-10: Other Obsidian instances run on this machine (the owner's, and another project's test run). Never stop `Obsidian.exe` by name.
 
 ## Open items for the owner
 
