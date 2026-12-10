@@ -43,6 +43,21 @@ export const quickFilters = {
 	},
 
 	/**
+	 * Dismisses the list of quick filters that is open over the window, with the key that dismisses
+	 * a list, as a user does who is done with it. Nothing is pressed when no such list is open.
+	 */
+	async dismissList(): Promise<void> {
+		await obsidian.dismissQuickFilterList();
+	},
+
+	/** No list of quick filters is open over the window. */
+	async shouldShowNoList(): Promise<void> {
+		await eventually(async () => {
+			assert.ok(!(await obsidian.quickFilterListOpen()), 'A list of quick filters is open');
+		});
+	},
+
+	/**
 	 * The quick filters of a base that is open in a tab behind another tab: what its toolbar holds,
 	 * drawn for the moment the tab is shown. The tab is left where it is.
 	 */
@@ -94,14 +109,14 @@ export const quickFilters = {
 			},
 
 			/**
-			 * Whoever looks for quick filters in the view is offered these, in this order, and no other.
-			 * A toggle is the only way to find a quick filter in a view so far, so this reads the toggles:
-			 * a quick filter the view offers without pinning it cannot be found there yet.
+			 * Whoever looks for quick filters in the view is offered these, in this order, and no other:
+			 * they are what the list of the view holds, pinned or not. The list is opened to see, and
+			 * dismissed again.
 			 */
 			async shouldOffer(...captions: string[]): Promise<void> {
 				await eventually(async () => {
 					assert.deepEqual(
-						await obsidian.togglesShownIn(base, view),
+						await obsidian.quickFiltersOfferedIn(base, view),
 						captions,
 						`The view "${view}" of the base "${base}" does not offer the expected quick filters`,
 					);
@@ -109,14 +124,57 @@ export const quickFilters = {
 			},
 
 			/**
-			 * The view keeps a place for quick filters in its toolbar, whether or not it has any to show
-			 * there. A place that holds nothing takes no room, and nothing of it can be seen.
+			 * The view keeps a place for quick filters in its toolbar, whether or not it has any to offer:
+			 * the control that opens its list of quick filters is shown there.
 			 */
 			async shouldKeepAPlaceForThem(): Promise<void> {
 				await eventually(async () => {
 					assert.ok(
 						await obsidian.placeForQuickFiltersKeptIn(base, view),
 						`The view "${view}" of the base "${base}" keeps no place for quick filters in its toolbar`,
+					);
+				});
+			},
+
+			/** Opens the list of the quick filters the view offers, with a click on its control in the toolbar of the view. */
+			async openList(): Promise<void> {
+				await obsidian.openQuickFilterList(base, view);
+			},
+
+			/**
+			 * Opens the list of the quick filters the view offers with the keyboard alone, as a user who
+			 * uses no pointer does: goes to its control in the toolbar of the view key by key, and presses
+			 * the key that presses a button.
+			 */
+			async openListWithKeyboard(): Promise<void> {
+				await obsidian.openQuickFilterListByKeyboard(base, view);
+			},
+
+			/** Types the words into the search of the list of quick filters, which is open, key by key. */
+			async searchListFor(words: string): Promise<void> {
+				await obsidian.searchQuickFilterList(words);
+			},
+
+			/** The list of quick filters, which is open, holds these quick filters, in this order, and no other. */
+			async shouldFindInList(...captions: string[]): Promise<void> {
+				await eventually(async () => {
+					assert.deepEqual(
+						await obsidian.quickFiltersInList(),
+						captions,
+						`The list of quick filters of the view "${view}" of the base "${base}" does not hold the expected quick filters`,
+					);
+				});
+			},
+
+			/**
+			 * The control that opens the list of quick filters shows that the keyboard is on it: it has
+			 * the keyboard, and shows it as Obsidian does for what a key pressed now would go to.
+			 */
+			async shouldShowThatTheKeyboardIsOnTheListControl(): Promise<void> {
+				await eventually(async () => {
+					assert.ok(
+						await obsidian.keyboardShownOnQuickFilterListControl(base, view),
+						`The view "${view}" of the base "${base}" does not show that the keyboard is on the control of its list of quick filters`,
 					);
 				});
 			},

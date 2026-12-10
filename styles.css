@@ -65,3 +65,9 @@
 .quick-filters-words:empty {
 	display: none;
 }
+
+/* The controls a view has whatever it offers, in front of its toggles. */
+.quick-filters-controls {
+	display: flex;
+	align-items: center;
+}

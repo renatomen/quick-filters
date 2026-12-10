@@ -329,6 +329,22 @@ describe('Switching quick filters off altogether', () => {
 		}
 	});
 
+	it('should leave no list of quick filters open', async () => {
+		await bases.create('With its list open', {
+			quickFilters: [{ caption: 'Project', criteria: 'file.hasTag("project")' }],
+			views: [{ name: 'Everything', offers: [{ caption: 'Project', pinned: true }] }],
+		});
+		await bases.open('With its list open');
+		await quickFilters.inView('With its list open', 'Everything').openList();
+		await quickFilters.inView('With its list open', 'Everything').shouldFindInList('Project');
+
+		await quickFilters.switchOff();
+
+		await quickFilters.shouldShowNoList();
+		// A list that stayed open all the same must not lie over what the next specification does.
+		await quickFilters.dismissList();
+	});
+
 	describe('while something else works on top of what narrowed a view', () => {
 		const offeringProject = {
 			quickFilters: [{ caption: 'Project', criteria: 'file.hasTag("project")' }],

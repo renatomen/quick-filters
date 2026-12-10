@@ -4,6 +4,7 @@ import { readOffered } from './definitions/reader';
 import { placeKey, type Place } from './state/place-key';
 import { SwitchStore } from './state/switch-store';
 import { Notices } from './ui/notices';
+import { closeList, drawListControl } from './ui/picker';
 import { drawToggles } from './ui/toggles';
 
 /** The one key the switch document is kept under on a device. Obsidian keeps it apart for each vault. */
@@ -35,14 +36,19 @@ export default class QuickFiltersPlugin extends Plugin {
 		// Switches are kept by the path of the base: they go with a base that is renamed or moved, and with one that is deleted.
 		this.registerEvent(this.app.vault.on('rename', (file, oldPath) => this.switches.moved(oldPath, file.path)));
 		this.registerEvent(this.app.vault.on('delete', (file) => this.switches.deleted(file.path)));
+		// A list left open would outlive the views it was opened from.
+		this.register(closeList);
 	}
 
 	/**
-	 * Shows a toggle in the view for each quick filter the view offers and pins, as the file of its
-	 * base has them, and narrows the view by the ones that are switched on in it. A click on a toggle
-	 * switches its quick filter on or off for that view in that place, wherever it is on screen.
+	 * Shows, in the view, the control of the list of the quick filters the view offers, as the file
+	 * of its base has them, and a toggle for each one the view pins, and narrows the view by the ones
+	 * that are switched on in it. A click on a toggle switches its quick filter on or off for that
+	 * view in that place, wherever it is on screen.
 	 */
 	private async showToggles(view: ViewHandle): Promise<void> {
+		// A list that is open holds what a view offered before this.
+		closeList();
 		// What the place showed before may have been narrowed; the view it shows now is not, until its own switches are known.
 		this.drawn.delete(view);
 		view.narrowBy([]);
@@ -66,6 +72,8 @@ export default class QuickFiltersPlugin extends Plugin {
 		// Only a pinned quick filter has a toggle. A view is narrowed by nothing it does not show: one that
 		// is switched on and not pinned stays remembered as on, and does not narrow the view until it is shown.
 		const pinned = offered.filter((quickFilter) => quickFilter.pinned);
+		// The control of the list is there whatever the view offers: a view that offers nothing has an empty list.
+		drawListControl(this.app, host, offered);
 		// The toggles outlive a change of the place itself: a base renamed while it is open keeps them,
 		// and is known by its new path from then on. So the place is asked for each time it is needed.
 		const toggles = drawToggles(host, pinned, ({ caption }) => {

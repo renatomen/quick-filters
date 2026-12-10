@@ -923,8 +923,76 @@ export class WdioObsidianDriver implements ObsidianDriver {
 
 	async placeForQuickFiltersKeptIn(base: string, view: string): Promise<boolean> {
 		await this.showView(base, view);
-		// The element the plugin puts its toggles in, inside the toolbar of the base. Empty, it is not drawn.
-		return browser.execute((selector) => document.querySelector(selector) !== null, `${ACTIVE_TAB} .bases-header .bases-toolbar .quick-filters-toggles`);
+		return browser.$(LIST_CONTROL).isDisplayed();
+	}
+
+	async quickFiltersOfferedIn(base: string, view: string): Promise<string[]> {
+		await this.openQuickFilterList(base, view);
+		try {
+			return await this.quickFiltersInList();
+		} finally {
+			await this.dismissQuickFilterList();
+		}
+	}
+
+	async openQuickFilterList(base: string, view: string): Promise<void> {
+		await this.showView(base, view);
+		await click(LIST_CONTROL, `The view "${view}" of the base "${base}" shows no control that opens its list of quick filters.`);
+		await quickFilterListOpened(base, view);
+	}
+
+	async openQuickFilterListByKeyboard(base: string, view: string): Promise<void> {
+		await this.showView(base, view);
+		if (!(await this.goBackThroughToolbarByKeyboard(base, () => keyboardIsOn(LIST_CONTROL)))) {
+			throw new Error(`The control that opens the list of quick filters of the view "${view}" of the base "${base}" was not reached with the keyboard.`);
+		}
+		// A key that presses a button.
+		await browser.keys(ENTER_KEY);
+		await quickFilterListOpened(base, view);
+	}
+
+	async searchQuickFilterList(words: string): Promise<void> {
+		if (!(await keyboardIsOn(QUICK_FILTER_LIST_SEARCH))) {
+			throw new Error('No list of quick filters is open with the keyboard in its search.');
+		}
+		for (const key of words) {
+			await browser.keys(key);
+		}
+	}
+
+	async quickFiltersInList(): Promise<string[]> {
+		// In one step, so a list that is drawn again cannot be caught half way.
+		const captions = await browser.execute((selector) => {
+			const list = document.querySelector(selector);
+			return list && Array.from(list.querySelectorAll('.suggestion-item')).map((row) => row.textContent.trim());
+		}, QUICK_FILTER_LIST);
+		if (captions === null) {
+			throw new Error('No list of quick filters is open.');
+		}
+		return captions;
+	}
+
+	async dismissQuickFilterList(): Promise<void> {
+		if (!(await this.quickFilterListOpen())) {
+			return;
+		}
+		await browser.keys('Escape');
+		await browser.waitUntil(async () => !(await this.quickFilterListOpen()), {
+			timeout: CONTROL_TIMEOUT_MS,
+			timeoutMsg: 'The list of quick filters stayed open after the key that dismisses a list.',
+		});
+	}
+
+	async quickFilterListOpen(): Promise<boolean> {
+		return browser.execute((selector) => document.querySelector(selector) !== null, QUICK_FILTER_LIST);
+	}
+
+	async keyboardShownOnQuickFilterListControl(base: string, view: string): Promise<boolean> {
+		await this.showView(base, view);
+		return browser.execute((selector) => {
+			const control = document.querySelector(selector);
+			return control !== null && control === document.activeElement && control.matches(':focus-visible');
+		}, LIST_CONTROL);
 	}
 
 	async quickFilterToggleInSight(base: string, view: string, caption: string): Promise<boolean> {
@@ -1017,23 +1085,32 @@ export class WdioObsidianDriver implements ObsidianDriver {
 
 	async switchQuickFilterByKeyboard(base: string, view: string, caption: string): Promise<void> {
 		await this.showView(base, view);
-		// A base opens with the keyboard in its table, and the table of Bases 1.15.1 keeps the Tab key
-		// to itself: no press of it leaves the table. Obsidian's hotkey for searching the file in front
-		// opens the search row of the base, right under its toolbar, with the keyboard in it. From there
-		// Shift and Tab go back through the toolbar, one stop a press.
+		if (!(await this.goBackThroughToolbarByKeyboard(base, () => keyboardIsOnToggle(caption)))) {
+			throw new Error(`The toggle of the quick filter "${caption}" in the view "${view}" of the base "${base}" was not reached with the keyboard.`);
+		}
+		// The key that presses a button.
+		await browser.keys(' ');
+	}
+
+	/**
+	 * Goes through the toolbar of the base in front with the keyboard alone, one stop a press, until
+	 * the keyboard is where it is wanted, and tells whether it got there.
+	 *
+	 * A base opens with the keyboard in its table, and the table of Bases 1.15.1 keeps the Tab key
+	 * to itself: no press of it leaves the table. Obsidian's hotkey for searching the file in front
+	 * opens the search row of the base, right under its toolbar, with the keyboard in it. From there
+	 * Shift and Tab go back through the toolbar.
+	 */
+	private async goBackThroughToolbarByKeyboard(base: string, there: () => Promise<boolean>): Promise<boolean> {
 		await browser.keys([CONTROL_KEY, 'f']);
 		await browser.waitUntil(() => browser.execute((row) => document.activeElement?.closest(row) != null, `${ACTIVE_TAB} .bases-search-row`), {
 			timeout: CONTROL_TIMEOUT_MS,
 			timeoutMsg: `The search row of the base "${base}" did not open with the keyboard in it.`,
 		});
-		for (let presses = 0; presses < MOST_KEY_PRESSES && !(await keyboardIsOnToggle(caption)); presses++) {
+		for (let presses = 0; presses < MOST_KEY_PRESSES && !(await there()); presses++) {
 			await browser.keys([SHIFT_KEY, TAB_KEY]);
 		}
-		if (!(await keyboardIsOnToggle(caption))) {
-			throw new Error(`The toggle of the quick filter "${caption}" in the view "${view}" of the base "${base}" was not reached with the keyboard.`);
-		}
-		// The key that presses a button.
-		await browser.keys(' ');
+		return there();
 	}
 
 	async whatToggleSaysOfItself(base: string, view: string, caption: string): Promise<string | null> {
@@ -1474,6 +1551,15 @@ const UNAVAILABLE_WORDS = '.quick-filters-unavailable';
 /** The tab that is in front in the main area. */
 const ACTIVE_TAB = '.workspace-leaf.mod-active';
 
+/** The control that opens the list of quick filters of the base in front: a button of the plugin in the toolbar of the base. */
+const LIST_CONTROL = `${ACTIVE_TAB} .bases-header .bases-toolbar button.quick-filters-list-control`;
+
+/** The list of quick filters, open over the window: one of Obsidian's own lists to choose from, which the plugin marks as its own. */
+const QUICK_FILTER_LIST = '.prompt.quick-filters-list';
+
+/** The box of the open list of quick filters that what is searched for is typed in. */
+const QUICK_FILTER_LIST_SEARCH = `${QUICK_FILTER_LIST} .prompt-input`;
+
 /** Clicks a control once it can be clicked, or fails with the given problem. */
 async function click(selector: string, problem: string): Promise<void> {
 	const control = browser.$(selector);
@@ -1509,6 +1595,19 @@ async function chooseByKeyboard(words: string, problem: string): Promise<void> {
 		{ timeout: CONTROL_TIMEOUT_MS, timeoutMsg: problem },
 	);
 	await browser.keys(ENTER_KEY);
+}
+
+/** Whether the keyboard is on the one thing on screen a selector names: what a key pressed now would go to. */
+function keyboardIsOn(selector: string): Promise<boolean> {
+	return browser.execute((wanted) => document.activeElement !== null && document.activeElement === document.querySelector(wanted), selector);
+}
+
+/** Waits until the list of quick filters of a view is open over the window, with the keyboard in its search. */
+async function quickFilterListOpened(base: string, view: string): Promise<void> {
+	await browser.waitUntil(() => keyboardIsOn(QUICK_FILTER_LIST_SEARCH), {
+		timeout: CONTROL_TIMEOUT_MS,
+		timeoutMsg: `The list of quick filters of the view "${view}" of the base "${base}" did not open with the keyboard in its search.`,
+	});
 }
 
 /** Whether the keyboard is on the toggle of a quick filter in the base in front: what a key pressed now would go to. */

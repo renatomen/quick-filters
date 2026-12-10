@@ -310,10 +310,44 @@ export interface ObsidianDriver {
 	switchOffQuickFilter(base: string, view: string, caption: string): Promise<void>;
 
 	/**
-	 * Whether a view of a base keeps a place for quick filters in its toolbar: where its toggles go,
-	 * when it has any. The place is there or not whatever it holds, and whether or not it can be seen.
+	 * Whether a view of a base keeps a place for quick filters in its toolbar: whether the control
+	 * that opens its list of quick filters is shown there, whatever the view offers.
 	 */
 	placeForQuickFiltersKeptIn(base: string, view: string): Promise<boolean>;
+
+	/**
+	 * The captions of the quick filters a view of a base offers, in the order its list of quick
+	 * filters holds them: the list is opened with its control in the view, read, and dismissed.
+	 */
+	quickFiltersOfferedIn(base: string, view: string): Promise<string[]>;
+
+	/** Opens the list of quick filters of a view of a base, with a click on its control in the toolbar of the view. */
+	openQuickFilterList(base: string, view: string): Promise<void>;
+
+	/**
+	 * Opens the list of quick filters of a view of a base with the keyboard alone: goes to its control
+	 * key by key, with keys a user has from the moment the base is on screen, and presses the key that
+	 * presses a button. Fails when the keyboard does not get to the control.
+	 */
+	openQuickFilterListByKeyboard(base: string, view: string): Promise<void>;
+
+	/** Types words into the search of the list of quick filters that is open, key by key. Fails when the keyboard is not there. */
+	searchQuickFilterList(words: string): Promise<void>;
+
+	/** The captions of the quick filters the open list of quick filters holds right now, in the order shown. Fails when no such list is open. */
+	quickFiltersInList(): Promise<string[]>;
+
+	/** Dismisses the list of quick filters that is open, with the key that dismisses a list; presses nothing when none is open. */
+	dismissQuickFilterList(): Promise<void>;
+
+	/** Whether a list of quick filters is open over the window right now. */
+	quickFilterListOpen(): Promise<boolean>;
+
+	/**
+	 * Whether the control that opens the list of quick filters of a view of a base has the keyboard
+	 * and shows that it has.
+	 */
+	keyboardShownOnQuickFilterListControl(base: string, view: string): Promise<boolean>;
 
 	/**
 	 * Switches a quick filter on or off in a view of a base with the keyboard alone: goes to the toggle

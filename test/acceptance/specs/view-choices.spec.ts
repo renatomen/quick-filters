@@ -13,6 +13,11 @@ describe('The quick filters a view chooses to offer', () => {
 		await devices.rememberNoSwitches();
 	});
 
+	// A list of quick filters that a specification left open would lie over everything the next one does.
+	afterEach(async () => {
+		await quickFilters.dismissList();
+	});
+
 	const project = { caption: 'Project', criteria: 'file.hasTag("project")' };
 	const high = { caption: 'High', criteria: 'priority == "high"' };
 	const low = { caption: 'Low', criteria: 'priority == "low"' };
@@ -258,6 +263,96 @@ describe('The quick filters a view chooses to offer', () => {
 
 			await quickFilters.inView('Changed underneath', 'Everything').shouldShowTogglesFor('High', 'Project');
 			await quickFilters.inView('Changed underneath', 'Everything').shouldShowThatTheKeyboardIsOn('Project');
+		});
+	});
+
+	describe('in the list of the view', () => {
+		// "High" is offered without a toggle, among many others.
+		const offeringMany = {
+			quickFilters: [
+				project,
+				low,
+				{ caption: 'Waiting', criteria: 'status == "waiting"' },
+				{ caption: 'Someday', criteria: 'status == "someday"' },
+				high,
+				{ caption: 'Blocked', criteria: 'status == "blocked"' },
+				{ caption: 'Urgent', criteria: 'file.hasTag("urgent")' },
+				{ caption: 'Due soon', criteria: 'file.hasTag("due")' },
+			],
+			views: [
+				{
+					name: 'Everything',
+					offers: [
+						{ caption: 'Project', pinned: true },
+						{ caption: 'Low', pinned: false },
+						{ caption: 'Waiting', pinned: false },
+						{ caption: 'Someday', pinned: false },
+						{ caption: 'High', pinned: false },
+						{ caption: 'Blocked', pinned: false },
+						{ caption: 'Urgent', pinned: true },
+						{ caption: 'Due soon', pinned: false },
+					],
+				},
+			],
+		};
+
+		// AE11
+		it('should be found by a part of their caption, among many others', async () => {
+			await bases.create('Many', offeringMany);
+			await bases.open('Many');
+
+			await quickFilters.inView('Many', 'Everything').openList();
+			await quickFilters.inView('Many', 'Everything').searchListFor('hi');
+
+			await quickFilters.inView('Many', 'Everything').shouldFindInList('High');
+		});
+
+		// AE11, with the keyboard alone
+		it('should be found with the keyboard alone, which is on the control of the list again once the list is dismissed', async () => {
+			await bases.create('Many by keys', offeringMany);
+			await bases.open('Many by keys');
+
+			await quickFilters.inView('Many by keys', 'Everything').openListWithKeyboard();
+			await quickFilters.inView('Many by keys', 'Everything').searchListFor('hi');
+
+			await quickFilters.inView('Many by keys', 'Everything').shouldFindInList('High');
+			await quickFilters.dismissList();
+			await quickFilters.inView('Many by keys', 'Everything').shouldShowThatTheKeyboardIsOnTheListControl();
+		});
+
+		it('should keep the keyboard on the control of the list when the base is changed, with the keyboard, to another view', async () => {
+			await bases.create('Keys to the list', {
+				quickFilters: [project, high],
+				views: [
+					{ name: 'First', offers: [{ caption: 'Project', pinned: true }] },
+					{ name: 'Second', offers: [{ caption: 'High', pinned: false }] },
+				],
+			});
+			await bases.open('Keys to the list');
+			await quickFilters.inView('Keys to the list', 'First').openListWithKeyboard();
+			await quickFilters.dismissList();
+			await quickFilters.inView('Keys to the list', 'First').shouldShowThatTheKeyboardIsOnTheListControl();
+
+			await places.tab('Keys to the list').switchToWithKeyboard('Second');
+
+			await quickFilters.inView('Keys to the list', 'Second').shouldShowTogglesFor();
+			await quickFilters.inView('Keys to the list', 'Second').shouldShowThatTheKeyboardIsOnTheListControl();
+		});
+
+		it('should not be left in a list that is open when the file of the base changes underneath and the view is drawn again', async () => {
+			const laidOutAs = (layout: 'table' | 'cards') => ({
+				quickFilters: [project, high],
+				views: [{ name: 'Everything', layout, offers: [{ caption: 'Project', pinned: true }] }],
+			});
+			await bases.create('List over a change', laidOutAs('table'));
+			await bases.open('List over a change');
+			await quickFilters.inView('List over a change', 'Everything').openList();
+			await quickFilters.inView('List over a change', 'Everything').shouldFindInList('Project');
+
+			// As a sync brings it from another device: the view laid out another way.
+			await bases.base('List over a change').writeFile(laidOutAs('cards'));
+
+			await quickFilters.shouldShowNoList();
 		});
 	});
 });
