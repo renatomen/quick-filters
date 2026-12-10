@@ -27,6 +27,16 @@ function at(place: Place, description: string) {
 			});
 		},
 
+		/**
+		 * The base on screen at the place is as Obsidian itself makes it: it works out and draws its
+		 * notes with steps of its own alone, and shows nothing that quick filters put there.
+		 */
+		async shouldHoldNothingOfQuickFilters(): Promise<void> {
+			await eventually(async () => {
+				assert.deepEqual(await obsidian.leftOfQuickFiltersAt(place), [], `${description} still holds something of quick filters`);
+			});
+		},
+
 		/** Starts collecting what the base on screen at the place tells about itself. */
 		async watchForSignals(): Promise<void> {
 			await obsidian.watchSignals(place);

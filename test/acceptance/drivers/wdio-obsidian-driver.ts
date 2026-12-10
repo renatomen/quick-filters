@@ -1022,6 +1022,29 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		}, found);
 	}
 
+	async leftOfQuickFiltersAt(place: Place): Promise<string[]> {
+		const found = await this.onScreenAt(place);
+		return browser.execute((position) => {
+			const controller = (window as unknown as PageMemory).basesFound?.[position];
+			if (!controller) {
+				return ['a base that is no longer there'];
+			}
+			const left: string[] = [];
+			// Bases 1.15.1 keeps both steps in its classes: an object that holds one itself was given it by something else.
+			if (Object.prototype.hasOwnProperty.call(controller.results, 'values')) {
+				left.push('a step where the notes are taken out of the results');
+			}
+			if (controller.view && Object.prototype.hasOwnProperty.call(controller.view, 'onDataUpdated')) {
+				left.push('a step where the view draws its notes');
+			}
+			// Everything the plugin shows carries a class that starts with its id. The header and the view share one parent.
+			for (const shown of Array.from(controller.viewHeaderEl.parentElement?.querySelectorAll('[class*="quick-filters-"]') ?? [])) {
+				left.push(`something shown: ${shown.className}`);
+			}
+			return left;
+		}, found);
+	}
+
 	async unavailabilitySaidIn(base: string, view: string): Promise<string | null> {
 		await this.showView(base, view);
 		// The words are on a line of their own under the toolbar of the base. In one step, as for the toggles.

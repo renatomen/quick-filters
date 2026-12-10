@@ -321,6 +321,13 @@ export interface ObsidianDriver {
 	leaveNarrowingWithoutEffectAt(place: Place): Promise<void>;
 
 	/**
+	 * What the base on screen at a place still holds of quick filters, each thing in a few words: a
+	 * step that is not Obsidian's own where the base works out or draws its notes, or something
+	 * shown. Empty when the base is as Obsidian itself makes it.
+	 */
+	leftOfQuickFiltersAt(place: Place): Promise<string[]>;
+
+	/**
 	 * What a view of a base says, in words that stay on screen, about quick filters being unavailable
 	 * in it; null when it says nothing of the kind.
 	 */

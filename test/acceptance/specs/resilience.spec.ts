@@ -121,3 +121,35 @@ describe('A view quick filters cannot narrow', () => {
 		await quickFilters.inView('Back again', 'Everything').shouldNotSayTheyAreUnavailable();
 	});
 });
+
+describe('Switching quick filters off altogether', () => {
+	beforeEach(async () => {
+		await quickFilters.switchBackOn();
+		await vault.empty();
+		await devices.rememberNoSwitches();
+	});
+
+	it('should leave every narrowed view showing all its notes, with nothing of quick filters left in it', async () => {
+		const offeringProjectInOneView = {
+			quickFilters: [{ caption: 'Project', criteria: 'file.hasTag("project")' }],
+			views: [{ name: 'Everything', offers: [{ caption: 'Project', pinned: true }] }],
+		};
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('In the background', offeringProjectInOneView);
+		await bases.create('In front', offeringProjectInOneView);
+		for (const base of ['In the background', 'In front']) {
+			await quickFilters.inView(base, 'Everything').switchOn('Project');
+			await bases.view(base, 'Everything').shouldShow('Alpha');
+			await quickFilters.inView(base, 'Everything').shouldShowAsOn('Project');
+		}
+
+		await quickFilters.switchOff();
+
+		for (const base of ['In front', 'In the background']) {
+			await bases.view(base, 'Everything').shouldShow('Alpha', 'Beta');
+			await quickFilters.inView(base, 'Everything').shouldShowTogglesFor();
+			await places.tab(base).shouldHoldNothingOfQuickFilters();
+		}
+	});
+});
