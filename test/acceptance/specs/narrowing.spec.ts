@@ -142,6 +142,34 @@ describe('Narrowing a view with quick filters', () => {
 		await bases.view('Without Delta', 'Everything').shouldShow('Alpha');
 	});
 
+	// AE4
+	it('should show only the notes that meet every quick filter that is switched on', async () => {
+		await notes.create('Alpha', { tags: ['project'], priority: 'high' });
+		await notes.create('Beta');
+		await notes.create('Delta', { tags: ['project'], priority: 'low' });
+		await bases.create('Both on', {
+			quickFilters: [
+				{ caption: 'Project', criteria: 'file.hasTag("project")' },
+				{ caption: 'High', criteria: 'priority == "high"' },
+			],
+			views: [
+				{
+					name: 'Everything',
+					offers: [
+						{ caption: 'Project', pinned: true },
+						{ caption: 'High', pinned: true },
+					],
+				},
+			],
+		});
+		await bases.view('Both on', 'Everything').shouldShow('Alpha', 'Beta', 'Delta');
+
+		await quickFilters.inView('Both on', 'Everything').switchOn('Project');
+		await quickFilters.inView('Both on', 'Everything').switchOn('High');
+
+		await bases.view('Both on', 'Everything').shouldShow('Alpha');
+	});
+
 	describe('the toggles of a view', () => {
 		const offeringProject = {
 			quickFilters: [{ caption: 'Project', criteria: 'file.hasTag("project")' }],
