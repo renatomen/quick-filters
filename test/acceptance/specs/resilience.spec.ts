@@ -188,6 +188,23 @@ describe('A view quick filters cannot narrow', () => {
 		});
 	});
 
+	it('should let a disabled toggle be reached with the keyboard, and have the toggle say why it cannot be switched', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('Keyboard', {
+			quickFilters: [project],
+			views: [{ name: 'Everything', offers: offeringProject }],
+		});
+		await bases.view('Keyboard', 'Everything').shouldShow('Alpha', 'Beta');
+		await places.tab('Keyboard').keepEveryNoteWhateverNarrowsIt();
+		await quickFilters.inView('Keyboard', 'Everything').switchOn('Project');
+		await quickFilters.inView('Keyboard', 'Everything').shouldShowAsDisabled('Project');
+
+		await quickFilters.inView('Keyboard', 'Everything').shouldLetKeyboardReach('Project');
+
+		await quickFilters.inView('Keyboard', 'Everything').shouldDescribeAsUnavailable('Project');
+	});
+
 	it('should apply the remembered switch once narrowing can be applied again', async () => {
 		await notes.createTagged('Alpha', 'project');
 		await notes.create('Beta');

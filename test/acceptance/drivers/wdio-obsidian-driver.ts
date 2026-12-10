@@ -29,9 +29,14 @@ const PLUGIN_KEY = 'quickFilters';
 /** The entry under which the plugin keeps, on a device, which quick filters are switched on in the vault. */
 const SWITCHES_KEY = 'quick-filters-switches';
 
-/** The Control and End keys, as the WebDriver protocol names them. */
+/** The Control, End, Shift and Tab keys, as the WebDriver protocol names them. */
 const CONTROL_KEY = '\uE009';
 const END_KEY = '\uE010';
+const SHIFT_KEY = '\uE008';
+const TAB_KEY = '\uE004';
+
+/** The most presses of a key spent on going to something with the keyboard: more stops than a toolbar of Bases has. */
+const MOST_KEY_PRESSES = 12;
 
 /** How many notes one step sent to the page creates, when many are created. */
 const NOTES_PER_STEP = 500;
@@ -927,6 +932,37 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		return (await toggle.getAttribute('aria-disabled')) === 'true';
 	}
 
+	async reachToggleByKeyboard(base: string, view: string, caption: string): Promise<boolean> {
+		await this.showView(base, view);
+		// A click on the words, which do nothing when clicked, leaves the keyboard starting from there:
+		// right under the toolbar, so the toolbar is what Shift and Tab go back through, one stop a press.
+		await click(`${ACTIVE_TAB} ${UNAVAILABLE_WORDS}`, `The view "${view}" of the base "${base}" does not say that quick filters are unavailable.`);
+		const keyboardIsOnToggle = (): Promise<boolean> =>
+			browser.execute((xpath) => {
+				const toggle = document.evaluate(xpath, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE).singleNodeValue;
+				return toggle !== null && toggle === document.activeElement;
+			}, toggleOf(caption));
+		for (let presses = 0; presses < MOST_KEY_PRESSES; presses++) {
+			if (await keyboardIsOnToggle()) {
+				// Only a press of a key may have brought the keyboard here.
+				return presses > 0;
+			}
+			await browser.keys([SHIFT_KEY, TAB_KEY]);
+		}
+		return keyboardIsOnToggle();
+	}
+
+	async whatToggleSaysOfItself(base: string, view: string, caption: string): Promise<string | null> {
+		await this.showView(base, view);
+		// A description is given by naming the elements that hold it: their text, in the order named, is the description.
+		return browser.execute((xpath) => {
+			const toggle = document.evaluate(xpath, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE).singleNodeValue as Element | null;
+			const describedBy = (toggle?.getAttribute('aria-describedby') ?? '').split(/\s+/).filter((id) => id !== '');
+			const described = describedBy.map((id) => document.getElementById(id)?.innerText.trim() ?? '').filter((text) => text !== '');
+			return described.length > 0 ? described.join(' ') : null;
+		}, toggleOf(caption));
+	}
+
 	async quickFilterDrawnIn(base: string, view: string, caption: string): Promise<ToggleDrawing> {
 		await this.showView(base, view);
 		// What a toggle says to assistive technology, read in one step; how it looks follows from that.
@@ -1193,7 +1229,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		return browser.execute((selector) => {
 			const said = document.querySelector<HTMLElement>(selector);
 			return said?.isShown() ? said.innerText.trim() : null;
-		}, `${ACTIVE_TAB} .quick-filters-unavailable`);
+		}, `${ACTIVE_TAB} ${UNAVAILABLE_WORDS}`);
 	}
 
 	async openBase(base: string): Promise<void> {
@@ -1347,6 +1383,9 @@ export class WdioObsidianDriver implements ObsidianDriver {
 
 /** A notice: a message Obsidian shows in a corner for a few seconds. */
 const NOTICE = '.notice-container .notice';
+
+/** The words with which a view says, under its toolbar, that quick filters are unavailable in it. */
+const UNAVAILABLE_WORDS = '.quick-filters-unavailable';
 
 /** The tab that is in front in the main area. */
 const ACTIVE_TAB = '.workspace-leaf.mod-active';

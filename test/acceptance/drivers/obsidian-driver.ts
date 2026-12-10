@@ -309,6 +309,19 @@ export interface ObsidianDriver {
 	/** Whether the toggle a view of a base shows for a quick filter is drawn as one that cannot be switched. */
 	quickFilterShownAsDisabled(base: string, view: string, caption: string): Promise<boolean>;
 
+	/**
+	 * Goes to the toggle a view of a base shows for a quick filter with the keyboard alone, key by
+	 * key, starting from where the view says quick filters are unavailable, and tells whether the
+	 * keyboard got to it.
+	 */
+	reachToggleByKeyboard(base: string, view: string, caption: string): Promise<boolean>;
+
+	/**
+	 * What the toggle a view of a base shows for a quick filter says of itself to assistive
+	 * technology, beyond its caption: its description. Null when it has none.
+	 */
+	whatToggleSaysOfItself(base: string, view: string, caption: string): Promise<string | null>;
+
 	/** How the toggle a view of a base shows for a quick filter is drawn. */
 	quickFilterDrawnIn(base: string, view: string, caption: string): Promise<ToggleDrawing>;
 

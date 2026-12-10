@@ -60,25 +60,35 @@ export function drawToggles(
 				unavailable?.remove();
 				unavailable = null;
 			} else if (state === 'unavailable') {
-				unavailable ??= host.words.createDiv({ cls: 'quick-filters-unavailable', text: UNAVAILABLE });
+				unavailable ??= host.words.createDiv({
+					cls: 'quick-filters-unavailable',
+					text: UNAVAILABLE,
+					// A name of its own, for the toggles to point at.
+					attr: { id: `quick-filters-unavailable-${++reasonsShown}` },
+				});
 			}
 			const disabled = unavailable !== null;
 			for (const { caption, toggle } of toggles) {
 				const switched = !disabled && switchedOn.includes(caption);
 				const on = switched && (state === 'available' || toggle.getAttribute('aria-pressed') === 'true');
 				toggle.setAttribute('aria-pressed', String(on));
-				mark(toggle, 'aria-busy', switched && !on);
+				say(toggle, 'aria-busy', switched && !on && 'true');
 				// Not the `disabled` of a button, which would take the toggle out of the reach of the keyboard.
-				mark(toggle, 'aria-disabled', disabled);
+				say(toggle, 'aria-disabled', disabled && 'true');
+				// A disabled toggle is described by the reason the view gives: whoever gets to it is told why.
+				say(toggle, 'aria-describedby', unavailable?.id);
 			}
 		},
 	};
 }
 
-/** Has an element say that something holds of it, or say nothing about it. */
-function mark(element: HTMLElement, attribute: string, holds: boolean): void {
-	if (holds) {
-		element.setAttribute(attribute, 'true');
+/** How many times a view has started saying why quick filters are unavailable in it, wherever it is on screen. */
+let reasonsShown = 0;
+
+/** Has an element say something about itself to assistive technology, or nothing when there is nothing to say. */
+function say(element: HTMLElement, attribute: string, value: string | false | undefined): void {
+	if (value) {
+		element.setAttribute(attribute, value);
 	} else {
 		element.removeAttribute(attribute);
 	}

@@ -173,6 +173,34 @@ export const quickFilters = {
 				});
 			},
 
+			/**
+			 * The toggle of the quick filter can be gone to with the keyboard alone: from where the view
+			 * says quick filters are unavailable, key by key, a user who uses no pointer gets to it.
+			 */
+			async shouldLetKeyboardReach(caption: string): Promise<void> {
+				assert.ok(
+					await obsidian.reachToggleByKeyboard(base, view, caption),
+					`The toggle of the quick filter "${caption}" in the view "${view}" of the base "${base}" was not reached with the keyboard`,
+				);
+			},
+
+			/**
+			 * The toggle of the quick filter says of itself, to a user who cannot see where it stands, what
+			 * the view says about quick filters being unavailable: the same words.
+			 */
+			async shouldDescribeAsUnavailable(caption: string): Promise<void> {
+				await eventually(async () => {
+					const said = await obsidian.unavailabilitySaidIn(base, view);
+					const described = await obsidian.whatToggleSaysOfItself(base, view, caption);
+					assert.ok(said !== null, `The view "${view}" of the base "${base}" does not say that quick filters are unavailable`);
+					assert.equal(
+						described,
+						said,
+						`The toggle of the quick filter "${caption}" in the view "${view}" of the base "${base}" does not say of itself what the view says`,
+					);
+				});
+			},
+
 			/** The toggle of the quick filter is there, and is not drawn as switched on. */
 			async shouldNotShowAsOn(caption: string): Promise<void> {
 				await eventually(async () => {
