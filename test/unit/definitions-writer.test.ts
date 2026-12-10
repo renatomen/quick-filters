@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { captionTaken, savableOf, withCopyDiscarded, withCriteriaCopied, withFilterSaved, withQuickFilterRenamed } from '../../src/definitions/writer';
+import { captionOfAnother, captionTaken, savableOf, withCopyDiscarded, withCriteriaCopied, withFilterSaved, withQuickFilterRenamed } from '../../src/definitions/writer';
 
 const tagged = 'file.hasTag("project")';
 const high = 'priority == "high"';
@@ -638,6 +638,27 @@ describe('discarding the copy of a quick filter that is being edited in a view',
 		expect(JSON.stringify((discarded as { base: unknown }).base)).toEqual(
 			JSON.stringify({ ...before, views: [{ type: 'table', name: 'Other', filters: { and: [high, tagged] } }, { type: 'table', name: 'Everything', filters: { and: [high] }, limit: 5 }] }),
 		);
+	});
+});
+
+describe('whether another quick filter of a base has a caption', () => {
+	const base = { quickFilters: [{ caption: 'Project', criteria: tagged }, { caption: ' High ', criteria: high }, 'not a quick filter'] };
+
+	it('should be told with the caption as the base spells it, whatever the capitals asked for', () => {
+		expect(captionOfAnother(base, 'Project', 'high')).toBe('High');
+		expect(captionOfAnother(base, 'High', ' PROJECT ')).toBe('Project');
+	});
+
+	it('should not be told of the quick filter itself, nor of a caption no quick filter has', () => {
+		expect(captionOfAnother(base, 'Project', 'PROJECT')).toBeUndefined();
+		expect(captionOfAnother(base, 'project', 'Project')).toBeUndefined();
+		expect(captionOfAnother(base, 'Project', 'Client')).toBeUndefined();
+		expect(captionOfAnother({ views: [] }, 'Project', 'High')).toBeUndefined();
+		expect(captionOfAnother(null, 'Project', 'High')).toBeUndefined();
+	});
+
+	it('should be told of a quick filter with that caption when the base does not define the one that is asked about', () => {
+		expect(captionOfAnother(base, 'Client', 'project')).toBe('Project');
 	});
 });
 

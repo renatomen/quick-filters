@@ -828,4 +828,88 @@ describe('Renaming a quick filter, deleting it, and choosing which views offer i
 		await bases.base('Renamed').shouldDefineQuickFilters({ caption: 'Projects', criteria: 'file.hasTag("project")' });
 		await bases.view('Renamed', 'Everything').shouldOffer({ caption: 'Projects', pinned: true });
 	});
+
+	it('should refuse to rename a quick filter to the caption of another, whatever its capitals, or to no caption, say so where the caption is asked for, and leave the base as it was', async () => {
+		await notes.create('Alpha', { tags: ['project'], priority: 'high' });
+		await notes.create('Beta');
+		await bases.create('Taken', {
+			quickFilters: [
+				{ caption: 'Project', criteria: 'file.hasTag("project")' },
+				{ caption: 'High', criteria: 'priority == "high"' },
+			],
+			views: [
+				{
+					name: 'Everything',
+					offers: [
+						{ caption: 'Project', pinned: true },
+						{ caption: 'High', pinned: true },
+					],
+				},
+			],
+		});
+		await bases.view('Taken', 'Everything').shouldShow('Alpha', 'Beta');
+		const base = await bases.base('Taken').rememberedAsItIs();
+
+		await quickFilters.inView('Taken', 'Everything').askToRename('Project', 'high');
+
+		await quickFilters.captionQuestion.shouldAskAndSay(/another quick filter "High"/i);
+		await quickFilters.captionQuestion.save();
+		await quickFilters.captionQuestion.shouldStillAskAndSay(/another quick filter "High"/i);
+		// A caption of blanks is no caption.
+		await quickFilters.captionQuestion.typeInPlace('  ');
+		await quickFilters.captionQuestion.save();
+		await quickFilters.captionQuestion.shouldStillAskAndSay(/needs a caption/i);
+		await base.shouldBeExactlyAsItWas();
+
+		// The refusal is not the end of it: with a caption no other quick filter has, the same question renames.
+		await quickFilters.captionQuestion.typeInPlace('Projects');
+		await quickFilters.captionQuestion.shouldAskAndSayNothing();
+		await quickFilters.captionQuestion.save();
+		await quickFilters.inView('Taken', 'Everything').shouldShowTogglesFor('Projects', 'High');
+	});
+
+	it('should rename a quick filter to its own caption with other capitals, and keep it switched on', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('Capitals', {
+			quickFilters: [{ caption: 'project', criteria: 'file.hasTag("project")' }],
+			views: [{ name: 'Everything', offers: [{ caption: 'project', pinned: true }] }],
+		});
+		await quickFilters.inView('Capitals', 'Everything').switchOn('project');
+		await bases.view('Capitals', 'Everything').shouldShow('Alpha');
+
+		await quickFilters.inView('Capitals', 'Everything').askToRename('project', 'Project');
+		await quickFilters.captionQuestion.shouldAskAndSayNothing();
+		await quickFilters.captionQuestion.save();
+
+		await quickFilters.inView('Capitals', 'Everything').shouldShowTogglesFor('Project');
+		await quickFilters.inView('Capitals', 'Everything').shouldShowAsOn('Project');
+		await bases.base('Capitals').shouldDefineQuickFilters({ caption: 'Project', criteria: 'file.hasTag("project")' });
+		await bases.view('Capitals', 'Everything').shouldShow('Alpha');
+	});
+
+	it('should rename nothing, and say why, when the base no longer defines the quick filter by the time its new caption is given', async () => {
+		await notes.create('Alpha', { tags: ['project'], priority: 'high' });
+		await notes.create('Beta');
+		await bases.create('Gone meanwhile', {
+			quickFilters: [
+				{ caption: 'Project', criteria: 'file.hasTag("project")' },
+				{ caption: 'High', criteria: 'priority == "high"' },
+			],
+			views: [{ name: 'Everything', offers: [{ caption: 'Project', pinned: true }] }],
+		});
+		await bases.view('Gone meanwhile', 'Everything').shouldShow('Alpha', 'Beta');
+		await quickFilters.inView('Gone meanwhile', 'Everything').askToRename('Project', 'Projects');
+		// While the caption is asked for, the quick filter goes from the base, as it would when the file arrives from another device.
+		await bases.base('Gone meanwhile').writeFile({
+			quickFilters: [{ caption: 'High', criteria: 'priority == "high"' }],
+			views: [{ name: 'Everything', offers: [] }],
+		});
+		const base = await bases.base('Gone meanwhile').rememberedAsItIs();
+
+		await quickFilters.captionQuestion.save();
+
+		await quickFilters.shouldSayInANoticeThatNothingWasRenamed(/no longer defines this quick filter/i);
+		await base.shouldBeExactlyAsItWas();
+	});
 });

@@ -307,7 +307,7 @@ export function withQuickFilterRenamed(base: unknown, request: RenameRequest): R
 	if (from === to) {
 		return { refused: 'same-caption' };
 	}
-	if (definitions.some((other, at) => at !== defined && sameCaption(mapOf(other)?.caption, to))) {
+	if (another(definitions, defined, to) !== undefined) {
 		return { refused: 'caption-taken' };
 	}
 	const views = listOf(file.views);
@@ -327,6 +327,27 @@ function withChoices(view: unknown, change: (choices: unknown[]) => unknown[]): 
 	const entry = mapOf(view);
 	const choices = listOf(entry?.quickFilters);
 	return entry && choices ? { ...entry, quickFilters: change(choices) } : view;
+}
+
+/**
+ * The caption, as the base spells it, of a quick filter the base defines with a caption, whatever
+ * its capitals, that is another than the one it defines with the caption `own`; nothing when
+ * there is none. This is what renaming `own` to that caption would be refused for, as far as the
+ * base given tells: the writer finds out again in the file it writes.
+ */
+export function captionOfAnother(base: unknown, own: string, caption: string): string | undefined {
+	const definitions = listOf(mapOf(base)?.quickFilters) ?? [];
+	const held = another(
+		definitions,
+		definitions.findIndex((definition) => sameCaption(mapOf(definition)?.caption, own)),
+		caption,
+	);
+	return typeof held === 'string' ? held.trim() : undefined;
+}
+
+/** The caption of the first of the quick filters a base defines, other than the one at a place among them, that has a caption, whatever its capitals. */
+function another(definitions: unknown[], own: number, caption: string): unknown {
+	return definitions.map((definition) => mapOf(definition)?.caption).find((held, at) => at !== own && sameCaption(held, caption));
 }
 
 /**

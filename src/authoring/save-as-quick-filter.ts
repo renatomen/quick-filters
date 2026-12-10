@@ -17,7 +17,7 @@ const SAVE_OVER_QUICK_FILTER = 'Save over quick filter';
 const WHAT_TO_SAVE = 'Save which part of the filter?';
 
 /** What the dialog says of a caption with nothing in it. */
-const NO_CAPTION = 'A quick filter needs a caption.';
+export const NO_CAPTION = 'A quick filter needs a caption.';
 
 /** What is said when nothing was saved, for each reason the file of the base was left as it is. */
 const REFUSALS: Record<Refusal | NotChanged, string> = {

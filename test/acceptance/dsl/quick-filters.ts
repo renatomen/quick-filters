@@ -81,6 +81,20 @@ export const quickFilters = {
 		});
 	},
 
+	/**
+	 * Obsidian shows a notice, the kind that goes away by itself, which says that nothing was
+	 * renamed and, in words that match, why; and it shows one notice only.
+	 */
+	async shouldSayInANoticeThatNothingWasRenamed(why: RegExp): Promise<void> {
+		await eventually(async () => {
+			const notices = await obsidian.noticesShown();
+			assert.ok(
+				notices.length === 1 && /nothing was renamed/i.test(notices[0] ?? '') && why.test(notices[0] ?? ''),
+				`Obsidian does not show one notice that says nothing was renamed and why (${why}); it shows ${notices.length === 0 ? 'none' : notices.map((notice) => `"${notice}"`).join(', ')}`,
+			);
+		});
+	},
+
 	/** Clicks away every notice on screen, the way a user does who does not wait for it to go. */
 	async dismissNotices(): Promise<void> {
 		await obsidian.dismissNotices();
@@ -113,6 +127,11 @@ export const quickFilters = {
 		/** Types into the box the caption is asked for in, key by key, after whatever the box holds. */
 		async type(text: string): Promise<void> {
 			await obsidian.typeCaptionAsked(text);
+		},
+
+		/** Types into the box the caption is asked for in, key by key, in place of whatever the box holds. */
+		async typeInPlace(text: string): Promise<void> {
+			await obsidian.typeCaptionAskedInPlace(text);
 		},
 
 		/** Presses the button that saves, the way a user does, whatever the box holds. */
