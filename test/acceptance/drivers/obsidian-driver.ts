@@ -99,6 +99,9 @@ export interface StoredView {
  * internal: an implementation translates each step for the tool it drives.
  */
 export interface ObsidianDriver {
+	/** Whether Obsidian runs as on a phone: its mobile interface, at the size of a phone. */
+	runsAsOnAPhone(): Promise<boolean>;
+
 	/** Problems seen while the quick filters plugin loaded; empty when it loaded cleanly. */
 	pluginLoadProblems(): Promise<string[]>;
 

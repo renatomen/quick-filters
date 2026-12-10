@@ -119,6 +119,11 @@ const VIEW_NAME_FIELD = `${VIEW_SETTINGS} input[type="text"]`;
 
 /** Drives a real, sandboxed Obsidian through WebdriverIO and wdio-obsidian-service. */
 export class WdioObsidianDriver implements ObsidianDriver {
+	async runsAsOnAPhone(): Promise<boolean> {
+		// What Obsidian itself goes by when it picks the interface to show.
+		return (await obsidianPage.getPlatform()).isPhone;
+	}
+
 	async pluginLoadProblems(): Promise<string[]> {
 		const problems: string[] = [];
 

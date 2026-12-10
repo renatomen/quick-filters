@@ -12,20 +12,36 @@ if (process.env.CI) {
 	console.log('obsidian-cache-key:', JSON.stringify(obsidianVersions));
 }
 
+// Specifications in this folder run at phone size under emulated mobile, and nowhere else.
+const phoneSpecs = './test/acceptance/specs/phone/**/*.spec.ts';
+// The size of a phone. Obsidian shows its tablet interface from 600 pixels up.
+const phoneSize = { width: 390, height: 844 };
+
 export const config: WebdriverIO.Config = {
 	runner: 'local',
 	framework: 'mocha',
 	specs: ['./test/acceptance/specs/**/*.spec.ts'],
 
-	capabilities: obsidianVersions.map<WebdriverIO.Capabilities>(([appVersion, installerVersion]) => ({
-		browserName: 'obsidian',
-		'wdio:obsidianOptions': {
-			appVersion,
-			installerVersion,
-			plugins: ['.'],
-			vault: 'test/acceptance/vault',
-		},
-	})),
+	// Each release runs twice: as the desktop app with every specification but the phone ones, and
+	// with its mobile interface at phone size with the phone ones only.
+	capabilities: obsidianVersions.flatMap<WebdriverIO.Capabilities>(([appVersion, installerVersion]) => {
+		const obsidianOptions = { appVersion, installerVersion, plugins: ['.'], vault: 'test/acceptance/vault' };
+		return [
+			{
+				browserName: 'obsidian',
+				'wdio:obsidianOptions': obsidianOptions,
+				'wdio:exclude': [phoneSpecs],
+			},
+			{
+				browserName: 'obsidian',
+				// The desktop app showing Obsidian's mobile interface. It is not the mobile app:
+				// that one runs on another runtime, on a real device.
+				'wdio:obsidianOptions': { ...obsidianOptions, emulateMobile: true },
+				'goog:chromeOptions': { mobileEmulation: { deviceMetrics: phoneSize } },
+				'wdio:specs': [phoneSpecs],
+			},
+		];
+	}),
 
 	services: ['obsidian'],
 	// The spec reporter, naming the Obsidian version each specification ran on.
