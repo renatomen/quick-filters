@@ -1019,6 +1019,7 @@ describe('Renaming a quick filter, deleting it, and choosing which views offer i
 		await bases.view('Deleted', 'Everything').shouldOffer({ caption: 'High', pinned: true });
 		await bases.view('Deleted', 'Mine').shouldOffer();
 	});
+
 	it('should start switched off a quick filter defined again with the caption of a deleted one, also in a view that was not on screen when it was deleted', async () => {
 		await notes.createTagged('Alpha', 'project');
 		await notes.create('Beta');
@@ -1049,5 +1050,24 @@ describe('Renaming a quick filter, deleting it, and choosing which views offer i
 
 		await quickFilters.inView('Defined again', 'Mine').shouldShowAsOff('Project');
 		await bases.view('Defined again', 'Mine').shouldGoOnShowing('Alpha', 'Beta');
+	});
+
+	it('should end the edit of a quick filter that is deleted meanwhile, and leave its copy in the filter of the view as a filter like any other', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('Deleted while edited', {
+			quickFilters: [{ caption: 'Project', criteria: 'file.hasTag("project")' }],
+			views: [{ name: 'Everything', offers: [{ caption: 'Project', pinned: true }] }],
+		});
+		await quickFilters.inView('Deleted while edited', 'Everything').edit('Project');
+		await quickFilters.inView('Deleted while edited', 'Everything').shouldSayItIsEditing('Project');
+
+		await quickFilters.inView('Deleted while edited', 'Everything').delete('Project');
+
+		await bases.base('Deleted while edited').shouldDefineQuickFilters();
+		await quickFilters.inView('Deleted while edited', 'Everything').shouldNotSayItIsEditing();
+		// What was the copy is the view's own filter now, to be changed or taken out with Bases' own editor.
+		await bases.view('Deleted while edited', 'Everything').shouldHaveAsItsOwnFilter({ and: ['file.hasTag("project")'] });
+		await bases.view('Deleted while edited', 'Everything').shouldShow('Alpha');
 	});
 });

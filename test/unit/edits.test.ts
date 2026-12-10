@@ -115,3 +115,21 @@ describe('the edits of a quick filter that is renamed', () => {
 		expect(edits.of('Home.base', 'Everything')).toMatchObject({ caption: 'Project' });
 	});
 });
+
+describe('the edits of a quick filter that is deleted', () => {
+	it('should be over in every view of its base, and leave the other edits as they are', () => {
+		const edits = new Edits();
+		edits.begin('Work.base', 'Everything', { caption: 'Project', at: 0, before: undefined });
+		edits.begin('Work.base', 'Mine', { caption: 'Project', at: 1, before: tagged });
+		edits.begin('Work.base', 'Other', { caption: 'High', at: 0, before: undefined });
+		edits.begin('Home.base', 'Everything', { caption: 'Project', at: 0, before: undefined });
+
+		edits.forgotten('Work.base', 'Project');
+		edits.forgotten('Never.base', 'Project');
+
+		expect(edits.of('Work.base', 'Everything')).toBeUndefined();
+		expect(edits.of('Work.base', 'Mine')).toBeUndefined();
+		expect(edits.of('Work.base', 'Other')).toMatchObject({ caption: 'High' });
+		expect(edits.of('Home.base', 'Everything')).toMatchObject({ caption: 'Project' });
+	});
+});

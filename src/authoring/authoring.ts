@@ -209,6 +209,9 @@ export class Authoring {
 	 * A hand-out forgets the switch of a quick filter its view no longer offers, but only in the
 	 * views that are handed out. The switches are forgotten here too, so that a view not on screen
 	 * now does not have on a quick filter that the base defines again later with the same caption.
+	 *
+	 * An edit of it in progress, in whichever view of the base, is over: there is nothing left to
+	 * save its copy over. The copy stays in the filter of its view, as a filter like any other.
 	 */
 	private async delete({ baseFile }: Offering, caption: string): Promise<void> {
 		const deleted = await deleteQuickFilter(this.toChange(baseFile), caption);
@@ -217,6 +220,7 @@ export class Authoring {
 		}
 		// By the path the base has now: it may have been renamed while its file was written.
 		this.around.switches.forgotten(baseFile.path, deleted);
+		this.edits.forgotten(baseFile.path, deleted);
 		this.handOutViewsOf(baseFile);
 	}
 

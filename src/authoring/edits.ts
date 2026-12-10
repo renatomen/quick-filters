@@ -63,6 +63,18 @@ export class Edits {
 		}
 	}
 
+	/**
+	 * A quick filter of a base was deleted: the edits of it, in whichever views of the base, are
+	 * over. Their copies stay in the filters of their views, as filters like any other.
+	 */
+	forgotten(base: string, caption: string): void {
+		for (const [view, edit] of this.inProgress.get(base) ?? []) {
+			if (edit.caption === caption) {
+				this.end(base, view);
+			}
+		}
+	}
+
 	/** A file was renamed or moved: the edits of a base of the old path are known by the new path from now on. */
 	moved(from: string, to: string): void {
 		const ofBase = this.inProgress.get(from);
