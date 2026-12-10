@@ -1,4 +1,4 @@
-import { placeKey, type Place } from './place-key';
+import { afterMove, placeKey, placeOf, type Place } from './place-key';
 
 /** The version of the layout of the switch document, as written today. */
 const VERSION = 1;
@@ -60,6 +60,27 @@ export class SwitchStore {
 		const stillOffered = on.filter((caption) => offered.includes(caption));
 		if (views && stillOffered.length < on.length) {
 			views.set(view, stillOffered);
+			this.storage.write(documentOf(switches));
+		}
+	}
+
+	/**
+	 * Has the switches of every place that names a file go with the file when it is renamed or
+	 * moved: they are kept under its new path, in place of anything still kept there.
+	 */
+	moved(from: string, to: string): void {
+		const switches = switchesIn(this.storage.read());
+		let changed = false;
+		for (const [key, views] of Array.from(switches)) {
+			const place = placeOf(key);
+			const newKey = place ? placeKey(afterMove(place, from, to)) : key;
+			if (newKey !== key) {
+				switches.delete(key);
+				switches.set(newKey, views);
+				changed = true;
+			}
+		}
+		if (changed) {
 			this.storage.write(documentOf(switches));
 		}
 	}

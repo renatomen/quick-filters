@@ -71,6 +71,16 @@ export const bases = {
 				await write(name, base);
 			},
 
+			/** Renames the base through Obsidian, in the folder it is in. From then on it is known by the new name. */
+			async renameTo(newName: string): Promise<void> {
+				await obsidian.moveBase(name, newName);
+			},
+
+			/** Moves the base through Obsidian to a folder, which is made when it is not there. From then on its name starts with the folder. */
+			async moveToFolder(folder: string): Promise<void> {
+				await obsidian.moveBase(name, `${folder}/${name}`);
+			},
+
 			/** Remembers the file of the base as it is on disk right now, byte for byte. */
 			async rememberedAsItIs() {
 				const before = Buffer.from(await obsidian.bytesOfBase(name));

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { placeKey, type Place } from '../../src/state/place-key';
+import { placeKey, placeOf, type Place } from '../../src/state/place-key';
 
 describe('the key a place is kept under', () => {
 	const inATab: Place = { kind: 'tab', base: 'Work/Projects.base' };
@@ -28,5 +28,17 @@ describe('the key a place is kept under', () => {
 		const other: Place = { kind: 'embed', note: 'a', base: 'b","c' };
 
 		expect(placeKey(one)).not.toBe(placeKey(other));
+	});
+
+	it('should be read back as the place it stands for', () => {
+		for (const place of [inATab, embedded, written]) {
+			expect(placeOf(placeKey(place))).toEqual(place);
+		}
+	});
+
+	it('should not be read as a place when it is some other text', () => {
+		for (const text of ['', 'Work/Projects.base', '{}', '[]', '["tab"]', '["tab",7]', '["embed","Home.md"]', '["written","Home.md","0"]', '["card","Home.md"]']) {
+			expect(placeOf(text)).toBeNull();
+		}
 	});
 });

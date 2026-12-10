@@ -955,6 +955,29 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		}
 	}
 
+	async moveBase(base: string, newName: string): Promise<void> {
+		const moved = await browser.executeObsidian(
+			async ({ app }, from, to) => {
+				const file = app.vault.getFileByPath(from);
+				if (!file) {
+					return false;
+				}
+				const folder = to.includes('/') ? to.slice(0, to.lastIndexOf('/')) : '';
+				if (folder && !app.vault.getFolderByPath(folder)) {
+					await app.vault.createFolder(folder);
+				}
+				// What Obsidian itself does when a file is renamed or moved in its file explorer.
+				await app.fileManager.renameFile(file, to);
+				return true;
+			},
+			basePath(base),
+			basePath(newName),
+		);
+		if (!moved) {
+			throw new Error(`There is no base "${base}" to rename or move.`);
+		}
+	}
+
 	async closeBase(base: string): Promise<void> {
 		const closed = await browser.executeObsidian(({ app }, path) => {
 			// A tab that was never shown has no view yet, but says which file it is for.

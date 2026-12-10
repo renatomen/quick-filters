@@ -25,3 +25,43 @@ export function placeKey(place: Place): string {
 			return JSON.stringify(['written', place.note, place.block]);
 	}
 }
+
+/** The place a key stands for; null for a text that is not the key of a place. */
+export function placeOf(key: string): Place | null {
+	let parts: unknown;
+	try {
+		parts = JSON.parse(key);
+	} catch {
+		return null;
+	}
+	if (!Array.isArray(parts)) {
+		return null;
+	}
+	const [kind, first, second] = parts as unknown[];
+	if (kind === 'tab' && typeof first === 'string') {
+		return { kind, base: first };
+	}
+	if (kind === 'embed' && typeof first === 'string' && typeof second === 'string') {
+		return { kind, note: first, base: second };
+	}
+	if (kind === 'written' && typeof first === 'string' && typeof second === 'number') {
+		return { kind, note: first, block: second };
+	}
+	return null;
+}
+
+/**
+ * A place as it is known once a file was renamed or moved: where it named the file by its old
+ * path, as its base or as the note that holds it, it names it by the new one.
+ */
+export function afterMove(place: Place, from: string, to: string): Place {
+	const moved = (path: string): string => (path === from ? to : path);
+	switch (place.kind) {
+		case 'tab':
+			return { ...place, base: moved(place.base) };
+		case 'embed':
+			return { ...place, note: moved(place.note), base: moved(place.base) };
+		case 'written':
+			return { ...place, note: moved(place.note) };
+	}
+}

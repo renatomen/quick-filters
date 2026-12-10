@@ -150,4 +150,55 @@ describe('The quick filters that are switched on in a view', () => {
 
 		await synced.shouldBeExactlyAsItWas();
 	});
+
+	it('should remember the switches of a view when its base is renamed', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('Before', {
+			quickFilters: [project],
+			views: [{ name: 'Everything', offers: offeringProject }],
+		});
+		await quickFilters.inView('Before', 'Everything').switchOn('Project');
+		await bases.view('Before', 'Everything').shouldShow('Alpha');
+
+		await bases.base('Before').renameTo('After');
+		await bases.close('After');
+
+		await bases.view('After', 'Everything').shouldShow('Alpha');
+		await quickFilters.inView('After', 'Everything').shouldShowAsOn('Project');
+	});
+
+	it('should remember the switches of a view when its base is moved to another folder', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('Moved', {
+			quickFilters: [project],
+			views: [{ name: 'Everything', offers: offeringProject }],
+		});
+		await quickFilters.inView('Moved', 'Everything').switchOn('Project');
+		await bases.view('Moved', 'Everything').shouldShow('Alpha');
+		await bases.close('Moved');
+
+		await bases.base('Moved').moveToFolder('Archive');
+
+		await bases.view('Archive/Moved', 'Everything').shouldShow('Alpha');
+		await quickFilters.inView('Archive/Moved', 'Everything').shouldShowAsOn('Project');
+	});
+
+	it('should go on switching the quick filters of a view whose base was renamed while it is open', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('Open before', {
+			quickFilters: [project],
+			views: [{ name: 'Everything', offers: offeringProject }],
+		});
+		await quickFilters.inView('Open before', 'Everything').switchOn('Project');
+		await bases.view('Open before', 'Everything').shouldShow('Alpha');
+
+		await bases.base('Open before').renameTo('Open after');
+		await quickFilters.inView('Open after', 'Everything').switchOff('Project');
+
+		await bases.view('Open after', 'Everything').shouldShow('Alpha', 'Beta');
+		await quickFilters.inView('Open after', 'Everything').shouldNotShowAsOn('Project');
+	});
 });

@@ -164,6 +164,12 @@ export interface ObsidianDriver {
 	/** Opens a base once more, in a pane of its own beside what is on screen, which stays on screen. The new pane is in front. */
 	openBaseBeside(base: string): Promise<void>;
 
+	/**
+	 * Renames or moves a base through Obsidian, which keeps links to it and open tabs of it in step.
+	 * A name may start with the folders the base is in; a folder that is not there yet is made.
+	 */
+	moveBase(base: string, newName: string): Promise<void>;
+
 	/** Closes every tab that shows a base. */
 	closeBase(base: string): Promise<void>;
 

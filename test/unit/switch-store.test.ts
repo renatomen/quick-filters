@@ -130,3 +130,67 @@ describe('the switches of a view, held against what the view offers now', () => 
 		expect(onThisDevice.writes).toBe(0);
 	});
 });
+
+describe('the switches of a base or note that is renamed or moved', () => {
+	function withSwitchedOn(...places: Place[]) {
+		const onThisDevice = device();
+		const store = new SwitchStore(onThisDevice);
+		for (const place of places) {
+			store.flip(place, 'Everything', 'Project');
+		}
+		onThisDevice.writes = 0;
+		return { onThisDevice, store };
+	}
+
+	it('should be found under the new path of the base, for each of its views, and no longer under the old one', () => {
+		const before: Place = { kind: 'tab', base: 'Projects.base' };
+		const after: Place = { kind: 'tab', base: 'Work/Plans.base' };
+		const { onThisDevice, store } = withSwitchedOn(before);
+		store.flip(before, 'Another view', 'High');
+
+		store.moved('Projects.base', 'Work/Plans.base');
+
+		expect(store.switchedOn(after, 'Everything')).toEqual(['Project']);
+		expect(store.switchedOn(after, 'Another view')).toEqual(['High']);
+		expect(store.switchedOn(before, 'Everything')).toEqual([]);
+		expect(new SwitchStore(onThisDevice).switchedOn(after, 'Everything')).toEqual(['Project']);
+	});
+
+	it('should take the place of whatever was still kept under the new path', () => {
+		const before: Place = { kind: 'tab', base: 'Projects.base' };
+		const after: Place = { kind: 'tab', base: 'Plans.base' };
+		const { store } = withSwitchedOn(before);
+		store.flip(after, 'Everything', 'High');
+		store.flip(after, 'Left over', 'High');
+
+		store.moved('Projects.base', 'Plans.base');
+
+		expect(store.switchedOn(after, 'Everything')).toEqual(['Project']);
+		expect(store.switchedOn(after, 'Left over')).toEqual([]);
+	});
+
+	it('should follow the note that holds a base, and a base that is embedded in a note', () => {
+		const embedded: Place = { kind: 'embed', note: 'Home.md', base: 'Projects.base' };
+		const written: Place = { kind: 'written', note: 'Home.md', block: 1 };
+		const { store } = withSwitchedOn(embedded, written);
+
+		store.moved('Home.md', 'Start.md');
+		store.moved('Projects.base', 'Plans.base');
+
+		expect(store.switchedOn({ kind: 'embed', note: 'Start.md', base: 'Plans.base' }, 'Everything')).toEqual(['Project']);
+		expect(store.switchedOn({ kind: 'written', note: 'Start.md', block: 1 }, 'Everything')).toEqual(['Project']);
+		expect(store.switchedOn(embedded, 'Everything')).toEqual([]);
+		expect(store.switchedOn(written, 'Everything')).toEqual([]);
+	});
+
+	it('should stay as they are, with nothing written to the device, when another file is renamed', () => {
+		const projects: Place = { kind: 'tab', base: 'Projects.base' };
+		const { onThisDevice, store } = withSwitchedOn(projects);
+
+		store.moved('Projects.md', 'Plans.md');
+		store.moved('Tasks.base', 'Projects.base.md');
+
+		expect(store.switchedOn(projects, 'Everything')).toEqual(['Project']);
+		expect(onThisDevice.writes).toBe(0);
+	});
+});

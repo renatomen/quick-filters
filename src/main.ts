@@ -8,9 +8,8 @@ import { drawToggles } from './ui/toggles';
 /** The one key the switch document is kept under on a device. Obsidian keeps it apart for each vault. */
 const SWITCHES_KEY = 'quick-filters-switches';
 
-/** What a live view was last drawn for, and how to make it follow the switches of that place and view. */
+/** What a live view was last drawn for, and how to make it follow the switches of its place and that view. */
 interface Drawn {
-	place: string;
 	viewName: string;
 	narrowBySwitchedOn: () => void;
 }
@@ -30,6 +29,8 @@ export default class QuickFiltersPlugin extends Plugin {
 
 	onload(): void {
 		this.addChild(this.locator);
+		// Switches are kept by the path of the base: they go with a base that is renamed or moved.
+		this.registerEvent(this.app.vault.on('rename', (file, oldPath) => this.switches.moved(oldPath, file.path)));
 	}
 
 	/**
@@ -58,12 +59,18 @@ export default class QuickFiltersPlugin extends Plugin {
 			viewName,
 			offered.map(({ caption }) => caption),
 		);
+		// The toggles outlive a change of the place itself: a base renamed while it is open keeps them,
+		// and is known by its new path from then on. So the place is asked for each time it is needed.
 		const show = drawToggles(host, offered, ({ caption }) => {
-			this.switches.flip(place, viewName, caption);
-			this.followSwitches(place, viewName);
+			const now = view.place;
+			if (now) {
+				this.switches.flip(now, viewName, caption);
+				this.followSwitches(now, viewName);
+			}
 		});
 		const narrowBySwitchedOn = (): void => {
-			const switchedOn = this.switches.switchedOn(place, viewName);
+			const now = view.place;
+			const switchedOn = now ? this.switches.switchedOn(now, viewName) : [];
 			const narrowing = offered.filter(({ caption }) => switchedOn.includes(caption));
 			const captions = narrowing.map(({ caption }) => caption);
 			show(captions, false);
@@ -72,7 +79,7 @@ export default class QuickFiltersPlugin extends Plugin {
 				() => show(captions, true),
 			);
 		};
-		this.drawn.set(view, { place: placeKey(place), viewName, narrowBySwitchedOn });
+		this.drawn.set(view, { viewName, narrowBySwitchedOn });
 		narrowBySwitchedOn();
 	}
 
@@ -81,7 +88,7 @@ export default class QuickFiltersPlugin extends Plugin {
 		const key = placeKey(place);
 		for (const view of this.locator.liveViews()) {
 			const drawn = this.drawn.get(view);
-			if (drawn?.place === key && drawn.viewName === viewName) {
+			if (drawn?.viewName === viewName && view.place && placeKey(view.place) === key) {
 				drawn.narrowBySwitchedOn();
 			}
 		}
