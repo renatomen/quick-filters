@@ -338,3 +338,41 @@ describe('the switches of a quick filter that is renamed in its base', () => {
 		expect(onThisDevice.writes).toBe(0);
 	});
 });
+
+describe('the switches of a quick filter that is deleted from its base', () => {
+	const projects: Place = { kind: 'tab', base: 'Projects.base' };
+	const tasks: Place = { kind: 'tab', base: 'Tasks.base' };
+	const embedded: Place = { kind: 'embed', note: 'Home.md', base: 'Projects.base' };
+
+	it('should be gone from every view of every place that shows the base, with the other switches left in their order', () => {
+		const onThisDevice = device();
+		const store = new SwitchStore(onThisDevice);
+		for (const caption of ['High', 'Project', 'Urgent']) {
+			store.flip(projects, 'Everything', caption);
+		}
+		store.flip(projects, 'Mine', 'Project');
+		store.flip(embedded, 'Everything', 'Project');
+		store.flip(tasks, 'Everything', 'Project');
+
+		store.forgotten('Projects.base', 'Project');
+
+		expect(store.switchedOn(projects, 'Everything')).toEqual(['High', 'Urgent']);
+		expect(store.switchedOn(projects, 'Mine')).toEqual([]);
+		expect(store.switchedOn(embedded, 'Everything')).toEqual([]);
+		// A base of another file may have a quick filter of the same caption.
+		expect(store.switchedOn(tasks, 'Everything')).toEqual(['Project']);
+		expect(new SwitchStore(onThisDevice).switchedOn(projects, 'Mine')).toEqual([]);
+	});
+
+	it('should stay as they are, with nothing written to the device, where the quick filter is not on', () => {
+		const onThisDevice = device();
+		const store = new SwitchStore(onThisDevice);
+		store.flip(projects, 'Everything', 'High');
+		onThisDevice.writes = 0;
+
+		store.forgotten('Projects.base', 'Project');
+
+		expect(store.switchedOn(projects, 'Everything')).toEqual(['High']);
+		expect(onThisDevice.writes).toBe(0);
+	});
+});

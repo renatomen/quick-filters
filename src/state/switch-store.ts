@@ -101,6 +101,15 @@ export class SwitchStore {
 		this.changeIn(base, (on) => (on.includes(from) ? unique(on.map((caption) => (caption === from ? to : caption))) : on));
 	}
 
+	/**
+	 * Forgets the switches of a quick filter that is deleted from the file of its base: in every
+	 * view of every place that shows that base, in a tab or embedded in a note. A quick filter the
+	 * base defines later with the same caption starts switched off.
+	 */
+	forgotten(base: string, caption: string): void {
+		this.changeIn(base, (on) => (on.includes(caption) ? on.filter((other) => other !== caption) : on));
+	}
+
 	/** Changes what is kept as on in every view of every place that shows the base of a file, and writes the document when that changed anything. */
 	private changeIn(base: string, change: (on: string[]) => string[]): void {
 		const switches = switchesIn(this.storage.read());
