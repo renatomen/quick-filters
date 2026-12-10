@@ -17,7 +17,7 @@ deepened: 2026-12-10
 - **Objective:** Ship a free, open-source Obsidian community plugin that lets a user narrow any Bases view with named, reusable quick filters, switched on and off in one action, without changing the base file.
 - **Authority:** The Product Contract governs behaviour. The Planning Contract governs how it is built. Where they conflict, the Product Contract wins and the conflict goes back to the repository owner.
 - **Smallest valuable version:** Toggles only. U3 to U7 already replace cloned views; everything after is layered on.
-- **Execution profile:** One acceptance example per implementation unit from U3 to U29, in unit order. Each unit writes its scenario first, lands with that scenario passing, and leaves the plugin usable in a vault.
+- **Execution profile:** Small increments, in unit order. An increment is one numbered scenario: its specification, the one domain-language step and the one driver step it needs, and the least product code that makes it pass. Each increment is one isolated commit that leaves the plugin usable in a vault. Units only group increments; a unit is never built or landed as a whole. Pull requests are small slices of a few increments (KTD13).
 - **Stop conditions:** Stop and return to the owner, without falling back to file writes, if any of these holds.
   - U3 cannot narrow a view without writing the base file by either route in KTD1, under that decision's acceptance conditions.
   - U2 finds no technique that identifies the host note of an embedded base, or the block of a base written in a note, as KTD6 requires. The owner decides whether that surface ships without separate switch state or is dropped.
@@ -322,6 +322,7 @@ Unless an example says otherwise, the view offers the quick filters it names.
 - Bases drops YAML comments when it rewrites a base file, so definitions cannot rely on comments.
 - Renaming a property does not make a quick filter invalid in Bases; its criteria match nothing. R22 covers only criteria Bases rejects.
 - Renaming a view resets that view's switches on every device.
+- Pull requests need a hosted remote. The repository has none yet; the owner creates it. Until then each slice is a run of isolated commits on a local branch, ready to become a pull request unchanged.
 - A canary run against early-access releases needs a dedicated Catalyst account. The owner decides whether to provide one; without it, drift is reported only after a release is public.
 
 ---
@@ -344,6 +345,7 @@ Unless an example says otherwise, the view offers the quick filters it names.
 - KTD10. **A fast unit suite covers pure logic only.** Definition parsing, state keys, intersection, caption rules and filter composition run under Vitest. Nothing that depends on Bases is mocked.
 - KTD11. **The version matrix is the earliest supported and the latest public release, plus a daily canary.** Both are 1.15.1 at the start. The canary also runs the U2 characterization scenarios. Against public releases it reports internals drift within a day of a release becoming public. Warning ahead of users comes only from a run against early access.
 - KTD12. **Directory rules shape the scaffold from the first unit.** The id is `quick-filters` and the name is "Bases Quick Filters". There is no `innerHTML`, no inline style, no default hotkey, and the searchable list uses Obsidian's own suggest component.
+- KTD13. **Delivery is one scenario per commit and one small slice per pull request.** Each numbered scenario of a unit is an increment, such as U3.2. It is built on its own: write the specification, see it fail for the expected reason, add the one domain-language step and the one driver step it needs, add the least product code that passes, and commit. Nothing is built before a scenario needs it, so a unit's Files and Approach describe where the unit ends up, not what its first increment contains. A commit holds one increment and leaves every gate that exists passing. When one scenario is too large for a small commit, its specification lands first marked as an expected failure, and small commits grow the code until it passes and the marker is removed. A pull request is one slice: a unit with up to three increments is one pull request; a larger unit is split into its first increment alone, then the rest in order, at most three to a pull request. A pull request that passes roughly 300 changed lines, lockfiles and generated files aside, is split at an increment boundary. Pull requests target `main` from short-lived branches; when an earlier one is still open, the next branch starts from it and says which one it follows. Landing whole units was rejected because several units carry ten or more scenarios, which hides which scenario a change serves and makes review slow.
 
 ### High-Level Technical Design
 
@@ -490,7 +492,7 @@ All are deferred to implementation; none blocks starting.
 
 ## Implementation Units
 
-Every unit from U3 to U29 starts by writing its acceptance example as a failing specification, then builds until it passes. Each unit lands on its own with all earlier specifications still passing.
+Units are groups, not deliverables. The numbered test scenarios of a unit are its increments, built one at a time in the order listed (KTD13). In U3 to U29 the first increment is the unit's acceptance example. Each increment starts as a failing specification, is built until it passes, and is committed on its own with all earlier specifications still passing. There are 125 increments across U1 to U29; the largest unit holds ten.
 
 | Unit | Title | Key files | Depends on |
 |---|---|---|---|
@@ -531,13 +533,15 @@ Every unit from U3 to U29 starts by writing its acceptance example as a failing 
 - **Requirements:** R27, R29
 - **Dependencies:** none
 - **Files:** `package.json`, `manifest.json`, `versions.json`, `tsconfig.json`, `esbuild.config.mjs`, `eslint.config.mjs`, `styles.css`, `src/main.ts`, `wdio.conf.mts`, `vitest.config.ts`, `test/acceptance/drivers/obsidian-driver.ts`, `test/acceptance/drivers/wdio-obsidian-driver.ts`, `test/acceptance/dsl/bases.ts`, `test/acceptance/dsl/notes.ts`, `test/acceptance/specs/smoke.spec.ts`, `test/acceptance/vault/.obsidian/core-plugins.json`, `.github/workflows/ci.yml`
-- **Approach:** Start from the current sample plugin with the `eslint-plugin-obsidianmd` rules on. Set `minAppVersion` to 1.15.1 and the id and name from KTD12. The harness launches a sandboxed Obsidian 1.15.1 on a copy of the seed vault with Bases enabled and the built plugin installed. The domain language can create notes with tags and properties, create a base with a view, and report which notes a view shows.
+- **Approach:** Start from the current sample plugin with the `eslint-plugin-obsidianmd` rules on. Set `minAppVersion` to 1.15.1 and the id and name from KTD12. The harness launches a sandboxed Obsidian 1.15.1 on a copy of the seed vault with Bases enabled and the built plugin installed. The domain language can create notes, create a base with a view, and report which notes a view shows. Tags, properties and filters join the domain language with the first later scenario that needs them.
 - **Execution note:** Mostly packaging and configuration; prove it with the smoke specification on Windows and in CI before adding behaviour.
 - **Patterns to follow:** `obsidianmd/obsidian-sample-plugin`.
 - **Test scenarios:**
-  - The plugin loads in a fresh vault and reports no errors.
-  - A base created through the domain language with two notes shows those two notes in its view.
-  - The same specification passes on Windows locally and on Linux in CI.
+  - U1.1 An empty plugin shell bundles and lints clean.
+  - U1.2 The plugin loads in a fresh vault and reports no errors. This is the walking skeleton: one specification through all four layers.
+  - U1.3 A base created through the domain language with two notes shows those two notes in its view.
+  - U1.4 The unit-test command runs and passes with no test files.
+  - U1.5 The same specifications run on Linux in CI as on Windows locally.
 - **Verification:** Build, lint, unit and acceptance commands all exist and pass; the specification file contains no selector, internal name or tool call.
 
 ### U2. Characterize Bases with extra data
@@ -549,15 +553,15 @@ Every unit from U3 to U29 starts by writing its acceptance example as a failing 
 - **Approach:** Run with the plugin disabled, because another device may rewrite a base without it. Probe storage with the real shape: a list of offered quick filters with pinned flags inside a view entry. Probe the internals the seam needs in a base tab, a file embed in reading view and live preview, and a base written in a note, and pick one discovery technique that serves all three. Write the outcomes and the choices for KTD1, KTD2 and KTD5 into the findings note. Keep these scenarios in the suite as the canary of KTD11.
 - **Execution note:** Characterization first; this unit adds no product code.
 - **Test scenarios:**
-  - A custom top-level section is still present after the view's sort order is changed through Bases.
-  - Offered and pinned data inside a built-in view entry is still present after the same change, after the view's type is changed, and after views are reordered.
-  - That data follows the view when it is renamed, is copied when it is duplicated, and goes when it is deleted.
-  - A change written to the base file while the base is open is picked up, and survives the next change made through Bases.
-  - A hand-written filter expression is evaluated against a live view's entries, including one that uses a formula and one that refers to the current file.
-  - A controller, the host note and the block ordinal are found for a base tab, a file embed and a base written in a note.
-  - A background tab that has not been shown yet is found once it is shown.
-  - A render-completed signal and a view-changed signal that do not depend on the narrowing entry point are found for a base tab, a file embed and a base written in a note.
-  - An unparsable expression, an expression that calls an unknown function, and a valid expression are each reported by the evaluator in a way that tells them apart.
+  - U2.1 A custom top-level section is still present after the view's sort order is changed through Bases.
+  - U2.2 Offered and pinned data inside a built-in view entry is still present after the same change, after the view's type is changed, and after views are reordered.
+  - U2.3 That data follows the view when it is renamed, is copied when it is duplicated, and goes when it is deleted.
+  - U2.4 A change written to the base file while the base is open is picked up, and survives the next change made through Bases.
+  - U2.5 A hand-written filter expression is evaluated against a live view's entries, including one that uses a formula and one that refers to the current file.
+  - U2.6 A controller, the host note and the block ordinal are found for a base tab, a file embed and a base written in a note.
+  - U2.7 A background tab that has not been shown yet is found once it is shown.
+  - U2.8 A render-completed signal and a view-changed signal that do not depend on the narrowing entry point are found for a base tab, a file embed and a base written in a note.
+  - U2.9 An unparsable expression, an expression that calls an unknown function, and a valid expression are each reported by the evaluator in a way that tells them apart.
 - **Verification:** Each scenario records a definite result on 1.15.1; the findings note states the storage location, the discovery technique, the render-completed and view-changed signals, how the evaluator reports each kind of expression, and whether the evaluator works on a live view, or a stop condition is raised.
 
 ### U3. AE1: narrow a view
@@ -567,19 +571,19 @@ Every unit from U3 to U29 starts by writing its acceptance example as a failing 
 - **Dependencies:** U2
 - **Files:** `src/definitions/model.ts`, `src/definitions/reader.ts`, `src/bases/locator.ts`, `src/bases/capability.ts`, `src/bases/evaluator.ts`, `src/bases/overlay.ts`, `src/bases/toolbar-host.ts`, `src/ui/toggles.ts`, `src/main.ts`, `test/acceptance/specs/narrowing.spec.ts`, `test/acceptance/dsl/quick-filters.ts`, `test/acceptance/dsl/bases.ts`, `test/acceptance/dsl/devices.ts`, `test/acceptance/drivers/obsidian-driver.ts`, `test/unit/definitions-reader.test.ts`
 - **Approach:** Read hand-written definitions and the view's offered list in the storage form chosen by U2. The locator uses the discovery technique chosen by U2 and returns view handles (KTD2), for a base tab only in this unit. Show a toggle for each offered quick filter, in the toolbar or the fallback row, re-attached on redraw (KTD4). Switching on narrows through the primary route of KTD1, and the toggle turns on only after the view is seen to have received the narrowed entries (KTD3). If the primary route fails on 1.15.1, try the alternative against its acceptance conditions. Switch state is held in memory in this unit. The driver gains a byte comparison of the base file here, because the feasibility gate needs it; U7 reuses it.
+- **Execution note:** U3.1 is too large for one small commit. Its specification lands first, marked as an expected failure (KTD13). Small commits then grow toward it in this order: the reader (U3.2, U3.3), a toggle shown for an offered quick filter, then narrowing when it is switched on. U3.1 closes when the marker comes off. Confirmation, redraw handling, the fallback row and the byte comparison wait for U3.4 to U3.7.
 - **Test scenarios:**
-  - Covers AE1. A view showing "Alpha" and "Beta" shows only "Alpha" after "Project" is switched on.
-  - The reader returns caption and criteria for a well-formed definition.
-  - The reader ignores an entry with no caption or no criteria and keeps the rest.
-  - The outcome is read from what the view shows, not from plugin state.
-  - The toggle is not shown as on until the view has re-run with narrowing applied.
-  - The toggle is still present after Bases redraws its toolbar.
-  - The base file is byte-identical before and after "Project" is switched on.
-  - AE1 passes at phone size under emulated mobile.
-  - Only if the alternative route is used: a native edit made while the view is narrowed saves without the quick-filter criteria.
-  - Only if the alternative route is used: the native filter editor does not show the quick-filter criteria.
-  - Only if the alternative route is used: narrowing is re-applied after Bases reloads the query.
-- **Verification:** AE1 passes on 1.15.1 at desktop and phone size with the base file byte-identical, and the owner has switched a quick filter on a real phone; or the first stop condition is raised with what was tried.
+  - U3.1 Covers AE1. A view showing "Alpha" and "Beta" shows only "Alpha" after "Project" is switched on.
+  - U3.2 The reader returns caption and criteria for a well-formed definition.
+  - U3.3 The reader ignores an entry with no caption or no criteria and keeps the rest.
+  - U3.4 The toggle is not shown as on until the view has re-run with narrowing applied.
+  - U3.5 The toggle is still present after Bases redraws its toolbar.
+  - U3.6 The base file is byte-identical before and after "Project" is switched on.
+  - U3.7 AE1 passes at phone size under emulated mobile.
+  - U3.8 Only if the alternative route is used: a native edit made while the view is narrowed saves without the quick-filter criteria.
+  - U3.9 Only if the alternative route is used: the native filter editor does not show the quick-filter criteria.
+  - U3.10 Only if the alternative route is used: narrowing is re-applied after Bases reloads the query.
+- **Verification:** The outcome of every specification is read from what the view shows, not from plugin state. AE1 passes on 1.15.1 at desktop and phone size with the base file byte-identical, and the owner has switched a quick filter on a real phone; or the first stop condition is raised with what was tried.
 
 ### U4. AE2: restore on switch off
 
@@ -589,8 +593,8 @@ Every unit from U3 to U29 starts by writing its acceptance example as a failing 
 - **Files:** `src/bases/overlay.ts`, `src/ui/toggles.ts`, `test/acceptance/specs/narrowing.spec.ts`
 - **Approach:** An empty switched-on set removes narrowing and triggers a re-run.
 - **Test scenarios:**
-  - Covers AE2. With "Project" on and only "Alpha" shown, switching off shows "Alpha" and "Beta".
-  - Switching on, off and on again ends narrowed.
+  - U4.1 Covers AE2. With "Project" on and only "Alpha" shown, switching off shows "Alpha" and "Beta".
+  - U4.2 Switching on, off and on again ends narrowed.
 - **Verification:** AE2 passes; a view whose set is empty has its entries passed through unchanged.
 
 ### U5. AE3: narrow within the view's filter
@@ -601,8 +605,8 @@ Every unit from U3 to U29 starts by writing its acceptance example as a failing 
 - **Files:** `test/acceptance/specs/narrowing.spec.ts`, `test/acceptance/dsl/bases.ts`, `src/bases/overlay.ts`
 - **Approach:** Narrowing operates on entries that have already passed the base's and the view's filters. Extend the domain language to give a view or a base its own filter.
 - **Test scenarios:**
-  - Covers AE3. A view of open notes does not show closed "Gamma" after "Project" is switched on.
-  - A base-level filter excluding "Delta" still excludes it with "Project" on.
+  - U5.1 Covers AE3. A view of open notes does not show closed "Gamma" after "Project" is switched on.
+  - U5.2 A base-level filter excluding "Delta" still excludes it with "Project" on.
 - **Verification:** AE3 passes without a change to the narrowing step, or the change is confined to `src/bases/overlay.ts`.
 
 ### U6. AE4: cumulative
@@ -613,9 +617,9 @@ Every unit from U3 to U29 starts by writing its acceptance example as a failing 
 - **Files:** `src/bases/overlay.ts`, `src/ui/toggles.ts`, `test/acceptance/specs/narrowing.spec.ts`, `test/unit/filter-composition.test.ts`
 - **Approach:** The overlay takes the whole switched-on set and requires every member to pass.
 - **Test scenarios:**
-  - Covers AE4. With "Project" and "High" on, a view of "Alpha", "Beta" and "Delta" shows only "Alpha".
-  - Switching off "High" then shows "Alpha" and "Delta".
-  - A set whose members match no common note shows an empty view, not an error.
+  - U6.1 Covers AE4. With "Project" and "High" on, a view of "Alpha", "Beta" and "Delta" shows only "Alpha".
+  - U6.2 Switching off "High" then shows "Alpha" and "Delta".
+  - U6.3 A set whose members match no common note shows an empty view, not an error.
 - **Verification:** AE4 passes; composition order does not affect the result.
 
 ### U7. AE5: base unchanged
@@ -626,8 +630,8 @@ Every unit from U3 to U29 starts by writing its acceptance example as a failing 
 - **Files:** `test/acceptance/specs/narrowing.spec.ts`, `test/acceptance/dsl/bases.ts`, `test/acceptance/drivers/obsidian-driver.ts`
 - **Approach:** Add "the base is exactly as it was" to the domain language, on top of the byte comparison the driver gained in U3.
 - **Test scenarios:**
-  - Covers AE5. Switching "Project" on and off leaves the base identical.
-  - Switching two quick filters on and leaving them on leaves the base identical.
+  - U7.1 Covers AE5. Switching "Project" on and off leaves the base identical.
+  - U7.2 Switching two quick filters on and leaving them on leaves the base identical.
 - **Verification:** AE5 passes; the comparison fails when a test deliberately edits the file.
 
 ### U8. AE20: groups and summaries
@@ -638,8 +642,8 @@ Every unit from U3 to U29 starts by writing its acceptance example as a failing 
 - **Files:** `src/bases/overlay.ts`, `test/acceptance/specs/narrowing.spec.ts`, `test/acceptance/dsl/bases.ts`
 - **Approach:** Confirm the narrowing step sits before grouping and summaries; if the route chosen in U3 does not, move the interception point within the seam.
 - **Test scenarios:**
-  - Covers AE20. A count of 4 becomes 3 when "Project" matches three notes.
-  - A view grouped by priority shows no empty group for a priority that no narrowed note has.
+  - U8.1 Covers AE20. A count of 4 becomes 3 when "Project" matches three notes.
+  - U8.2 A view grouped by priority shows no empty group for a priority that no narrowed note has.
 - **Verification:** AE20 passes on a table view with a summary and on a grouped view.
 
 ### U9. AE25: limited views
@@ -650,9 +654,9 @@ Every unit from U3 to U29 starts by writing its acceptance example as a failing 
 - **Files:** `src/bases/overlay.ts`, `test/acceptance/specs/narrowing.spec.ts`
 - **Approach:** Same placement as U8; this unit proves it for limits.
 - **Test scenarios:**
-  - Covers AE25. A view limited to two notes shows two project notes with "Project" on.
-  - With the limit above the number of matches, all matches show.
-  - In a vault of several thousand notes, switching a quick filter stays responsive, and editing a note beside a narrowed view does not lag.
+  - U9.1 Covers AE25. A view limited to two notes shows two project notes with "Project" on.
+  - U9.2 With the limit above the number of matches, all matches show.
+  - U9.3 In a vault of several thousand notes, switching a quick filter stays responsive, and editing a note beside a narrowed view does not lag.
 - **Verification:** AE25 passes without special handling for limits.
 
 ### U10. AE7: independent views
@@ -663,10 +667,10 @@ Every unit from U3 to U29 starts by writing its acceptance example as a failing 
 - **Files:** `src/state/place-key.ts`, `src/state/switch-store.ts`, `src/bases/locator.ts`, `test/acceptance/specs/switch-state.spec.ts`, `test/unit/place-key.test.ts`
 - **Approach:** Introduce the switch document of KTD6, keyed by place and view, still held in memory. Switching views in a tab re-applies the set for the view now shown. Every live view of the same place and view follows a change.
 - **Test scenarios:**
-  - Covers AE7. "Project" on in the first view leaves the second view's results normal.
-  - Returning to the first view shows it still narrowed.
-  - The same base open in two panes shows the same switches for the same view.
-  - Keys for a tab, an embed and a base written in a note are distinct for the same base and view.
+  - U10.1 Covers AE7. "Project" on in the first view leaves the second view's results normal.
+  - U10.2 Returning to the first view shows it still narrowed.
+  - U10.3 The same base open in two panes shows the same switches for the same view.
+  - U10.4 Keys for a tab, an embed and a base written in a note are distinct for the same base and view.
 - **Verification:** AE7 passes; no state is keyed by pane.
 
 ### U11. AE8: remembered on this device
@@ -677,12 +681,12 @@ Every unit from U3 to U29 starts by writing its acceptance example as a failing 
 - **Files:** `src/state/switch-store.ts`, `test/acceptance/specs/switch-state.spec.ts`, `test/acceptance/dsl/devices.ts`, `test/unit/switch-store.test.ts`
 - **Approach:** Persist the switch document to vault-scoped device-local storage under one key, with a version (KTD6). Restore after Bases finishes its first scan of the view. Intersect the stored set with what the view offers. Follow renames, moves and deletions of bases and host notes.
 - **Test scenarios:**
-  - Covers AE8. With "Project" on, closing and reopening the base shows only project notes.
-  - Restarting Obsidian keeps the switch.
-  - A stored switch for a quick filter the view no longer offers is dropped silently.
-  - Nothing is written to the plugin's synced data file when a switch changes.
-  - Renaming or moving the base keeps its views' switches.
-  - Deleting the base removes its stored switches.
+  - U11.1 Covers AE8. With "Project" on, closing and reopening the base shows only project notes.
+  - U11.2 Restarting Obsidian keeps the switch.
+  - U11.3 A stored switch for a quick filter the view no longer offers is dropped silently.
+  - U11.4 Nothing is written to the plugin's synced data file when a switch changes.
+  - U11.5 Renaming or moving the base keeps its views' switches.
+  - U11.6 Deleting the base removes its stored switches.
 - **Verification:** AE8 passes after a full relaunch, not only a view reload.
 
 ### U12. AE6: fail safe
@@ -693,16 +697,16 @@ Every unit from U3 to U29 starts by writing its acceptance example as a failing 
 - **Files:** `src/bases/capability.ts`, `src/bases/overlay.ts`, `src/ui/toggles.ts`, `src/ui/notices.ts`, `test/acceptance/specs/resilience.spec.ts`, `test/acceptance/drivers/wdio-obsidian-driver.ts`
 - **Approach:** Implement the Available, Pending and Unavailable states of the design table, and the applying state of a toggle, on top of the render confirmation from U3; U26 adds Hidden. The driver makes the narrowing entry point impossible to wrap before the plugin starts; it does not remove it, because Bases calls that step itself. Remembered switches are kept, not cleared, while a view is pending or unavailable. The unavailable reason is persistent text in the host; disabled toggles stay focusable and are described by that reason; a Notice is shown at most once per reason per session (KTD4).
 - **Test scenarios:**
-  - Covers AE6. With narrowing unavailable and "Project" remembered as on, the view shows normal results and says quick filters are unavailable.
-  - Toggles are disabled and none shows as on.
-  - A hook that is present but does nothing leaves the toggle off and the view marked unavailable.
-  - When narrowing becomes available again, the remembered switch applies.
-  - Unloading the plugin leaves every view normal, with its wrapper removed.
-  - With another wrapper installed on top of the plugin's, unloading leaves every view normal and the plugin's wrapper inert.
-  - A background tab that Bases has not run yet shows its remembered-on toggle as applying, neither on nor disabled, then on once the tab is shown.
-  - Clicking a toggle drawn as applying switches that quick filter off.
-  - A wrapper that runs but whose result the view does not receive leaves the toggle off and the view marked unavailable.
-  - The unavailable reason can still be read in the host after any Notice has gone, and a disabled toggle can be reached by keyboard.
+  - U12.1 Covers AE6. With narrowing unavailable and "Project" remembered as on, the view shows normal results and says quick filters are unavailable.
+  - U12.2 Toggles are disabled and none shows as on.
+  - U12.3 A hook that is present but does nothing leaves the toggle off and the view marked unavailable.
+  - U12.4 When narrowing becomes available again, the remembered switch applies.
+  - U12.5 Unloading the plugin leaves every view normal, with its wrapper removed.
+  - U12.6 With another wrapper installed on top of the plugin's, unloading leaves every view normal and the plugin's wrapper inert.
+  - U12.7 A background tab that Bases has not run yet shows its remembered-on toggle as applying, neither on nor disabled, then on once the tab is shown.
+  - U12.8 Clicking a toggle drawn as applying switches that quick filter off.
+  - U12.9 A wrapper that runs but whose result the view does not receive leaves the toggle off and the view marked unavailable.
+  - U12.10 The unavailable reason can still be read in the host after any Notice has gone, and a disabled toggle can be reached by keyboard.
 - **Verification:** AE6 passes; no scenario can produce a toggle shown as on over unnarrowed results.
 
 ### U13. AE9: per-view opt-in
@@ -713,9 +717,9 @@ Every unit from U3 to U29 starts by writing its acceptance example as a failing 
 - **Files:** `src/definitions/model.ts`, `src/definitions/reader.ts`, `src/ui/toggles.ts`, `test/acceptance/specs/view-choices.spec.ts`, `test/unit/definitions-reader.test.ts`
 - **Approach:** The reader has carried the offered list since U3; this unit proves it across two quick filters and makes unoffered ones unreachable from the view. The host is rendered in every available or pending view, even one that offers nothing, so later units can place the list control and menu button there (KTD4).
 - **Test scenarios:**
-  - Covers AE9. A view opted into "Project" only is offered "Project" and not "High".
-  - A view with no choices offers nothing and shows no toggles, and its host is still present.
-  - A choice naming a quick filter that does not exist is ignored.
+  - U13.1 Covers AE9. A view opted into "Project" only is offered "Project" and not "High".
+  - U13.2 A view with no choices offers nothing and shows no toggles, and its host is still present.
+  - U13.3 A choice naming a quick filter that does not exist is ignored.
 - **Verification:** AE9 passes; earlier specifications pass with their fixtures unchanged.
 
 ### U14. AE10: pinned toggles
@@ -726,11 +730,11 @@ Every unit from U3 to U29 starts by writing its acceptance example as a failing 
 - **Files:** `src/definitions/reader.ts`, `src/ui/toggles.ts`, `src/bases/toolbar-host.ts`, `styles.css`, `test/acceptance/specs/view-choices.spec.ts`
 - **Approach:** Read the pinned flag from the view's choices. Render pinned ones in the host in the order the view lists them. Re-place the host when Bases redraws its toolbar, and return focus to the toggle that had it. Each toggle is a button that exposes its pressed state, marks on with more than colour, and shows a focus ring drawn from theme variables.
 - **Test scenarios:**
-  - Covers AE10. With "Project" pinned, it can be switched without searching.
-  - "High", offered but unpinned, is not among the toggles.
-  - Toggles reappear after switching to another view and back.
-  - A toggle that had keyboard focus still has it after Bases redraws its toolbar.
-  - AE10 passes at phone size under emulated mobile.
+  - U14.1 Covers AE10. With "Project" pinned, it can be switched without searching.
+  - U14.2 "High", offered but unpinned, is not among the toggles.
+  - U14.3 Toggles reappear after switching to another view and back.
+  - U14.4 A toggle that had keyboard focus still has it after Bases redraws its toolbar.
+  - U14.5 AE10 passes at phone size under emulated mobile.
 - **Verification:** AE10 passes with the keyboard alone and at phone size; a check by hand with a screen reader hears each toggle's caption and state; the host holds no inline style and uses theme variables.
 
 ### U15. AE11: searchable list
@@ -741,11 +745,11 @@ Every unit from U3 to U29 starts by writing its acceptance example as a failing 
 - **Files:** `src/ui/picker.ts`, `src/ui/toggles.ts`, `test/acceptance/specs/view-choices.spec.ts`
 - **Approach:** One list control in the host, outside any scrolling region, opens a list built on Obsidian's suggest component. It lists every quick filter the view offers, pinned or not, with its on or off state, and matches on caption. Choosing a row flips that quick filter, and the list stays open until it is dismissed. Each row carries an actions button, which U17 to U21 fill (KTD4).
 - **Test scenarios:**
-  - Covers AE11. Searching "hi" among many quick filters offers "High".
-  - Choosing "High" from the list switches it on and narrows the view.
-  - The list shows pinned and unpinned quick filters, each with its on or off state.
-  - Two quick filters can be switched on in one opening of the list.
-  - A search with no match shows "No quick filters match" and changes nothing.
+  - U15.1 Covers AE11. Searching "hi" among many quick filters offers "High".
+  - U15.2 Choosing "High" from the list switches it on and narrows the view.
+  - U15.3 The list shows pinned and unpinned quick filters, each with its on or off state.
+  - U15.4 Two quick filters can be switched on in one opening of the list.
+  - U15.5 A search with no match shows "No quick filters match" and changes nothing.
 - **Verification:** AE11 passes with the keyboard alone.
 
 ### U16. AE12: active unpinned shown
@@ -756,9 +760,9 @@ Every unit from U3 to U29 starts by writing its acceptance example as a failing 
 - **Files:** `src/ui/toggles.ts`, `test/acceptance/specs/view-choices.spec.ts`
 - **Approach:** The host shows pinned quick filters plus any unpinned one that is on; switching it off removes it from the host. The list control shows a count of switched-on quick filters, so how many are narrowing the view stays in sight when a toggle has scrolled away (KTD4).
 - **Test scenarios:**
-  - Covers AE12. With unpinned "High" on, the view shows that "High" is narrowing it.
-  - Switching "High" off from there restores the view and removes it from the host.
-  - With several quick filters on and their toggles scrolled out of sight, the list control still shows how many are on.
+  - U16.1 Covers AE12. With unpinned "High" on, the view shows that "High" is narrowing it.
+  - U16.2 Switching "High" off from there restores the view and removes it from the host.
+  - U16.3 With several quick filters on and their toggles scrolled out of sight, the list control still shows how many are on.
 - **Verification:** AE12 passes; a narrowed view always names every quick filter narrowing it.
 
 ### U17. AE13: save a view's filter
@@ -770,15 +774,15 @@ Every unit from U3 to U29 starts by writing its acceptance example as a failing 
 - **Approach:** The host's menu button holds the view-level actions; this unit adds saving the current filter (KTD4). Saving offers the whole filter, and each top-level condition when the view's filter requires all of them. The writer adds the definition, opts the view in with the quick filter pinned, and removes the saved part from the view in one atomic write (KTD8). The new quick filter is then switched on in that view. Saving is unavailable in a view marked unavailable.
 - **Prompts:** Reused by U19 to U21. One caption prompt checks as the user types: an empty caption is refused, and a caption that already exists, compared without case, is flagged; saving then asks to replace it and renaming refuses it. The condition chooser labels each top-level condition with its expression, cut to one line. A replace confirmation names the caption. A delete confirmation says how many views offer the quick filter.
 - **Test scenarios:**
-  - Covers AE13. Saving a project-only view filter as "Project" leaves "Project" on and the view showing the same notes.
-  - The new quick filter is pinned, and its toggle is still there after it is switched off.
-  - An empty caption is refused in the prompt.
-  - Saving one of two required conditions leaves the other on the view.
-  - A view whose filter allows any of several conditions offers the whole filter only.
-  - A view with no filter offers nothing to save.
-  - A caption that already exists asks before replacing.
-  - Other views in the base do not offer the new quick filter.
-  - The writer leaves unrelated sections of the base as they were.
+  - U17.1 Covers AE13. Saving a project-only view filter as "Project" leaves "Project" on and the view showing the same notes.
+  - U17.2 The new quick filter is pinned, and its toggle is still there after it is switched off.
+  - U17.3 An empty caption is refused in the prompt.
+  - U17.4 Saving one of two required conditions leaves the other on the view.
+  - U17.5 A view whose filter allows any of several conditions offers the whole filter only.
+  - U17.6 A view with no filter offers nothing to save.
+  - U17.7 A caption that already exists asks before replacing.
+  - U17.8 Other views in the base do not offer the new quick filter.
+  - U17.9 The writer leaves unrelated sections of the base as they were.
 - **Verification:** AE13 passes; the view's results before and after saving are identical.
 
 ### U18. AE14: saved criteria leave the view
@@ -789,8 +793,8 @@ Every unit from U3 to U29 starts by writing its acceptance example as a failing 
 - **Files:** `test/acceptance/specs/authoring.spec.ts`, `src/authoring/save-as-quick-filter.ts`
 - **Approach:** Specification for the move half of saving; expected to need little or no new code.
 - **Test scenarios:**
-  - Covers AE14. After saving, switching "Project" off shows notes not tagged project.
-  - Reopening the base on another device shows the view unfiltered and "Project" offered.
+  - U18.1 Covers AE14. After saving, switching "Project" off shows notes not tagged project.
+  - U18.2 Reopening the base on another device shows the view unfiltered and "Project" offered.
 - **Verification:** AE14 passes.
 
 ### U19. AE15: edit by copy and save over
@@ -801,12 +805,12 @@ Every unit from U3 to U29 starts by writing its acceptance example as a failing 
 - **Files:** `src/authoring/edit.ts`, `src/ui/menu.ts`, `test/acceptance/specs/authoring.spec.ts`
 - **Approach:** Edit, on a row's actions button, adds a copy of the criteria to the view's filter as a top-level condition and leaves the quick filter untouched. While the edit is in progress the host shows a banner, "Editing" with the caption, that offers two actions. Save over opens U17's flow with the caption filled in and confirms the replacement. Discard copy removes the added condition. The marker for an edit in progress lives in memory for the session only. Edit is not offered in a view marked unavailable, because saving is withheld there.
 - **Test scenarios:**
-  - Covers AE15. After editing "Project" to match client and saving over it, switching it on shows only client notes.
-  - While the copy is in the view's filter, the view shows that "Project" is being edited.
-  - Discarding removes the copy and leaves "Project" and the view's filter as they were.
-  - Abandoning after the copy leaves "Project" with its original criteria.
-  - Declining the replacement changes nothing.
-  - Edit is not offered in a view marked unavailable.
+  - U19.1 Covers AE15. After editing "Project" to match client and saving over it, switching it on shows only client notes.
+  - U19.2 While the copy is in the view's filter, the view shows that "Project" is being edited.
+  - U19.3 Discarding removes the copy and leaves "Project" and the view's filter as they were.
+  - U19.4 Abandoning after the copy leaves "Project" with its original criteria.
+  - U19.5 Declining the replacement changes nothing.
+  - U19.6 Edit is not offered in a view marked unavailable.
 - **Verification:** AE15 passes; nothing about an edit in progress is stored in the base or on the device.
 
 ### U20. AE16: rename
@@ -817,9 +821,9 @@ Every unit from U3 to U29 starts by writing its acceptance example as a failing 
 - **Files:** `src/authoring/manage.ts`, `src/state/switch-store.ts`, `src/definitions/writer.ts`, `test/acceptance/specs/authoring.spec.ts`, `test/unit/switch-store.test.ts`
 - **Approach:** Rename, on a row's actions button, uses U17's caption prompt. It updates the definition and every view's choices in one write, then migrates this device's stored sets to the new caption (KTD7).
 - **Test scenarios:**
-  - Covers AE16. With "Project" on, renaming to "Projects" leaves "Projects" on.
-  - Renaming to an existing caption is refused.
-  - Pinned state and offered state carry over in every view.
+  - U20.1 Covers AE16. With "Project" on, renaming to "Projects" leaves "Projects" on.
+  - U20.2 Renaming to an existing caption is refused.
+  - U20.3 Pinned state and offered state carry over in every view.
 - **Verification:** AE16 passes; no stored set still names the old caption.
 
 ### U21. AE17: delete
@@ -830,9 +834,9 @@ Every unit from U3 to U29 starts by writing its acceptance example as a failing 
 - **Files:** `src/authoring/manage.ts`, `src/definitions/writer.ts`, `src/state/switch-store.ts`, `src/ui/menu.ts`, `test/acceptance/specs/authoring.spec.ts`, `test/unit/switch-store.test.ts`
 - **Approach:** Delete removes the definition and every view's choice in one write after confirmation, and removes the caption from this device's stored sets in the same action, as U20 does for rename. Other devices drop it through the intersection of U11. This unit also adds pin, unpin and remove from view to each row's actions button, and adding an existing quick filter to this view to the host's menu button.
 - **Test scenarios:**
-  - Covers AE17. Deleting "Project" while on in two views returns both to normal.
-  - Removing a switched-on quick filter from one view returns that view to normal and leaves the other narrowed.
-  - Pinning and unpinning moves a quick filter between the toggles and the list.
+  - U21.1 Covers AE17. Deleting "Project" while on in two views returns both to normal.
+  - U21.2 Removing a switched-on quick filter from one view returns that view to normal and leaves the other narrowed.
+  - U21.3 Pinning and unpinning moves a quick filter between the toggles and the list.
 - **Verification:** AE17 passes; no stored set on this device still names the deleted caption; R18's actions all work without editing the base by hand.
 
 ### U22. AE18: invalid criteria
@@ -843,13 +847,13 @@ Every unit from U3 to U29 starts by writing its acceptance example as a failing 
 - **Files:** `src/bases/capability.ts`, `src/ui/toggles.ts`, `src/ui/picker.ts`, `test/acceptance/specs/resilience.spec.ts`
 - **Approach:** When the view opens and when the base changes, evaluate the known-good expression of KTD3 first, then validate each offered quick filter with Bases' own evaluator. An invalid one shows its reason as persistent text on its toggle or row, stays focusable, and is skipped by narrowing.
 - **Test scenarios:**
-  - Covers AE18. "Broken" is marked invalid and cannot be switched on.
-  - Other quick filters in the same view still work.
-  - A remembered switch for a quick filter that became invalid is not applied.
-  - Criteria naming a property that no note has are valid and match nothing.
-  - When the evaluator itself is missing, the view is unavailable and no quick filter is marked invalid.
-  - When the evaluator fails for every expression, the known-good one included, the view is unavailable and no quick filter is marked invalid.
-  - The reason "Broken" is invalid can be read on its toggle or row by keyboard alone.
+  - U22.1 Covers AE18. "Broken" is marked invalid and cannot be switched on.
+  - U22.2 Other quick filters in the same view still work.
+  - U22.3 A remembered switch for a quick filter that became invalid is not applied.
+  - U22.4 Criteria naming a property that no note has are valid and match nothing.
+  - U22.5 When the evaluator itself is missing, the view is unavailable and no quick filter is marked invalid.
+  - U22.6 When the evaluator fails for every expression, the known-good one included, the view is unavailable and no quick filter is marked invalid.
+  - U22.7 The reason "Broken" is invalid can be read on its toggle or row by keyboard alone.
 - **Verification:** AE18 passes; an invalid quick filter never changes a view's results.
 
 ### U23. AE19: survives native edits
@@ -860,9 +864,9 @@ Every unit from U3 to U29 starts by writing its acceptance example as a failing 
 - **Files:** `test/acceptance/specs/view-choices.spec.ts`, `test/acceptance/dsl/bases.ts`
 - **Approach:** Product-level counterpart of U2, with the plugin enabled.
 - **Test scenarios:**
-  - Covers AE19. After changing the sort order through Bases, the view still offers "Project" as pinned.
-  - After adding a column through Bases, the base still defines "Project".
-  - After renaming the view through Bases, the outcome matches what U2 recorded for KTD5.
+  - U23.1 Covers AE19. After changing the sort order through Bases, the view still offers "Project" as pinned.
+  - U23.2 After adding a column through Bases, the base still defines "Project".
+  - U23.3 After renaming the view through Bases, the outcome matches what U2 recorded for KTD5.
 - **Verification:** AE19 passes on 1.15.1.
 
 ### U24. AE21: embedded base
@@ -873,9 +877,9 @@ Every unit from U3 to U29 starts by writing its acceptance example as a failing 
 - **Files:** `src/bases/locator.ts`, `src/bases/toolbar-host.ts`, `test/acceptance/specs/surfaces.spec.ts`, `test/acceptance/dsl/places.ts`
 - **Approach:** Extend the locator to embeds in notes, including an embed that names a view. Each embed gets its own host and its own narrowing.
 - **Test scenarios:**
-  - Covers AE21. "Project" switched on in an embedded view shows only project notes there.
-  - An embed naming a specific view offers that view's quick filters.
-  - Two embeds of the same base in one note share their switches, and both narrow.
+  - U24.1 Covers AE21. "Project" switched on in an embedded view shows only project notes there.
+  - U24.2 An embed naming a specific view offers that view's quick filters.
+  - U24.3 Two embeds of the same base in one note share their switches, and both narrow.
 - **Verification:** AE21 passes in reading view and in live preview.
 
 ### U25. AE26: embed switches separate
@@ -886,9 +890,9 @@ Every unit from U3 to U29 starts by writing its acceptance example as a failing 
 - **Files:** `src/state/place-key.ts`, `test/acceptance/specs/surfaces.spec.ts`, `test/unit/place-key.test.ts`
 - **Approach:** Use the embed form of the place key from U10.
 - **Test scenarios:**
-  - Covers AE26. "Project" on in the embedded view leaves the base tab's view normal.
-  - The same base embedded in a second note is normal there.
-  - The embed's switch is restored when its note is reopened.
+  - U25.1 Covers AE26. "Project" on in the embedded view leaves the base tab's view normal.
+  - U25.2 The same base embedded in a second note is normal there.
+  - U25.3 The embed's switch is restored when its note is reopened.
 - **Verification:** AE26 passes.
 
 ### U26. AE27: no narrowing without toggles
@@ -899,8 +903,8 @@ Every unit from U3 to U29 starts by writing its acceptance example as a failing 
 - **Files:** `src/bases/toolbar-host.ts`, `src/bases/capability.ts`, `test/acceptance/specs/resilience.spec.ts`
 - **Approach:** Implement the Hidden state of the design table. A base whose toolbar and fallback row are hidden by a CSS snippet stands in for "somewhere its quick filters cannot appear", because that case is deterministic.
 - **Test scenarios:**
-  - Covers AE27. A view with "Project" remembered as on shows normal results where no host can be placed.
-  - The remembered switch is kept and applies again where the host can be placed.
+  - U26.1 Covers AE27. A view with "Project" remembered as on shows normal results where no host can be placed.
+  - U26.2 The remembered switch is kept and applies again where the host can be placed.
 - **Verification:** AE27 passes; narrowing is applied only after a host exists.
 
 ### U27. AE22: third-party view
@@ -911,8 +915,8 @@ Every unit from U3 to U29 starts by writing its acceptance example as a failing 
 - **Files:** `src/bases/locator.ts`, `test/acceptance/specs/surfaces.spec.ts`, `test/acceptance/vault/`
 - **Approach:** Install one community view-type plugin in the test vault. Narrowing sits in the query, so the custom view should receive narrowed data without view-specific code.
 - **Test scenarios:**
-  - Covers AE22. A view of another plugin's type shows only project notes with "Project" on.
-  - Built-in table, cards and list views narrow the same way.
+  - U27.1 Covers AE22. A view of another plugin's type shows only project notes with "Project" on.
+  - U27.2 Built-in table, cards and list views narrow the same way.
 - **Verification:** AE22 passes with no code path naming a specific view type.
 
 ### U28. AE23: base written in a note
@@ -923,9 +927,9 @@ Every unit from U3 to U29 starts by writing its acceptance example as a failing 
 - **Files:** `src/definitions/reader.ts`, `src/bases/locator.ts`, `src/ui/menu.ts`, `test/acceptance/specs/surfaces.spec.ts`
 - **Approach:** Read definitions and choices from the block's own text. Use the block form of the place key. Offer no authoring or management action there: create, edit, rename, pin, unpin, delete, add to view and remove from view (R25).
 - **Test scenarios:**
-  - Covers AE23. "Project" defined in the block narrows its view, and the note is unchanged.
-  - The plugin's menu offers no action that writes in that place.
-  - Two base blocks in one note keep separate switches.
+  - U28.1 Covers AE23. "Project" defined in the block narrows its view, and the note is unchanged.
+  - U28.2 The plugin's menu offers no action that writes in that place.
+  - U28.3 Two base blocks in one note keep separate switches.
 - **Verification:** AE23 passes; the note is byte-identical after switching.
 
 ### U29. AE24: phones
@@ -936,11 +940,11 @@ Every unit from U3 to U29 starts by writing its acceptance example as a failing 
 - **Files:** `src/bases/toolbar-host.ts`, `styles.css`, `test/acceptance/specs/surfaces.spec.ts`, `test/acceptance/dsl/devices.ts`
 - **Approach:** Run under emulated mobile at phone size and again at tablet size. Decide placement there: in the toolbar if it fits, otherwise the fallback row of KTD4. Apply the one overflow rule of KTD4 on every platform: pinned toggles that do not fit scroll in one line, while the list control and its count stay outside the scrolling region. Toggles keep a touch target of at least 44 pixels on phones. Use no desktop-only API.
 - **Test scenarios:**
-  - Covers AE24. On a phone, switching pinned "Project" shows only project notes.
-  - The searchable list opens and switches an unpinned quick filter on a phone.
-  - With many pinned quick filters, all remain reachable.
-  - With many pinned quick filters, on a phone and in a narrow desktop pane, the count of switched-on quick filters stays visible.
-  - At tablet size, switching pinned "Project" narrows the view and the searchable list switches an unpinned quick filter.
+  - U29.1 Covers AE24. On a phone, switching pinned "Project" shows only project notes.
+  - U29.2 The searchable list opens and switches an unpinned quick filter on a phone.
+  - U29.3 With many pinned quick filters, all remain reachable.
+  - U29.4 With many pinned quick filters, on a phone and in a narrow desktop pane, the count of switched-on quick filters stays visible.
+  - U29.5 At tablet size, switching pinned "Project" narrows the view and the searchable list switches an unpinned quick filter.
 - **Verification:** AE24 passes under emulated mobile at phone and tablet size; the manifest does not mark the plugin desktop-only.
 
 ### U30. Release readiness
@@ -963,10 +967,10 @@ U1 creates these commands; none exists before it.
 
 | Gate | Command | Applies to | Passing means |
 |---|---|---|---|
-| Build | `npm run build` | Every unit | The plugin bundles with no type errors |
-| Lint | `npm run lint` | Every unit | No violation, including the Obsidian directory rules |
-| Unit | `npm run test:unit` | Units listing a file under `test/unit/` | Pure-logic tests pass |
-| Acceptance | `npm run test:acceptance` | Every unit | Every specification written so far passes on the earliest supported and the latest public Obsidian release (KTD11) |
+| Build | `npm run build` | Every commit | The plugin bundles with no type errors |
+| Lint | `npm run lint` | Every commit | No violation, including the Obsidian directory rules |
+| Unit | `npm run test:unit` | Every commit from U1.4 on | Pure-logic tests pass |
+| Acceptance | `npm run test:acceptance` | Every commit from U1.2 on | Every specification written so far passes, or is marked as an expected failure under KTD13, on the earliest supported and the latest public Obsidian release (KTD11) |
 | File-free switching | Part of the acceptance run | U7 onward | No specification that only switches leaves a base or note changed |
 | Characterization | Part of the acceptance run | U2 onward, and the canary | Bases still behaves as U2 recorded |
 | Cross-platform | Acceptance in CI on Linux, locally on Windows | U1, U12, U29, U30 | Both pass |
@@ -985,11 +989,21 @@ A specification that is known to fail is marked as an expected failure, never sk
 - Code from abandoned approaches, including the route in KTD1 that was not chosen, is removed.
 - The owner has checked a real phone and the plugin is submitted to the community directory.
 
+**Per increment**
+
+- Its specification was written first and seen to fail for the expected reason, or, where an earlier increment already delivers the behaviour, seen to fail when that behaviour is deliberately disabled.
+- It is one commit that names its increment, holds nothing another increment needs first, and passes every gate in the Verification Contract that exists at that point.
+- It adds no domain-language step, driver step or product code that its own scenario does not use.
+- The plugin remains usable in a vault after it.
+
+**Per pull request**
+
+- It is one slice under KTD13 and says which increments it holds.
+- It leaves no specification skipped or deselected; one still marked as an expected failure is named in the description.
+
 **Per unit**
 
-- For U3 to U29, the unit's acceptance example was written first and seen to fail for the expected reason, or, where an earlier unit already delivers the behaviour, seen to fail when that behaviour is deliberately disabled.
-- The unit lands on its own with all gates in the Verification Contract passing.
-- The plugin remains usable in a vault after the unit.
+- Every increment of the unit has landed, and the unit's Verification line holds.
 
 ## Deferred / Open Questions
 
