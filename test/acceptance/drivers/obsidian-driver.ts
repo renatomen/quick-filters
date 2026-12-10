@@ -119,6 +119,12 @@ export interface ObsidianDriver {
 	/** Takes away what the device keeps about switched-on quick filters for the vault, leaving it as a device that never kept any. */
 	forgetSwitches(): Promise<void>;
 
+	/**
+	 * The data the quick filters plugin keeps in the vault for every device, which syncs with the
+	 * vault, as it is on disk right now, byte for byte; null when the plugin keeps none.
+	 */
+	bytesOfSyncedData(): Promise<Uint8Array | null>;
+
 	/** Problems seen while the quick filters plugin loaded; empty when it loaded cleanly. */
 	pluginLoadProblems(): Promise<string[]>;
 

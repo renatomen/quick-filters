@@ -131,4 +131,23 @@ describe('The quick filters that are switched on in a view', () => {
 		await bases.view('Withdrawn', 'Everything').shouldGoOnShowing('Alpha', 'Beta');
 		await quickFilters.inView('Withdrawn', 'Everything').shouldNotShowAsOn('Project');
 	});
+
+	it('should leave what quick filters sync between devices exactly as it was when a quick filter is switched on or off', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('On this device only', {
+			quickFilters: [project],
+			views: [{ name: 'Everything', offers: offeringProject }],
+		});
+		await bases.view('On this device only', 'Everything').shouldShow('Alpha', 'Beta');
+		const synced = await devices.whatQuickFiltersSyncRememberedAsItIs();
+
+		await quickFilters.inView('On this device only', 'Everything').switchOn('Project');
+		await bases.view('On this device only', 'Everything').shouldShow('Alpha');
+		await synced.shouldBeExactlyAsItWas();
+		await quickFilters.inView('On this device only', 'Everything').switchOff('Project');
+		await bases.view('On this device only', 'Everything').shouldShow('Alpha', 'Beta');
+
+		await synced.shouldBeExactlyAsItWas();
+	});
 });

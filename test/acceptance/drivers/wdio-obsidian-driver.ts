@@ -154,6 +154,20 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		await browser.executeObsidian(({ app }, key) => app.saveLocalStorage(key, null), SWITCHES_KEY);
 	}
 
+	async bytesOfSyncedData(): Promise<Uint8Array | null> {
+		// Obsidian keeps the data of a plugin in one file in the plugin's folder, inside the settings
+		// folder of the vault, and syncs it with the vault. Read straight from the disk of the sandbox vault.
+		const file = path.join(obsidianPage.getVaultPath(), await obsidianPage.getConfigDir(), 'plugins', PLUGIN_ID, 'data.json');
+		try {
+			return await readFile(file);
+		} catch (cause) {
+			if ((cause as NodeJS.ErrnoException).code === 'ENOENT') {
+				return null;
+			}
+			throw new Error('The data the quick filters plugin syncs cannot be read from disk.', { cause });
+		}
+	}
+
 	async pluginLoadProblems(): Promise<string[]> {
 		const problems: string[] = [];
 
