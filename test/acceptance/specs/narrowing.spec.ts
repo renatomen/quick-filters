@@ -244,6 +244,35 @@ describe('Narrowing a view with quick filters', () => {
 		await asItWas.shouldBeExactlyAsItWas();
 	});
 
+	it('should leave the base exactly as it was while two quick filters are left switched on', async () => {
+		await notes.create('Alpha', { tags: ['project'], priority: 'high' });
+		await notes.create('Beta');
+		await notes.create('Delta', { tags: ['project'], priority: 'low' });
+		await bases.create('Two left on', {
+			quickFilters: [
+				{ caption: 'Project', criteria: 'file.hasTag("project")' },
+				{ caption: 'High', criteria: 'priority == "high"' },
+			],
+			views: [
+				{
+					name: 'Everything',
+					offers: [
+						{ caption: 'Project', pinned: true },
+						{ caption: 'High', pinned: true },
+					],
+				},
+			],
+		});
+		await bases.view('Two left on', 'Everything').shouldShow('Alpha', 'Beta', 'Delta');
+		const asItWas = await bases.base('Two left on').rememberedAsItIs();
+
+		await quickFilters.inView('Two left on', 'Everything').switchOn('Project');
+		await quickFilters.inView('Two left on', 'Everything').switchOn('High');
+		await bases.view('Two left on', 'Everything').shouldShow('Alpha');
+
+		await asItWas.shouldBeExactlyAsItWas();
+	});
+
 	describe('the toggles of a view', () => {
 		const offeringProject = {
 			quickFilters: [{ caption: 'Project', criteria: 'file.hasTag("project")' }],
