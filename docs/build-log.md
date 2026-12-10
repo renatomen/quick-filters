@@ -138,7 +138,14 @@ U12 verified in full by a second run on 2026-12-11 at `a094bac`: lint exit 0; 37
 
 | Increment | Status | Commit | Note |
 |---|---|---|---|
-| U13.1 to U14.5 per-view opt-in and pinned toggles | in progress | | build session started 2026-12-11; eight increments |
+| U13.1 AE9: a view opted into "Project" only is offered "Project" and not "High" | done | see git log | one specification, the first of `view-choices.spec.ts`; no product change: the reader has matched a view's choices to the definitions since U3; "offered" is read from the toggles, the only way to find a quick filter so far |
+| U13.2 a view with no choices offers nothing, shows no toggles, and its host is still present | todo | | |
+| U13.3 a choice naming a quick filter that does not exist is ignored | todo | | |
+| U14.1 AE10: with "Project" pinned, it can be switched without searching | todo | | |
+| U14.2 "High", offered but unpinned, is not among the toggles | todo | | |
+| U14.3 toggles reappear after switching to another view and back | todo | | |
+| U14.4 a toggle that had keyboard focus still has it after Bases redraws its toolbar | todo | | |
+| U14.5 AE10 at phone size under emulated mobile | todo | | |
 
 U12.1 to U12.5 verified by a second run on 2026-12-11 at `a1d35a2`: lint exit 0; 37 unit tests; 65 specifications pass on Obsidian 1.15.1 (2 smoke, 23 characterization, 20 narrowing, 2 responsiveness, 11 switch state, 6 resilience, 1 at phone size under emulation); no Bases internal outside `src/bases/`; no file write and no `saveData` in `src/`.
 
@@ -373,6 +380,9 @@ One line each, newest last.
 - 2026-12-11: How the driver reaches a toggle by keyboard (U12.10), probed on 1.15.1 at desktop size: the stops of a base tab are the buttons of the view header, then the items of the Bases toolbar (views, results, sort, group), then the toggles, then Filter, Properties, Search, New, then the table, which keeps a forward Tab inside it. The driver clicks the words under the toolbar, which do nothing when clicked, as a user would to say where to start, and presses Shift+Tab until the toggle has the keyboard, at most 12 presses; it counts as reached only if at least one press was needed. Focus is never set from script. A focused disabled toggle shows Obsidian's own focus ring (screenshot looked at).
 - 2026-12-11: Not specified in U12.10, and left: the words under the toolbar are not a live region, so whether a screen reader user is told the moment a view becomes unavailable rests on Obsidian's notice being announced, which was not probed. That the description is taken off a toggle again when its view becomes available is built and not specified by a specification of its own.
 - 2026-12-11: End of U12 (2026-12-11): 37 unit tests in 4 files; 75 specifications in 7 files (2 smoke, 1 phone size, 16 resilience, 11 switch state, 23 characterization, 20 narrowing, 2 responsiveness); `npm run test:acceptance` takes 30 to 36 s on this machine.
+- 2026-12-11: U13 starts `test/acceptance/specs/view-choices.spec.ts`, with an Obsidian, a vault and a device of its own, and the `beforeEach` of `switch-state.spec.ts`: the vault emptied and no switch remembered.
+- 2026-12-11: A view that has opted into "Project" only offers "Project" and not "High", though its base defines both, with no product change (U13.1, AE9): `readOffered` has matched a view's choices to the definitions since U3, and a quick filter the view does not name gets no toggle, so nothing in the view reaches it. In the domain language, `quickFilters.inView(...).shouldOffer(...captions)` is what whoever looks for quick filters in the view finds; it asks the driver for the toggles shown, because a toggle is the only way to find a quick filter in a view so far. The list of U15 will change what that step reads, not the specifications that use it.
+- 2026-12-11: The U13.1 specification passed when first run. It was seen to fail in a throwaway run, not committed, where a view is offered every quick filter its base defines whatever it has opted into (`readOffered` returning the definitions): "does not offer the expected quick filters", with "High" beside "Project".
 
 ## Open items for the owner
 

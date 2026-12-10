@@ -85,6 +85,20 @@ export const quickFilters = {
 				await obsidian.switchOffQuickFilter(base, view, caption);
 			},
 
+			/**
+			 * Whoever looks for quick filters in the view is offered these, in this order, and no other.
+			 * A view offers a quick filter by showing a toggle for it: that is the only way to find one so far.
+			 */
+			async shouldOffer(...captions: string[]): Promise<void> {
+				await eventually(async () => {
+					assert.deepEqual(
+						await obsidian.togglesShownIn(base, view),
+						captions,
+						`The view "${view}" of the base "${base}" does not offer the expected quick filters`,
+					);
+				});
+			},
+
 			/** The view shows a toggle for each of the quick filters, in this order, and for no other. */
 			async shouldShowTogglesFor(...captions: string[]): Promise<void> {
 				await eventually(async () => {

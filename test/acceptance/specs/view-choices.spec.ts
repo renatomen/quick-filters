@@ -1,0 +1,28 @@
+import { bases } from '../dsl/bases';
+import { devices } from '../dsl/devices';
+import { quickFilters } from '../dsl/quick-filters';
+import { vault } from '../dsl/vault';
+
+describe('The quick filters a view chooses to offer', () => {
+	// The specifications here share one vault and one device, which remembers switches. Each starts
+	// with the vault empty and no switch remembered, so it finds only what it makes itself.
+	beforeEach(async () => {
+		await vault.empty();
+		await devices.rememberNoSwitches();
+	});
+
+	const project = { caption: 'Project', criteria: 'file.hasTag("project")' };
+	const high = { caption: 'High', criteria: 'priority == "high"' };
+
+	// AE9
+	it('should offer a view only the quick filters it has opted into', async () => {
+		await bases.create('Opted in', {
+			quickFilters: [project, high],
+			views: [{ name: 'Everything', offers: [{ caption: 'Project', pinned: true }] }],
+		});
+
+		await bases.open('Opted in');
+
+		await quickFilters.inView('Opted in', 'Everything').shouldOffer('Project');
+	});
+});
