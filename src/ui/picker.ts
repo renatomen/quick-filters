@@ -9,12 +9,18 @@ const LIST_CONTROL_NAME = 'Quick filters';
 /** What a row of the list says of its quick filter, beside the caption: read by whoever looks at it, and read out. */
 const STATES: Record<Look, string> = { off: 'Off', applying: 'Applying', on: 'On', disabled: 'Unavailable' };
 
+/** The control of the list of a view, as it is told that its quick filters are drawn another way. */
+export interface ListControl {
+	/** Has the list, when it is open, say of each quick filter in it how it is drawn now. */
+	show(): void;
+}
+
 /**
  * Draws the control of the list of a view, in place of the one the host held: a button in the
  * toolbar of the view, which opens a list of the quick filters given, the ones the view offers,
  * pinned or not. The list is searched by caption. Each of its rows says how its quick filter is
- * drawn when the row is drawn, as `lookOf` tells it. A quick filter chosen from the list is
- * reported, unless it is drawn as disabled.
+ * drawn, as `lookOf` tells it. A quick filter chosen from the list is reported, unless it is drawn
+ * as disabled, and the list stays open: several can be chosen in one opening.
  *
  * When the control the host held had the keyboard, the one drawn has it afterwards.
  */
@@ -24,7 +30,7 @@ export function drawListControl(
 	quickFilters: QuickFilterDefinition[],
 	lookOf: (quickFilter: QuickFilterDefinition) => Look,
 	onChoose: (quickFilter: QuickFilterDefinition) => void,
-): void {
+): ListControl {
 	// The host may be in a window of its own, which has its own keyboard focus.
 	const hadKeyboard = host.controls.contains(host.controls.doc.activeElement);
 	host.controls.empty();
@@ -34,19 +40,23 @@ export function drawListControl(
 		attr: { 'aria-label': LIST_CONTROL_NAME, 'aria-haspopup': 'dialog' },
 	});
 	setIcon(control, 'list-checks');
+	// The list this control opened, while it is open.
+	let mine: QuickFilterList | null = null;
 	control.addEventListener('click', () => {
 		const list = new QuickFilterList(app, quickFilters, lookOf, onChoose);
 		list.setCloseCallback(() => {
 			if (openList === list) {
 				openList = null;
 			}
+			mine = null;
 		});
-		openList = list;
+		openList = mine = list;
 		list.open();
 	});
 	if (hadKeyboard) {
 		control.focus();
 	}
+	return { show: () => mine?.showLooks() };
 }
 
 /** Closes the list of quick filters, when one is open. */
@@ -63,6 +73,9 @@ let openList: QuickFilterList | null = null;
  * its capitals.
  */
 class QuickFilterList extends FuzzySuggestModal<QuickFilterDefinition> {
+	/** The row each quick filter was last drawn in. A search draws the rows anew. */
+	private readonly rows = new Map<QuickFilterDefinition, HTMLElement>();
+
 	constructor(
 		app: App,
 		private readonly quickFilters: QuickFilterDefinition[],
@@ -88,10 +101,40 @@ class QuickFilterList extends FuzzySuggestModal<QuickFilterDefinition> {
 	 * quick filter stands: on, off, applying, or unavailable. Words, so that it is not told by colour alone.
 	 */
 	override renderSuggestion({ item, match }: FuzzyMatch<QuickFilterDefinition>, row: HTMLElement): void {
-		const look = this.lookOf(item);
-		row.addClass('mod-complex', 'quick-filters-row', `quick-filters-row-${look}`);
+		row.addClass('mod-complex', 'quick-filters-row');
 		renderResults(row.createDiv('suggestion-content').createDiv('suggestion-title'), item.caption, match);
-		row.createDiv('suggestion-aux').createSpan({ cls: 'quick-filters-row-state', text: STATES[look] });
+		row.createDiv('suggestion-aux').createSpan('quick-filters-row-state');
+		this.rows.set(item, row);
+		this.showLook(item, row);
+	}
+
+	/**
+	 * Has every row on screen say how its quick filter is drawn now. The rows stay as they are
+	 * otherwise: the one picked out stays picked out, and the list stays where it was scrolled to.
+	 */
+	showLooks(): void {
+		for (const [quickFilter, row] of this.rows) {
+			if (row.isConnected) {
+				this.showLook(quickFilter, row);
+			}
+		}
+	}
+
+	private showLook(quickFilter: QuickFilterDefinition, row: HTMLElement): void {
+		const look = this.lookOf(quickFilter);
+		for (const other of Object.keys(STATES)) {
+			row.toggleClass(`quick-filters-row-${other}`, other === look);
+		}
+		row.querySelector('.quick-filters-row-state')?.setText(STATES[look]);
+	}
+
+	/**
+	 * Takes a choice and stays open, so that several quick filters can be switched in one opening.
+	 * Obsidian's own list closes itself here, before it reports the choice; this one only reports it,
+	 * and is closed by whoever dismisses it.
+	 */
+	override selectSuggestion(value: FuzzyMatch<QuickFilterDefinition>, evt: MouseEvent | KeyboardEvent): void {
+		this.onChooseSuggestion(value, evt);
 	}
 
 	override onChooseItem(quickFilter: QuickFilterDefinition): void {

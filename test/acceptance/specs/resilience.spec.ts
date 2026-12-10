@@ -146,6 +146,27 @@ describe('A view quick filters cannot narrow', () => {
 		await quickFilters.inView('Without effect', 'Everything').shouldNotShowAsOn('Project');
 	});
 
+	it('should list its quick filters as unavailable, in the list one of them was chosen from, when narrowing is there to be applied and has no effect', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('Without effect from the list', {
+			quickFilters: [project],
+			views: [{ name: 'Everything', offers: offeringProject }],
+		});
+		await bases.view('Without effect from the list', 'Everything').shouldShow('Alpha', 'Beta');
+		await places.tab('Without effect from the list').leaveNarrowingWithoutEffect();
+		await places.tab('Without effect from the list').watchForSignals();
+		await quickFilters.inView('Without effect from the list', 'Everything').openList();
+
+		await quickFilters.inView('Without effect from the list', 'Everything').chooseFromList('Project');
+
+		await quickFilters.inView('Without effect from the list', 'Everything').shouldListAsUnavailable('Project');
+		await quickFilters.dismissList();
+		await places.tab('Without effect from the list').shouldHaveDrawn('Everything', 'Alpha', 'Beta');
+		await quickFilters.inView('Without effect from the list', 'Everything').shouldSayTheyAreUnavailable();
+		await quickFilters.inView('Without effect from the list', 'Everything').shouldNotShowAsOn('Project');
+	});
+
 	it('should leave the toggle off and say that quick filters are unavailable when narrowing is applied and the notes it leaves do not reach the view', async () => {
 		await notes.createTagged('Alpha', 'project');
 		await notes.create('Beta');

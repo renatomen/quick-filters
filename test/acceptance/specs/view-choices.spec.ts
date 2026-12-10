@@ -359,6 +359,46 @@ describe('The quick filters a view chooses to offer', () => {
 			await bases.view('Chosen by keys', 'Everything').shouldShow('Alpha');
 		});
 
+		it('should be switched on two at a time, in one opening of the list', async () => {
+			await notes.create('Alpha', { tags: ['project'], priority: 'high' });
+			await notes.create('Beta');
+			await notes.create('Delta', { tags: ['project'], priority: 'low' });
+			await notes.create('Gamma', { priority: 'high' });
+			await bases.create('Two at once', offeringHighUnpinned);
+			await bases.view('Two at once', 'Everything').shouldShow('Alpha', 'Beta', 'Delta', 'Gamma');
+			await quickFilters.inView('Two at once', 'Everything').openList();
+
+			await quickFilters.inView('Two at once', 'Everything').chooseFromList('Project');
+			await quickFilters.inView('Two at once', 'Everything').chooseFromList('High');
+
+			await quickFilters.inView('Two at once', 'Everything').shouldListAsOn('Project', 'High');
+			await quickFilters.dismissList();
+			await bases.view('Two at once', 'Everything').shouldShow('Alpha');
+			await quickFilters.inView('Two at once', 'Everything').shouldShowAsOn('Project');
+		});
+
+		it('should be switched on two at a time, and one of them off again, with the keyboard alone in one opening of the list', async () => {
+			await notes.create('Alpha', { tags: ['project'], priority: 'high' });
+			await notes.create('Beta');
+			await notes.create('Delta', { tags: ['project'], priority: 'low' });
+			await notes.create('Gamma', { priority: 'high' });
+			await bases.create('Two at once by keys', offeringHighUnpinned);
+			await bases.view('Two at once by keys', 'Everything').shouldShow('Alpha', 'Beta', 'Delta', 'Gamma');
+			await quickFilters.inView('Two at once by keys', 'Everything').openListWithKeyboard();
+
+			await quickFilters.inView('Two at once by keys', 'Everything').chooseFromListWithKeyboard('Project');
+			await quickFilters.inView('Two at once by keys', 'Everything').chooseFromListWithKeyboard('High');
+
+			await quickFilters.inView('Two at once by keys', 'Everything').shouldListAsOn('Project', 'High');
+			await bases.view('Two at once by keys', 'Everything').shouldShow('Alpha');
+			await quickFilters.inView('Two at once by keys', 'Everything').chooseFromListWithKeyboard('High');
+			await quickFilters.inView('Two at once by keys', 'Everything').shouldListAsOff('High');
+			await quickFilters.inView('Two at once by keys', 'Everything').shouldListAsOn('Project');
+			await quickFilters.dismissList();
+			await bases.view('Two at once by keys', 'Everything').shouldShow('Alpha', 'Delta');
+			await quickFilters.inView('Two at once by keys', 'Everything').shouldShowThatTheKeyboardIsOnTheListControl();
+		});
+
 		it('should be listed, pinned or not, each as on or as off', async () => {
 			await notes.create('Alpha', { tags: ['project'], priority: 'high' });
 			await notes.create('Beta');

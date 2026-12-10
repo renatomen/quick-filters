@@ -84,7 +84,7 @@ export default class QuickFiltersPlugin extends Plugin {
 		// How each quick filter the view offers is drawn right now, as a toggle and as a row of the list.
 		let looks: ReadonlyMap<string, Look> = new Map();
 		// The control of the list is there whatever the view offers: a view that offers nothing has an empty list.
-		drawListControl(this.app, host, offered, ({ caption }) => looks.get(caption) ?? 'off', flip);
+		const list = drawListControl(this.app, host, offered, ({ caption }) => looks.get(caption) ?? 'off', flip);
 		// Only a pinned quick filter has a toggle.
 		const toggles = drawToggles(
 			host,
@@ -105,6 +105,7 @@ export default class QuickFiltersPlugin extends Plugin {
 					state,
 				);
 				toggles.show(looks);
+				list.show();
 			};
 			// Asked to narrow, the view is pending until it is told how it stands.
 			show('pending');
