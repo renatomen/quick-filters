@@ -142,8 +142,9 @@ export default class QuickFiltersPlugin extends Plugin {
 		const narrowBySwitchedOn = (): void => {
 			const now = view.place;
 			const switchedOn = now ? this.switches.switchedOn(now, viewName) : [];
-			// Every quick filter the view offers narrows it while it is switched on, whether or not it has a toggle.
-			const narrowing = offered.filter(({ caption }) => switchedOn.includes(caption));
+			// Every quick filter the view offers narrows it while it is switched on, whether or not it has a
+			// toggle, unless it is invalid: its switch is kept as it is remembered, and applies once Bases understands it.
+			const narrowing = offered.filter(({ caption }) => switchedOn.includes(caption) && !invalid.has(caption));
 			const captions = narrowing.map(({ caption }) => caption);
 			const show = (state: ViewState): void => {
 				standing = state;

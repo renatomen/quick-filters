@@ -655,4 +655,28 @@ describe('A quick filter whose criteria Bases cannot understand', () => {
 		await bases.view('Others work', 'Everything').shouldShow('Alpha', 'Beta');
 		await quickFilters.inView('Others work', 'Everything').shouldShowAsOff('Project');
 	});
+
+	it('should not apply a switch remembered for it, and apply it again once its criteria are mended', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		const offeringProjectAs = (criteria: string) => ({
+			quickFilters: [{ caption: 'Project', criteria }],
+			views: [{ name: 'Everything', offers: [{ caption: 'Project', pinned: true }] }],
+		});
+		await bases.create('Became invalid', offeringProjectAs('file.hasTag("project")'));
+		await quickFilters.inView('Became invalid', 'Everything').switchOn('Project');
+		await bases.view('Became invalid', 'Everything').shouldShow('Alpha');
+		await bases.close('Became invalid');
+
+		// As a hand edit or a sync brings it: the bracket is no longer closed.
+		await bases.base('Became invalid').writeFile(offeringProjectAs('file.hasTag("project"'));
+
+		await bases.view('Became invalid', 'Everything').shouldGoOnShowing('Alpha', 'Beta');
+		await quickFilters.inView('Became invalid', 'Everything').shouldShowAsInvalid('Project');
+		await quickFilters.inView('Became invalid', 'Everything').shouldShowOnTheListControlThatNoneAreOn();
+		await bases.close('Became invalid');
+		await bases.base('Became invalid').writeFile(offeringProjectAs('file.hasTag("project")'));
+		await bases.view('Became invalid', 'Everything').shouldShow('Alpha');
+		await quickFilters.inView('Became invalid', 'Everything').shouldShowAsOn('Project');
+	});
 });
