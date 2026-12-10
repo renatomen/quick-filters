@@ -111,7 +111,14 @@ U8 to U10 verified by a second run on 2026-12-11 at `7b7378d`: lint exit 0; 10 u
 
 | Increment | Status | Commit | Note |
 |---|---|---|---|
-| U11.1 to U11.6 switches remembered on this device | in progress | | build session started 2026-12-11; persists the switch store of U10 device-locally |
+| U11.1 AE8: with "Project" on, closing and reopening the base shows only project notes | done | see git log | one specification, no product change: the switches of U10 outlive the tab; the domain language gains closing a base |
+| U11.2 restarting Obsidian keeps the switch | todo | | |
+| U11.3 a stored switch for a quick filter the view no longer offers is dropped silently | todo | | |
+| U11.4 nothing is written to the plugin's synced data file when a switch changes | todo | | |
+| U11.5 renaming or moving the base keeps its views' switches | todo | | |
+| U11.6 deleting the base removes its stored switches | todo | | |
+
+U11 is built in a build session started on 2026-12-11, one increment per commit.
 
 U8.1 to U10.4 landed on 2026-12-11, nine commits: lint exits 0; 10 unit tests pass; 51 specifications pass on Obsidian 1.15.1 on Windows (2 smoke, 23 characterization with the plugin off, 20 narrowing, 2 responsiveness, 3 switch state, 1 at phone size under emulation); the acceptance run takes about 30 seconds. Under `src/` nothing writes a file and no Bases internal is named outside `src/bases/`. Next is U11.
 
@@ -248,6 +255,9 @@ One line each, newest last.
 - 2026-12-11: U10.4 seen red before the change: a tab and an embed of the same base had one key (2 different keys of 3), and so had embeds of one base in two notes. The test that two places whose paths read the same one after the other have different keys passed already, for want of a second kind; it was seen to fail in a throwaway run where the key of an embed was its parts joined with a separator.
 - 2026-12-11: What U11 can build on (after U10). The store is one object with nested maps, place key, then view name, then captions, which is the shape KTD6 stores; it has no version, no folding of case and no reading or writing of storage yet. Keys can be read back with `JSON.parse` to find the base or note of a stored set when one is renamed, moved or deleted. At a hand-out the stored set is already intersected with what the view offers now, but a caption no longer offered stays in the store (U11.3 drops it). Switches are applied at the hand-out, which for a base opened afresh comes before Bases' first scan has ended; that was enough for everything specified so far, and U11's Approach asks for restoring after that scan.
 - 2026-12-11: The build's type check covers `src/`, and lint's covers `test/` only: a type error in `src/` passed lint and the unit tests and stopped the acceptance gate at its build step (U10.4, fixed before the commit).
+- 2026-12-11: With "Project" on, a base that is closed and opened again shows only the project notes and the toggle as on, with no product change (U11.1, AE8): the switches are kept by the plugin, by place and view, and a tab opened afresh asks for them at its first hand-out (U10.2). That holds only for as long as Obsidian runs; a restart is U11.2. The specification passed when first run. It was seen to fail in a throwaway run where the switches live only as long as the tab that showed them (a new view handle forgets every switch): the reopened view showed "Alpha" and "Beta".
+- 2026-12-11: The domain language gains `bases.close(name)` (U11.1): the driver closes every tab that shows the base (`leaf.detach()`, what the close button of a tab does), also a tab that was never shown, which is known by the file in its view state. It fails when the base is open in no tab. A tab closed and a base opened again gives a new controller and a new toolbar (finding of U3.5).
+- 2026-12-11: Restore timing as it stands at U11.1, not probed anew: by the finding of U3.1 a tab opened afresh already has its query and view at the `layout-change` it is found at, so the watch on the view's drawing is in place when the stored switches are applied, and the toggle shows as on once the narrowed view has drawn. Nothing waits for Bases' first scan yet, and nothing specified so far needs it: the narrowing sits on the results of the controller, which Bases asks each time it works out the view, the first time included.
 
 ## Open items for the owner
 

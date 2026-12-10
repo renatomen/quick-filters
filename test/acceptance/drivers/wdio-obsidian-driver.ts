@@ -927,6 +927,21 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		}
 	}
 
+	async closeBase(base: string): Promise<void> {
+		const closed = await browser.executeObsidian(({ app }, path) => {
+			// A tab that was never shown has no view yet, but says which file it is for.
+			const tabs = app.workspace.getLeavesOfType('bases').filter((leaf) => leaf.getViewState().state?.file === path);
+			for (const tab of tabs) {
+				// What the close button of a tab does.
+				tab.detach();
+			}
+			return tabs.length;
+		}, basePath(base));
+		if (closed === 0) {
+			throw new Error(`The base "${base}" is not open in any tab to be closed.`);
+		}
+	}
+
 	/** Opens Bases' settings page of a view, through the Views button of the base. */
 	private async openViewSettings(base: string, view: string): Promise<void> {
 		const where = `the view "${view}" of the base "${base}"`;

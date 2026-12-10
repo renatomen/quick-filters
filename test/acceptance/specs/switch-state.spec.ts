@@ -70,4 +70,22 @@ describe('The quick filters that are switched on in a view', () => {
 		await bases.view('Twice', 'Everything').shouldShowInBothPanes('Alpha');
 		await quickFilters.inView('Twice', 'Everything').shouldShowAsOnInBothPanes('Project');
 	});
+
+	// AE8
+	it('should remember the switches of a view when its base is closed and opened again', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('Reopened', {
+			quickFilters: [project],
+			views: [{ name: 'Everything', offers: offeringProject }],
+		});
+		await quickFilters.inView('Reopened', 'Everything').switchOn('Project');
+		await bases.view('Reopened', 'Everything').shouldShow('Alpha');
+
+		await bases.close('Reopened');
+		await bases.open('Reopened');
+
+		await bases.view('Reopened', 'Everything').shouldShow('Alpha');
+		await quickFilters.inView('Reopened', 'Everything').shouldShowAsOn('Project');
+	});
 });

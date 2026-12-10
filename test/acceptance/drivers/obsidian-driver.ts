@@ -149,6 +149,9 @@ export interface ObsidianDriver {
 	/** Opens a base once more, in a pane of its own beside what is on screen, which stays on screen. The new pane is in front. */
 	openBaseBeside(base: string): Promise<void>;
 
+	/** Closes every tab that shows a base. */
+	closeBase(base: string): Promise<void>;
+
 	/**
 	 * Restores the open tabs the way Obsidian does when it starts: only the tab in front
 	 * of each group is loaded, the others wait until they are shown.

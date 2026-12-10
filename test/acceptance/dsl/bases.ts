@@ -47,6 +47,11 @@ export const bases = {
 		await obsidian.openBase(name);
 	},
 
+	/** Closes the base: every tab that shows it. */
+	async close(name: string): Promise<void> {
+		await obsidian.closeBase(name);
+	},
+
 	/** Opens the base once more, in a pane beside what is on screen, which stays on screen. */
 	async openBeside(name: string): Promise<void> {
 		await obsidian.openBaseBeside(name);
