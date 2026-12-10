@@ -575,6 +575,7 @@ describe('A quick filter whose criteria Bases cannot understand', () => {
 
 	// Bases cannot read these criteria: a bracket is not closed.
 	const broken = { caption: 'Broken', criteria: 'file.hasTag("project"' };
+	const project = { caption: 'Project', criteria: 'file.hasTag("project")' };
 
 	// AE18
 	it('should be marked invalid in a view that offers it, and not be switched on there', async () => {
@@ -625,5 +626,33 @@ describe('A quick filter whose criteria Bases cannot understand', () => {
 		await quickFilters.inView('Refused group', 'Everything').chooseFromList('Broken');
 		await bases.view('Refused group', 'Everything').shouldGoOnShowing('Alpha', 'Beta');
 		await quickFilters.inView('Refused group', 'Everything').shouldListAsInvalid('Broken');
+	});
+
+	it('should leave the other quick filters of the view working', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('Others work', {
+			quickFilters: [broken, project],
+			views: [
+				{
+					name: 'Everything',
+					offers: [
+						{ caption: 'Broken', pinned: true },
+						{ caption: 'Project', pinned: true },
+					],
+				},
+			],
+		});
+		await quickFilters.inView('Others work', 'Everything').shouldShowAsInvalid('Broken');
+
+		await quickFilters.inView('Others work', 'Everything').switchOn('Project');
+
+		await bases.view('Others work', 'Everything').shouldShow('Alpha');
+		await quickFilters.inView('Others work', 'Everything').shouldShowAsOn('Project');
+		await quickFilters.inView('Others work', 'Everything').shouldShowOnTheListControlThatThisManyAreOn(1);
+		await quickFilters.inView('Others work', 'Everything').shouldShowAsInvalid('Broken');
+		await quickFilters.inView('Others work', 'Everything').switchOff('Project');
+		await bases.view('Others work', 'Everything').shouldShow('Alpha', 'Beta');
+		await quickFilters.inView('Others work', 'Everything').shouldShowAsOff('Project');
 	});
 });
