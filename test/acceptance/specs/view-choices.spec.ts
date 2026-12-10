@@ -1,5 +1,6 @@
 import { bases } from '../dsl/bases';
 import { devices } from '../dsl/devices';
+import { notes } from '../dsl/notes';
 import { quickFilters } from '../dsl/quick-filters';
 import { vault } from '../dsl/vault';
 
@@ -37,5 +38,29 @@ describe('The quick filters a view chooses to offer', () => {
 		await quickFilters.inView('No choices', 'Everything').shouldKeepAPlaceForThem();
 		await quickFilters.inView('No choices', 'Everything').shouldOffer();
 		await quickFilters.inView('No choices', 'Everything').shouldShowTogglesFor();
+	});
+
+	it('should ignore a choice of a view that names a quick filter its base does not define', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('Stale choice', {
+			quickFilters: [project],
+			views: [
+				{
+					name: 'Everything',
+					offers: [
+						{ caption: 'Gone', pinned: true },
+						{ caption: 'Project', pinned: true },
+					],
+				},
+			],
+		});
+
+		await bases.open('Stale choice');
+
+		await quickFilters.inView('Stale choice', 'Everything').shouldOffer('Project');
+		await bases.base('Stale choice').shouldShowNoProblem();
+		await quickFilters.inView('Stale choice', 'Everything').switchOn('Project');
+		await bases.view('Stale choice', 'Everything').shouldShow('Alpha');
 	});
 });
