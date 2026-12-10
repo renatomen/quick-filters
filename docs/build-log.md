@@ -86,8 +86,8 @@ U3.1 to U3.7 verified by a second run on 2026-12-11 at `6aed819`: lint exit 0; 6
 | U4.2 on, off and on again ends narrowed | done | `153ea3d` | one specification, no product change; it ends with only "Alpha" shown and the toggle shown as on |
 | U5.1 AE3: a view of open notes does not show closed "Gamma" with "Project" on | done | `62380ee` | one specification, no product change and no new step: a view could be given a filter and a note properties since U2 |
 | U5.2 a base-level filter excluding "Delta" still excludes it with "Project" on | done | `416b883` | one specification, no product change; a base can be given a filter of its own, and every specification of `narrowing.spec.ts` now starts with an empty vault |
-| U6.1 AE4: "Project" and "High" on show only "Alpha" | done | see git log | one specification, no product change and no new step; no unit test, because the composition is not pure logic |
-| U6.2 switching off "High" then shows "Alpha" and "Delta" | todo | | |
+| U6.1 AE4: "Project" and "High" on show only "Alpha" | done | `8167d8e` | one specification, no product change and no new step; no unit test, because the composition is not pure logic |
+| U6.2 switching off "High" then shows "Alpha" and "Delta" | done | see git log | one specification, no product change and no new step |
 | U6.3 a set no note meets shows an empty view, not an error | todo | | |
 | U7.1 AE5: "Project" on and then off leaves the base exactly as it was | todo | | |
 | U7.2 two quick filters on and left on leave the base identical | todo | | |
@@ -172,6 +172,7 @@ One line each, newest last.
 - 2026-12-11: Several quick filters on already mean "every one of them" (U6.1, AE4), with no product change: the toggles report the whole switched-on set at each click, and the narrowing step keeps an entry only when every test passes (`tests.every` in `src/bases/overlay.ts`). "High" is `priority == "high"`. The specification passed when first run; it was seen to fail in a throwaway run with "every" turned into "some" (the view showed "Alpha" and "Delta").
 - 2026-12-11: No `test/unit/filter-composition.test.ts` was written (the plan lists it for U6). There is no pure composition to test: the criteria are never joined into one expression, each is turned into a test by Bases' own parser and the tests are applied one after another inside the wrapper, on Bases' entries. A unit test would need a mocked evaluator, which KTD10 rules out. The acceptance specifications of U6 carry it.
 - 2026-12-11: What AE4 alone does not tell apart: among "Alpha", "Beta" and "Delta", "High" by itself is met by "Alpha" only, so the specification would also pass if only the quick filter switched on last counted. U6.2 and U6.3 close that. Probed in a throwaway variant, not committed: switched on in the other order ("High", then "Project") the view also ends with only "Alpha" and both toggles shown as on, so the order of switching does not change the result.
+- 2026-12-11: With "Project" and "High" on, switching "High" off leaves the view narrowed by "Project" alone, "Alpha" and "Delta", with no product change (U6.2): the click reports the set that is left, and the narrowing step gets its tests anew. The specification passed when first run; it was seen to fail in a throwaway run where a set that shrinks without getting empty was ignored (the view went on showing only "Alpha"). Probed in a throwaway variant, not committed: after that switch "Project" is still shown as on and "High" is not.
 
 ## Open items for the owner
 
