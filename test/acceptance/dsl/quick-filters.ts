@@ -1,6 +1,20 @@
 import assert from 'node:assert/strict';
 import { obsidian } from '../drivers';
+import type { ToggleDrawing } from '../drivers/obsidian-driver';
 import { eventually } from './eventually';
+
+/** The open list of quick filters says this, and nothing else, of each of the quick filters. */
+async function shouldBeListedAs(expected: ToggleDrawing, inWords: string, captions: string[]): Promise<void> {
+	await eventually(async () => {
+		for (const caption of captions) {
+			assert.deepEqual(
+				await obsidian.quickFilterListedAs(caption),
+				expected,
+				`The list of quick filters does not list the quick filter "${caption}" ${inWords} and nothing else`,
+			);
+		}
+	});
+}
 
 export const quickFilters = {
 	async shouldHaveLoadedWithoutErrors(): Promise<void> {
@@ -177,6 +191,32 @@ export const quickFilters = {
 						`The list of quick filters of the view "${view}" of the base "${base}" does not hold the expected quick filters`,
 					);
 				});
+			},
+
+			/** The list of quick filters, which is open, says of each of the quick filters that it is on, and nothing else. */
+			async shouldListAsOn(...captions: string[]): Promise<void> {
+				await shouldBeListedAs({ on: true, applying: false, disabled: false }, 'as on', captions);
+			},
+
+			/** The list of quick filters, which is open, says of each of the quick filters that it is off, and that it can be switched. */
+			async shouldListAsOff(...captions: string[]): Promise<void> {
+				await shouldBeListedAs({ on: false, applying: false, disabled: false }, 'as off', captions);
+			},
+
+			/**
+			 * The list of quick filters, which is open, says of the quick filter that it is applying:
+			 * switched on, with the notes not known to be narrowed by it yet. It does not say on.
+			 */
+			async shouldListAsApplying(caption: string): Promise<void> {
+				await shouldBeListedAs({ on: false, applying: true, disabled: false }, 'as applying', [caption]);
+			},
+
+			/**
+			 * The list of quick filters, which is open, says of each of the quick filters that it is
+			 * unavailable: it cannot be switched, and it is not said to be on.
+			 */
+			async shouldListAsUnavailable(...captions: string[]): Promise<void> {
+				await shouldBeListedAs({ on: false, applying: false, disabled: true }, 'as unavailable', captions);
 			},
 
 			/**

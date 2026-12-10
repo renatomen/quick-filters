@@ -71,3 +71,23 @@
 	display: flex;
 	align-items: center;
 }
+
+/* What a row of the list says of its quick filter, in words beside the caption: on, off, applying or unavailable. */
+.quick-filters-row-state {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+.quick-filters-row-on .quick-filters-row-state,
+.quick-filters-row-applying .quick-filters-row-state {
+	color: var(--text-accent);
+}
+
+.quick-filters-row-on .quick-filters-row-state {
+	font-weight: var(--font-semibold);
+}
+
+/* A row of a view in which quick filters are unavailable: it cannot be switched. */
+.quick-filters-row-disabled .suggestion-title {
+	color: var(--text-faint);
+}

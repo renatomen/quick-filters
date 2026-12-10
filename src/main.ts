@@ -1,9 +1,11 @@
 import { parseYaml, Plugin } from 'obsidian';
+import type { ViewState } from './bases/capability';
 import { ViewLocator, type ViewHandle } from './bases/locator';
 import type { QuickFilterDefinition } from './definitions/model';
 import { readOffered } from './definitions/reader';
 import { placeKey, type Place } from './state/place-key';
 import { SwitchStore } from './state/switch-store';
+import { looksOf, type Look } from './ui/looks';
 import { Notices } from './ui/notices';
 import { closeList, drawListControl } from './ui/picker';
 import { drawToggles } from './ui/toggles';
@@ -79,14 +81,10 @@ export default class QuickFiltersPlugin extends Plugin {
 				this.followSwitches(now, viewName);
 			}
 		};
-		// Whether the view was last told to be unavailable: nothing is switched in it then, as its toggles say.
-		let unavailable = false;
+		// How each quick filter the view offers is drawn right now, as a toggle and as a row of the list.
+		let looks: ReadonlyMap<string, Look> = new Map();
 		// The control of the list is there whatever the view offers: a view that offers nothing has an empty list.
-		drawListControl(this.app, host, offered, (quickFilter) => {
-			if (!unavailable) {
-				flip(quickFilter);
-			}
-		});
+		drawListControl(this.app, host, offered, ({ caption }) => looks.get(caption) ?? 'off', flip);
 		// Only a pinned quick filter has a toggle.
 		const toggles = drawToggles(
 			host,
@@ -99,13 +97,21 @@ export default class QuickFiltersPlugin extends Plugin {
 			// Every quick filter the view offers narrows it while it is switched on, whether or not it has a toggle.
 			const narrowing = offered.filter(({ caption }) => switchedOn.includes(caption));
 			const captions = narrowing.map(({ caption }) => caption);
+			const show = (state: ViewState): void => {
+				looks = looksOf(
+					looks,
+					offered.map(({ caption }) => caption),
+					captions,
+					state,
+				);
+				toggles.show(looks);
+			};
 			// Asked to narrow, the view is pending until it is told how it stands.
-			toggles.show(captions, 'pending');
+			show('pending');
 			view.narrowBy(
 				narrowing.map(({ criteria }) => criteria),
 				(state) => {
-					unavailable = state === 'unavailable';
-					toggles.show(captions, state);
+					show(state);
 					if (state === 'unavailable') {
 						// The view goes on saying so itself; the notice is for whoever is not looking at it.
 						this.notices.raiseOnce('unavailable');

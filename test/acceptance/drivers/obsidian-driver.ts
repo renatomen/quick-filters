@@ -57,7 +57,7 @@ export interface OfferedQuickFilter {
 	pinned: boolean;
 }
 
-/** How the toggle of a quick filter is drawn. */
+/** How a quick filter is drawn: as its toggle in a view, or as its row in the list of the view. */
 export interface ToggleDrawing {
 	/** As switched on. */
 	on: boolean;
@@ -346,6 +346,13 @@ export interface ObsidianDriver {
 
 	/** The captions of the quick filters the open list of quick filters holds right now, in the order shown. Fails when no such list is open. */
 	quickFiltersInList(): Promise<string[]>;
+
+	/**
+	 * What the list of quick filters that is open says of a quick filter it holds, in the words it
+	 * shows beside the caption: that it is on, that it is applying, or that it cannot be switched.
+	 * Fails when the list does not hold the quick filter, or says something else of it.
+	 */
+	quickFilterListedAs(caption: string): Promise<ToggleDrawing>;
 
 	/** Dismisses the list of quick filters that is open, with the key that dismisses a list; presses nothing when none is open. */
 	dismissQuickFilterList(): Promise<void>;

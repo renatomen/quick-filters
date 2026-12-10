@@ -962,7 +962,11 @@ export class WdioObsidianDriver implements ObsidianDriver {
 	}
 
 	async chooseFromQuickFilterList(caption: string): Promise<void> {
-		await click(rowOfQuickFilter(caption), `No list of quick filters is open that holds the quick filter "${caption}".`);
+		const row = rowOfQuickFilter(caption);
+		const problem = `No list of quick filters is open that holds the quick filter "${caption}".`;
+		// The rows move when the list does, and when a search leaves fewer of them.
+		await browser.waitUntil(() => atRest(row), { timeout: CONTROL_TIMEOUT_MS, timeoutMsg: problem });
+		await click(row, problem);
 	}
 
 	async chooseFromQuickFilterListByKeyboard(caption: string): Promise<void> {
@@ -970,7 +974,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		const pickedOut = (): Promise<boolean> =>
 			browser.execute(
 				(selector, wanted) => document.querySelector(selector)?.textContent.trim() === wanted,
-				`${QUICK_FILTER_LIST} .suggestion-item.is-selected`,
+				`${QUICK_FILTER_LIST} .suggestion-item.is-selected .suggestion-title`,
 				caption,
 			);
 		for (let presses = 0; presses < MOST_KEY_PRESSES && !(await pickedOut()); presses++) {
@@ -986,12 +990,34 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		// In one step, so a list that is drawn again cannot be caught half way.
 		const captions = await browser.execute((selector) => {
 			const list = document.querySelector(selector);
-			return list && Array.from(list.querySelectorAll('.suggestion-item')).map((row) => row.textContent.trim());
+			return list && Array.from(list.querySelectorAll('.suggestion-item .suggestion-title')).map((caption) => caption.textContent.trim());
 		}, QUICK_FILTER_LIST);
 		if (captions === null) {
 			throw new Error('No list of quick filters is open.');
 		}
 		return captions;
+	}
+
+	async quickFilterListedAs(caption: string): Promise<ToggleDrawing> {
+		// What a row says beside its caption, in words: they are what a user reads, and what is read out.
+		const said = await browser.execute((xpath) => {
+			const row = document.evaluate(xpath, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE).singleNodeValue as Element | null;
+			return row && (row.querySelector<HTMLElement>('.suggestion-aux')?.innerText.trim() ?? '');
+		}, rowOfQuickFilter(caption));
+		if (said === null) {
+			throw new Error(`No list of quick filters is open that holds the quick filter "${caption}".`);
+		}
+		const drawings: Record<string, ToggleDrawing | undefined> = {
+			on: { on: true, applying: false, disabled: false },
+			off: { on: false, applying: false, disabled: false },
+			applying: { on: false, applying: true, disabled: false },
+			unavailable: { on: false, applying: false, disabled: true },
+		};
+		const drawing = drawings[said.toLowerCase()];
+		if (!drawing) {
+			throw new Error(`The list of quick filters says "${said}" of the quick filter "${caption}", which is not a state the driver knows.`);
+		}
+		return drawing;
 	}
 
 	async dismissQuickFilterList(): Promise<void> {
@@ -1011,6 +1037,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 
 	async keyboardShownOnQuickFilterListControl(base: string, view: string): Promise<boolean> {
 		await this.showView(base, view);
+		await takeWindowAsInFront();
 		return browser.execute((selector) => {
 			const control = document.querySelector(selector);
 			return control !== null && control === document.activeElement && control.matches(':focus-visible');
@@ -1053,6 +1080,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 
 	async focusRingShownOnToggle(base: string, view: string, caption: string): Promise<boolean> {
 		await this.showView(base, view);
+		await takeWindowAsInFront();
 		return browser.execute((xpath) => {
 			const toggle = document.evaluate(xpath, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE).singleNodeValue as Element | null;
 			if (toggle === null || toggle !== document.activeElement || !toggle.matches(':focus-visible')) {
@@ -1124,6 +1152,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 	 * Shift and Tab go back through the toolbar.
 	 */
 	private async goBackThroughToolbarByKeyboard(base: string, there: () => Promise<boolean>): Promise<boolean> {
+		await takeWindowAsInFront();
 		await browser.keys([CONTROL_KEY, 'f']);
 		await browser.waitUntil(() => browser.execute((row) => document.activeElement?.closest(row) != null, `${ACTIVE_TAB} .bases-search-row`), {
 			timeout: CONTROL_TIMEOUT_MS,
@@ -1619,17 +1648,58 @@ async function chooseByKeyboard(words: string, problem: string): Promise<void> {
 	await browser.keys(ENTER_KEY);
 }
 
+/**
+ * Has the window of Obsidian take itself to be the one in front on the desktop, from here on,
+ * whichever window the desktop has in front. The specifications run in several windows at once,
+ * and a new one takes the front as it opens; a window that is not in front draws no ring around
+ * what has the keyboard, though the keyboard is still there. A user looks at the window in front.
+ */
+async function takeWindowAsInFront(): Promise<void> {
+	await browser.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true });
+}
+
 /** Whether the keyboard is on the one thing on screen a selector names: what a key pressed now would go to. */
 function keyboardIsOn(selector: string): Promise<boolean> {
 	return browser.execute((wanted) => document.activeElement !== null && document.activeElement === document.querySelector(wanted), selector);
 }
 
-/** Waits until the list of quick filters of a view is open over the window, with the keyboard in its search. */
+/**
+ * Waits until the list of quick filters of a view is open over the window, with the keyboard in its
+ * search, and has come to rest there: at the size of a phone Obsidian slides a list up from the
+ * bottom edge, and a click meant for one of its rows while it moves lands somewhere else.
+ */
 async function quickFilterListOpened(base: string, view: string): Promise<void> {
-	await browser.waitUntil(() => keyboardIsOn(QUICK_FILTER_LIST_SEARCH), {
+	await browser.waitUntil(async () => (await keyboardIsOn(QUICK_FILTER_LIST_SEARCH)) && (await atRest(QUICK_FILTER_LIST)), {
 		timeout: CONTROL_TIMEOUT_MS,
 		timeoutMsg: `The list of quick filters of the view "${view}" of the base "${base}" did not open with the keyboard in its search.`,
 	});
+}
+
+/**
+ * Whether something on screen is in the window and stays where it is from one drawing of the window
+ * to the next, over three drawings. What is not on screen is not at rest.
+ */
+async function atRest(selector: string): Promise<boolean> {
+	const thing = browser.$(selector);
+	if (!(await thing.isExisting())) {
+		return false;
+	}
+	return browser.execute(async (element) => {
+		const place = (): string => {
+			const { left, top, width, height } = element.getBoundingClientRect();
+			return [left, top, width, height].join(' ');
+		};
+		const drawnAgain = (): Promise<unknown> => new Promise((resolve) => requestAnimationFrame(resolve));
+		const { top, bottom, left, right } = element.getBoundingClientRect();
+		if (bottom <= 0 || top >= window.innerHeight || right <= 0 || left >= window.innerWidth) {
+			return false;
+		}
+		const first = place();
+		await drawnAgain();
+		const second = place();
+		await drawnAgain();
+		return first === second && second === place();
+	}, (await thing.getElement()) as unknown as HTMLElement);
 }
 
 /** Whether the keyboard is on the toggle of a quick filter in the base in front: what a key pressed now would go to. */
@@ -1673,7 +1743,7 @@ function rowOfQuickFilter(caption: string): string {
 	}
 	return (
 		'//div[contains(@class,"prompt") and contains(@class,"quick-filters-list")]' +
-		`//div[contains(@class,"suggestion-item")][normalize-space()="${caption}"]`
+		`//div[contains(@class,"suggestion-item")][.//div[contains(@class,"suggestion-title")][normalize-space()="${caption}"]]`
 	);
 }
 

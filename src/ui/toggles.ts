@@ -1,7 +1,7 @@
 import { setIcon } from 'obsidian';
-import type { ViewState } from '../bases/capability';
 import type { ToggleHost } from '../bases/toolbar-host';
 import type { QuickFilterDefinition } from '../definitions/model';
+import type { Look } from './looks';
 
 /** What a view says, for as long as it holds, when quick filters cannot be applied in it. */
 const UNAVAILABLE = 'Quick filters are unavailable: this view cannot be narrowed, so it is showing all its notes.';
@@ -9,24 +9,19 @@ const UNAVAILABLE = 'Quick filters are unavailable: this view cannot be narrowed
 /** The toggles of a view, as they are told what to show. */
 export interface Toggles {
 	/**
-	 * Shows which quick filters are switched on in the view, by caption, and how the view stands with
-	 * them. A toggle whose quick filter is not among them is drawn as off, however the view stands.
-	 * A toggle whose quick filter is among them is drawn by how the view stands:
+	 * Draws each toggle as its quick filter is to be drawn, by caption:
 	 *
-	 * - `pending`: as applying, which is neither on nor off: its quick filter is switched on, and the
-	 *   notes on screen are not known to be narrowed by it. It can be switched, and tells assistive
-	 *   technology that it is busy and not pressed. A toggle already drawn as on stays so: the notes
-	 *   on screen were seen narrowed by its quick filter, and still are until the view draws again.
-	 * - `available`: as on. The view no longer says that quick filters are unavailable, and its
-	 *   toggles can be switched again.
-	 * - `unavailable`: as off and disabled, like every other toggle of the view: it stays where it
-	 *   is and can still be reached, and a click on it is not reported. The view says, in words that
-	 *   stay, that quick filters are unavailable in it.
+	 * - `off`: as not pressed.
+	 * - `applying`: as neither on nor off. It can be switched, and tells assistive technology that
+	 *   it is busy and not pressed.
+	 * - `on`: as pressed.
+	 * - `disabled`: as not pressed and disabled: it stays where it is and can still be reached, and
+	 *   a click on it is not reported.
 	 *
-	 * A view that says quick filters are unavailable goes on saying so, with its toggles as they
-	 * are, while it is pending: only being seen narrowed ends that.
+	 * While any quick filter of the view is disabled, the view says, in words that stay, that quick
+	 * filters are unavailable in it, and every toggle is described by those words.
 	 */
-	show(switchedOn: string[], state: ViewState): void;
+	show(looks: ReadonlyMap<string, Look>): void;
 }
 
 /**
@@ -65,26 +60,24 @@ export function drawToggles(
 	toggles.find(({ caption }) => caption === hadKeyboard)?.toggle.focus();
 	let unavailable: HTMLElement | null = null;
 	return {
-		show(switchedOn, state) {
-			if (state === 'available') {
-				unavailable?.remove();
-				unavailable = null;
-			} else if (state === 'unavailable') {
+		show(looks) {
+			if (Array.from(looks.values()).includes('disabled')) {
 				unavailable ??= host.words.createDiv({
 					cls: 'quick-filters-unavailable',
 					text: UNAVAILABLE,
 					// A name of its own, for the toggles to point at.
 					attr: { id: `quick-filters-unavailable-${++reasonsShown}` },
 				});
+			} else {
+				unavailable?.remove();
+				unavailable = null;
 			}
-			const disabled = unavailable !== null;
 			for (const { caption, toggle } of toggles) {
-				const switched = !disabled && switchedOn.includes(caption);
-				const on = switched && (state === 'available' || toggle.getAttribute('aria-pressed') === 'true');
-				toggle.setAttribute('aria-pressed', String(on));
-				say(toggle, 'aria-busy', switched && !on && 'true');
+				const look = looks.get(caption);
+				toggle.setAttribute('aria-pressed', String(look === 'on'));
+				say(toggle, 'aria-busy', look === 'applying' && 'true');
 				// Not the `disabled` of a button, which would take the toggle out of the reach of the keyboard.
-				say(toggle, 'aria-disabled', disabled && 'true');
+				say(toggle, 'aria-disabled', look === 'disabled' && 'true');
 				// A disabled toggle is described by the reason the view gives: whoever gets to it is told why.
 				say(toggle, 'aria-describedby', unavailable?.id);
 			}

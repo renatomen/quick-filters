@@ -359,6 +359,37 @@ describe('The quick filters a view chooses to offer', () => {
 			await bases.view('Chosen by keys', 'Everything').shouldShow('Alpha');
 		});
 
+		it('should be listed, pinned or not, each as on or as off', async () => {
+			await notes.create('Alpha', { tags: ['project'], priority: 'high' });
+			await notes.create('Beta');
+			await notes.create('Delta', { tags: ['project'], priority: 'low' });
+			await bases.create('Listed', {
+				quickFilters: [project, high, low],
+				views: [
+					{
+						name: 'Everything',
+						offers: [
+							{ caption: 'Project', pinned: true },
+							{ caption: 'High', pinned: false },
+							{ caption: 'Low', pinned: false },
+						],
+					},
+				],
+			});
+			await quickFilters.inView('Listed', 'Everything').switchOn('Project');
+			await bases.view('Listed', 'Everything').shouldShow('Alpha', 'Delta');
+			await quickFilters.inView('Listed', 'Everything').openList();
+			await quickFilters.inView('Listed', 'Everything').chooseFromList('High');
+			await quickFilters.dismissList();
+			await bases.view('Listed', 'Everything').shouldShow('Alpha');
+
+			await quickFilters.inView('Listed', 'Everything').openList();
+
+			await quickFilters.inView('Listed', 'Everything').shouldFindInList('Project', 'High', 'Low');
+			await quickFilters.inView('Listed', 'Everything').shouldListAsOn('Project', 'High');
+			await quickFilters.inView('Listed', 'Everything').shouldListAsOff('Low');
+		});
+
 		it('should keep the keyboard on the control of the list when the base is changed, with the keyboard, to another view', async () => {
 			await bases.create('Keys to the list', {
 				quickFilters: [project, high],
