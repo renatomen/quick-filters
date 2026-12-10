@@ -193,6 +193,22 @@ export const quickFilters = {
 				});
 			},
 
+			/** The list of quick filters, which is open, says, where its quick filters would be, that no quick filters match. */
+			async shouldSayInListThatNoQuickFiltersMatch(): Promise<void> {
+				await eventually(async () => {
+					assert.equal(
+						await obsidian.whatQuickFilterListSaysInsteadOfQuickFilters(),
+						'No quick filters match',
+						`The list of quick filters of the view "${view}" of the base "${base}" does not say that no quick filters match`,
+					);
+				});
+			},
+
+			/** Presses, in the search of the list of quick filters, which is open, the key that chooses what the list has picked out. */
+			async pressTheKeyThatChoosesFromList(): Promise<void> {
+				await obsidian.pressChoosingKeyInQuickFilterList();
+			},
+
 			/** The list of quick filters, which is open, says of each of the quick filters that it is on, and nothing else. */
 			async shouldListAsOn(...captions: string[]): Promise<void> {
 				await shouldBeListedAs({ on: true, applying: false, disabled: false }, 'as on', captions);

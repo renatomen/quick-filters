@@ -399,6 +399,30 @@ describe('The quick filters a view chooses to offer', () => {
 			await quickFilters.inView('Two at once by keys', 'Everything').shouldShowThatTheKeyboardIsOnTheListControl();
 		});
 
+		it('should not be found, nor anything changed, by a search that matches none of them: the list says that no quick filters match', async () => {
+			await notes.create('Alpha', { tags: ['project'], priority: 'high' });
+			await notes.create('Beta');
+			await notes.create('Delta', { tags: ['project'], priority: 'low' });
+			await bases.create('No match', offeringHighUnpinned);
+			await quickFilters.inView('No match', 'Everything').switchOn('Project');
+			await bases.view('No match', 'Everything').shouldShow('Alpha', 'Delta');
+			await quickFilters.inView('No match', 'Everything').openList();
+
+			await quickFilters.inView('No match', 'Everything').searchListFor('zebra');
+
+			await quickFilters.inView('No match', 'Everything').shouldFindInList();
+			await quickFilters.inView('No match', 'Everything').shouldSayInListThatNoQuickFiltersMatch();
+			// The key that chooses has nothing to choose.
+			await quickFilters.inView('No match', 'Everything').pressTheKeyThatChoosesFromList();
+			await quickFilters.inView('No match', 'Everything').shouldSayInListThatNoQuickFiltersMatch();
+			await quickFilters.dismissList();
+			await bases.view('No match', 'Everything').shouldGoOnShowing('Alpha', 'Delta');
+			await quickFilters.inView('No match', 'Everything').shouldShowAsOn('Project');
+			await quickFilters.inView('No match', 'Everything').openList();
+			await quickFilters.inView('No match', 'Everything').shouldListAsOn('Project');
+			await quickFilters.inView('No match', 'Everything').shouldListAsOff('High');
+		});
+
 		it('should be listed, pinned or not, each as on or as off', async () => {
 			await notes.create('Alpha', { tags: ['project'], priority: 'high' });
 			await notes.create('Beta');

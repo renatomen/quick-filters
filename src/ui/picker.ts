@@ -6,6 +6,9 @@ import type { Look } from './looks';
 /** What the control of the list is called, to assistive technology and to whoever rests the pointer on it. */
 const LIST_CONTROL_NAME = 'Quick filters';
 
+/** What the list says where its rows would be, when what is typed matches no quick filter of the view. */
+const NO_MATCH = 'No quick filters match';
+
 /** What a row of the list says of its quick filter, beside the caption: read by whoever looks at it, and read out. */
 const STATES: Record<Look, string> = { off: 'Off', applying: 'Applying', on: 'On', disabled: 'Unavailable' };
 
@@ -85,6 +88,7 @@ class QuickFilterList extends FuzzySuggestModal<QuickFilterDefinition> {
 		super(app);
 		this.modalEl.addClass('quick-filters-list');
 		this.setPlaceholder('Search quick filters');
+		this.emptyStateText = NO_MATCH;
 	}
 
 	override getItems(): QuickFilterDefinition[] {

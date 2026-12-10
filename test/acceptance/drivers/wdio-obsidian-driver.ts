@@ -986,6 +986,25 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		await browser.keys(ENTER_KEY);
 	}
 
+	async pressChoosingKeyInQuickFilterList(): Promise<void> {
+		if (!(await keyboardIsOn(QUICK_FILTER_LIST_SEARCH))) {
+			throw new Error('No list of quick filters is open with the keyboard in its search.');
+		}
+		await browser.keys(ENTER_KEY);
+	}
+
+	async whatQuickFilterListSaysInsteadOfQuickFilters(): Promise<string | null> {
+		// Obsidian puts the words of a list with nothing in it where its rows would be.
+		const said = await browser.execute((selector) => {
+			const list = document.querySelector(selector);
+			return list && { words: list.querySelector<HTMLElement>('.prompt-results .suggestion-empty')?.innerText.trim() ?? null };
+		}, QUICK_FILTER_LIST);
+		if (said === null) {
+			throw new Error('No list of quick filters is open.');
+		}
+		return said.words;
+	}
+
 	async quickFiltersInList(): Promise<string[]> {
 		// In one step, so a list that is drawn again cannot be caught half way.
 		const captions = await browser.execute((selector) => {
