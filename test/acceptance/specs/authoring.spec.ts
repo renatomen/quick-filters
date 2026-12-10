@@ -149,6 +149,38 @@ describe('Making a quick filter from the filter of a view', () => {
 		await base.shouldBeExactlyAsItWas();
 	});
 
+	it('should leave the other views of the base not offering the quick filter it makes', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('Two views', {
+			quickFilters: [{ caption: 'High', criteria: 'priority == "high"' }],
+			views: [
+				{ name: 'Projects', filter: 'file.hasTag("project")' },
+				{ name: 'All', offers: [{ caption: 'High', pinned: true }] },
+				{ name: 'Plain' },
+			],
+		});
+		await bases.view('Two views', 'Projects').shouldShow('Alpha');
+
+		await quickFilters.inView('Two views', 'Projects').saveFilterAs('Project');
+
+		await quickFilters.inView('Two views', 'Projects').shouldShowAsOn('Project');
+		await bases.view('Two views', 'Projects').shouldOffer({ caption: 'Project', pinned: true });
+		// The views it was not saved from offer what they offered, in the file and to whoever looks.
+		await bases.view('Two views', 'All').shouldOffer({ caption: 'High', pinned: true });
+		await bases.view('Two views', 'Plain').shouldOffer();
+		await places.tab('Two views').switchTo('All');
+		await quickFilters.inView('Two views', 'All').shouldOffer('High');
+		await quickFilters.inView('Two views', 'All').shouldShowTogglesFor('High');
+		await places.tab('Two views').switchTo('Plain');
+		await quickFilters.inView('Two views', 'Plain').shouldOffer();
+		await quickFilters.inView('Two views', 'Plain').shouldShowTogglesFor();
+		// And the view it was saved from still has it on, back from the others.
+		await places.tab('Two views').switchTo('Projects');
+		await quickFilters.inView('Two views', 'Projects').shouldShowAsOn('Project');
+		await bases.view('Two views', 'Projects').shouldShow('Alpha');
+	});
+
 	describe('with a caption the base already has a quick filter with', () => {
 		// "Project" is, to begin with, the notes of high priority; another view offers it too.
 		beforeEach(async () => {
