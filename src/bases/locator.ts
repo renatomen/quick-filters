@@ -123,7 +123,8 @@ function holdsUnsavedChange(app: App, controller: BasesController): boolean {
 	return app.workspace.getLeavesOfType(BASE_TAB).some((leaf) => {
 		// A tab that has not been shown yet has no view of a base, and holds no change.
 		const view = leaf.view as unknown as BasesTabView;
-		return view.controller === controller && view.dirty === true;
+		// The view stops saying it has a change when it starts to write it: the file has it only once the writing is over.
+		return view.controller === controller && (view.dirty === true || (view.savePromise ?? null) !== null);
 	});
 }
 

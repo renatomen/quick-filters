@@ -59,11 +59,13 @@ export interface BasesTabView {
 	/** What runs the base the tab shows. */
 	controller?: BasesController;
 	/**
-	 * Whether the view holds a change it has not written to the file yet. Set when Bases changes
-	 * the base itself, as its filter editor does, and cleared when the file is written, about two
-	 * seconds later. Until then neither the file nor `data` of the view holds the change.
+	 * Whether the view holds a change it has not started to write to the file. Set when Bases
+	 * changes the base itself, as its filter editor does, and cleared about two seconds later, when
+	 * the view starts to write: before the file is written, not after.
 	 */
 	dirty?: boolean;
+	/** The writing of the file that is under way; null while none is. The file holds the change only once this is over. */
+	savePromise?: Promise<unknown> | null;
 }
 
 /** One file a base lists, with everything an expression is evaluated against. */
