@@ -32,6 +32,21 @@ describe('Making a quick filter from the filter of a view', () => {
 		await bases.base('Projects').shouldDefineQuickFilters({ caption: 'Project', criteria: 'file.hasTag("project")' });
 	});
 
+	it('should pin the quick filter it makes, so that its toggle stays in the view once it is switched off', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('Pinned', { views: [{ name: 'Everything', filter: 'file.hasTag("project")' }] });
+		await bases.view('Pinned', 'Everything').shouldShow('Alpha');
+		await quickFilters.inView('Pinned', 'Everything').saveFilterAs('Project');
+		await quickFilters.inView('Pinned', 'Everything').shouldShowAsOn('Project');
+
+		await quickFilters.inView('Pinned', 'Everything').switchOff('Project');
+
+		await quickFilters.inView('Pinned', 'Everything').shouldShowAsOff('Project');
+		await quickFilters.inView('Pinned', 'Everything').shouldShowTogglesFor('Project');
+		await bases.view('Pinned', 'Everything').shouldOffer({ caption: 'Project', pinned: true });
+	});
+
 	it('should make a quick filter from the filter of a view with the keyboard alone, and leave the keyboard where it was', async () => {
 		await notes.createTagged('Alpha', 'project');
 		await notes.create('Beta');
