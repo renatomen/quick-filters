@@ -1,4 +1,4 @@
-import { afterMove, placeKey, placeOf, type Place } from './place-key';
+import { afterMove, names, placeKey, placeOf, type Place } from './place-key';
 
 /** The version of the layout of the switch document, as written today. */
 const VERSION = 1;
@@ -77,6 +77,22 @@ export class SwitchStore {
 			if (newKey !== key) {
 				switches.delete(key);
 				switches.set(newKey, views);
+				changed = true;
+			}
+		}
+		if (changed) {
+			this.storage.write(documentOf(switches));
+		}
+	}
+
+	/** Forgets the switches of every place that is known by a file, once the file is deleted. */
+	deleted(path: string): void {
+		const switches = switchesIn(this.storage.read());
+		let changed = false;
+		for (const key of Array.from(switches.keys())) {
+			const place = placeOf(key);
+			if (place && names(place, path)) {
+				switches.delete(key);
 				changed = true;
 			}
 		}

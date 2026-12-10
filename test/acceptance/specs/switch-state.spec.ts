@@ -201,4 +201,22 @@ describe('The quick filters that are switched on in a view', () => {
 		await bases.view('Open after', 'Everything').shouldShow('Alpha', 'Beta');
 		await quickFilters.inView('Open after', 'Everything').shouldNotShowAsOn('Project');
 	});
+
+	it('should forget the switches of a base that is deleted', async () => {
+		const offeringProjectInOneView = {
+			quickFilters: [project],
+			views: [{ name: 'Everything', offers: offeringProject }],
+		};
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('Gone', offeringProjectInOneView);
+		await quickFilters.inView('Gone', 'Everything').switchOn('Project');
+		await bases.view('Gone', 'Everything').shouldShow('Alpha');
+
+		await bases.base('Gone').delete();
+		await bases.create('Gone', offeringProjectInOneView);
+
+		await bases.view('Gone', 'Everything').shouldGoOnShowing('Alpha', 'Beta');
+		await quickFilters.inView('Gone', 'Everything').shouldNotShowAsOn('Project');
+	});
 });

@@ -65,3 +65,15 @@ export function afterMove(place: Place, from: string, to: string): Place {
 			return { ...place, note: moved(place.note) };
 	}
 }
+
+/** Whether a place is known by a file: as its base, or as the note that holds it. */
+export function names(place: Place, path: string): boolean {
+	switch (place.kind) {
+		case 'tab':
+			return place.base === path;
+		case 'embed':
+			return place.note === path || place.base === path;
+		case 'written':
+			return place.note === path;
+	}
+}

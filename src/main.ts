@@ -29,8 +29,9 @@ export default class QuickFiltersPlugin extends Plugin {
 
 	onload(): void {
 		this.addChild(this.locator);
-		// Switches are kept by the path of the base: they go with a base that is renamed or moved.
+		// Switches are kept by the path of the base: they go with a base that is renamed or moved, and with one that is deleted.
 		this.registerEvent(this.app.vault.on('rename', (file, oldPath) => this.switches.moved(oldPath, file.path)));
+		this.registerEvent(this.app.vault.on('delete', (file) => this.switches.deleted(file.path)));
 	}
 
 	/**

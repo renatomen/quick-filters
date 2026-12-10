@@ -194,3 +194,56 @@ describe('the switches of a base or note that is renamed or moved', () => {
 		expect(onThisDevice.writes).toBe(0);
 	});
 });
+
+describe('the switches of a base or note that is deleted', () => {
+	const projects: Place = { kind: 'tab', base: 'Projects.base' };
+	const tasks: Place = { kind: 'tab', base: 'Tasks.base' };
+
+	it('should be gone for every view of the base, and stay gone for a base made later under the same path', () => {
+		const onThisDevice = device();
+		const store = new SwitchStore(onThisDevice);
+		store.flip(projects, 'Everything', 'Project');
+		store.flip(projects, 'Another view', 'High');
+		store.flip(tasks, 'Everything', 'Project');
+
+		store.deleted('Projects.base');
+
+		expect(store.switchedOn(projects, 'Everything')).toEqual([]);
+		expect(store.switchedOn(projects, 'Another view')).toEqual([]);
+		expect(store.switchedOn(tasks, 'Everything')).toEqual(['Project']);
+		expect(onThisDevice.kept).toEqual({ version: 1, places: { '["tab","Tasks.base"]': { Everything: ['Project'] } } });
+	});
+
+	it('should be gone for the bases a deleted note held, and for a deleted base wherever it was embedded', () => {
+		const embeddedAtHome: Place = { kind: 'embed', note: 'Home.md', base: 'Projects.base' };
+		const embeddedAway: Place = { kind: 'embed', note: 'Away.md', base: 'Projects.base' };
+		const tasksAtHome: Place = { kind: 'embed', note: 'Home.md', base: 'Tasks.base' };
+		const writtenAtHome: Place = { kind: 'written', note: 'Home.md', block: 0 };
+		const writtenAway: Place = { kind: 'written', note: 'Away.md', block: 0 };
+		const store = new SwitchStore(device());
+		for (const place of [embeddedAtHome, embeddedAway, tasksAtHome, writtenAtHome, writtenAway, tasks]) {
+			store.flip(place, 'Everything', 'Project');
+		}
+
+		store.deleted('Home.md');
+		store.deleted('Tasks.base');
+
+		const stillOn = [embeddedAtHome, embeddedAway, tasksAtHome, writtenAtHome, writtenAway, tasks].filter(
+			(place) => store.switchedOn(place, 'Everything').length > 0,
+		);
+		expect(stillOn).toEqual([embeddedAway, writtenAway]);
+	});
+
+	it('should stay as they are, with nothing written to the device, when another file is deleted', () => {
+		const onThisDevice = device();
+		const store = new SwitchStore(onThisDevice);
+		store.flip(projects, 'Everything', 'Project');
+		onThisDevice.writes = 0;
+
+		store.deleted('Projects.md');
+		store.deleted('Tasks.base');
+
+		expect(store.switchedOn(projects, 'Everything')).toEqual(['Project']);
+		expect(onThisDevice.writes).toBe(0);
+	});
+});

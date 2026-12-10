@@ -170,6 +170,9 @@ export interface ObsidianDriver {
 	 */
 	moveBase(base: string, newName: string): Promise<void>;
 
+	/** Deletes a base through Obsidian, which puts it where the vault is set to put deleted files. */
+	deleteBase(base: string): Promise<void>;
+
 	/** Closes every tab that shows a base. */
 	closeBase(base: string): Promise<void>;
 

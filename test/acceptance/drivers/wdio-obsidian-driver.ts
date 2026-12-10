@@ -978,6 +978,22 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		}
 	}
 
+	async deleteBase(base: string): Promise<void> {
+		const deleted = await browser.executeObsidian(async ({ app }, path) => {
+			const file = app.vault.getFileByPath(path);
+			if (!file) {
+				return false;
+			}
+			// What Obsidian itself does when a file is deleted in its file explorer. The vault of the
+			// suite is set to keep deleted files in a folder of its own, not in the bin of the machine.
+			await app.fileManager.trashFile(file);
+			return true;
+		}, basePath(base));
+		if (!deleted) {
+			throw new Error(`There is no base "${base}" to delete.`);
+		}
+	}
+
 	async closeBase(base: string): Promise<void> {
 		const closed = await browser.executeObsidian(({ app }, path) => {
 			// A tab that was never shown has no view yet, but says which file it is for.

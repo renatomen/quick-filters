@@ -81,6 +81,11 @@ export const bases = {
 				await obsidian.moveBase(name, `${folder}/${name}`);
 			},
 
+			/** Deletes the base through Obsidian, the way a user deletes a file. */
+			async delete(): Promise<void> {
+				await obsidian.deleteBase(name);
+			},
+
 			/** Remembers the file of the base as it is on disk right now, byte for byte. */
 			async rememberedAsItIs() {
 				const before = Buffer.from(await obsidian.bytesOfBase(name));
