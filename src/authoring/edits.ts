@@ -28,6 +28,29 @@ export class Edits {
 	begin(base: string, view: string, edit: Edit): void {
 		this.inProgress.set(keyOf(base, view), edit);
 	}
+
+	/** Forgets the edit in progress in a view of a base: it is over. */
+	end(base: string, view: string): void {
+		this.inProgress.delete(keyOf(base, view));
+	}
+
+	/**
+	 * Something of the filter of a view was saved as a quick filter, and has left the view: the
+	 * whole filter (`null`), or the condition at that place among the ones the filter required. An
+	 * edit in progress in the view is over when its copy has left the view so; it goes on, with its
+	 * copy one place earlier, when a condition in front of the copy has.
+	 */
+	saved(base: string, view: string, condition: number | null): void {
+		const edit = this.of(base, view);
+		if (!edit) {
+			return;
+		}
+		if (condition === null || condition === edit.at) {
+			this.end(base, view);
+		} else if (condition < edit.at) {
+			this.begin(base, view, { ...edit, at: edit.at - 1 });
+		}
+	}
 }
 
 function keyOf(base: string, view: string): string {

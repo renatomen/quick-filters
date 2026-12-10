@@ -1,13 +1,17 @@
-import { Notice, parseYaml, stringifyYaml, type App, type TFile } from 'obsidian';
+import { Notice, parseYaml, type App, type TFile } from 'obsidian';
 import { filterOnOneLine, readViewFilter } from '../definitions/reader';
-import { captionTaken, changeBase, savableOf, withFilterSaved, type Refusal } from '../definitions/writer';
+import { captionTaken, savableOf, withFilterSaved, type Refusal } from '../definitions/writer';
 import { askCaption, askWhether, askWhich } from '../ui/prompts';
+import { change } from './change';
 
 /** What the action is called, in the menu of a view and on the dialog that asks for the caption. */
 export const SAVE_FILTER = 'Save filter as quick filter';
 
 /** What the whole filter of a view is called where it is asked what of the filter to save. */
 const WHOLE_FILTER = 'The whole filter';
+
+/** What the dialog that asks for the caption is called when a copy that is being edited is saved over its quick filter. */
+const SAVE_OVER_QUICK_FILTER = 'Save over quick filter';
 
 /** What the box of the list that asks what of the filter to save says while nothing is typed in it. */
 const WHAT_TO_SAVE = 'Save which part of the filter?';
@@ -28,6 +32,22 @@ const REFUSALS: Record<Refusal, string> = {
 
 /** Why nothing is saved in a view where quick filters are unavailable: the quick filter made of its filter could not narrow it. */
 export const NOT_WHILE_UNAVAILABLE = 'Quick filters are unavailable in this view.';
+
+/** A quick filter that is being edited in the view, over which its copy is saved. */
+export interface Over {
+	/** The caption of the quick filter. */
+	caption: string;
+	/** Where the copy was put: which of the conditions the filter of the view requires, counted from 0. */
+	at: number;
+}
+
+/** What saving made. */
+export interface SavedAs {
+	/** The caption the file knows the quick filter by. */
+	caption: string;
+	/** What of the filter of the view was saved, and has left the view: the condition at this place, counted from 0, or the whole filter (`null`). */
+	condition: number | null;
+}
 
 /**
  * Why the filter of a view of a base cannot be saved as a quick filter right now, in words, as far
@@ -56,39 +76,53 @@ export async function whyNothingToSave(app: App, baseFile: TFile, viewName: stri
  * as it is typed, and can be saved all the same: then it is asked, naming that quick filter,
  * whether to replace it, and nothing is saved on anything but a yes.
  *
- * Answers with the caption the file then knows the quick filter by; with nothing when nothing was
- * saved, because what asked was dismissed, or because the base is no longer as it was read. Then
- * the file is as it was, and why is said in a notice.
+ * Saving over a quick filter that is being edited in the view is the same, with two things filled
+ * in: the dialog starts with the caption of that quick filter, and where it is asked what of the
+ * filter to save, the condition where the copy was put comes first, when the filter still has it.
+ *
+ * Answers with the caption the file then knows the quick filter by, and with what of the filter
+ * was saved; with nothing when nothing was saved, because what asked was dismissed, or because the
+ * base is no longer as it was read. Then the file is as it was, and why is said in a notice.
  */
-export async function saveFilterAsQuickFilter(app: App, baseFile: TFile, viewName: string): Promise<string | null> {
-	const yaml = { parse: (text: string): unknown => parseYaml(text), stringify: (value: unknown): string => stringifyYaml(value) };
+export async function saveFilterAsQuickFilter(app: App, baseFile: TFile, viewName: string, over?: Over): Promise<SavedAs | null> {
 	let base: unknown;
 	let filter: unknown;
 	try {
-		base = yaml.parse(await app.vault.cachedRead(baseFile));
+		base = parseYaml(await app.vault.cachedRead(baseFile));
 		filter = readViewFilter(base, viewName);
 	} catch {
 		new Notice(REFUSALS.unreadable);
 		return null;
 	}
 	const savable = savableOf(filter);
+	if (savable.length === 0) {
+		new Notice(REFUSALS['no-filter']);
+		return null;
+	}
 	let condition: number | null = null;
 	if (savable.length > 1) {
-		const choices = savable.map((part) => (part.condition === null ? WHOLE_FILTER : filterOnOneLine(part.criteria)));
+		// The copy that is saved over its quick filter comes first: it is what the list starts on.
+		const listed = [...savable.filter((part) => part.condition === over?.at), ...savable.filter((part) => part.condition !== over?.at)];
+		const choices = listed.map((part) => (part.condition === null ? WHOLE_FILTER : filterOnOneLine(part.criteria)));
 		const chosen = await askWhich(app, WHAT_TO_SAVE, choices);
-		const part = chosen === null ? undefined : savable[chosen];
+		const part = chosen === null ? undefined : listed[chosen];
 		if (!part) {
 			return null;
 		}
 		condition = part.condition;
 	}
-	const caption = await askCaption(app, SAVE_FILTER, (typed) => {
-		if (typed.trim() === '') {
-			return { words: NO_CAPTION, refuses: true };
-		}
-		const taken = captionTaken(base, typed);
-		return taken === undefined ? null : { words: `This base already has a quick filter "${taken}". Saving asks before it replaces it.`, refuses: false };
-	});
+	const caption = await askCaption(
+		app,
+		over ? SAVE_OVER_QUICK_FILTER : SAVE_FILTER,
+		(typed) => {
+			if (typed.trim() === '') {
+				return { words: NO_CAPTION, refuses: true };
+			}
+			const taken = captionTaken(base, typed);
+			return taken === undefined ? null : { words: `This base already has a quick filter "${taken}". Saving asks before it replaces it.`, refuses: false };
+		},
+		over?.caption,
+	);
 	if (caption === null) {
 		return null;
 	}
@@ -105,10 +139,10 @@ export async function saveFilterAsQuickFilter(app: App, baseFile: TFile, viewNam
 		return null;
 	}
 	const request = { view: viewName, caption, filter, ...(condition === null ? {} : { condition }), ...(replace ? { replace } : {}) };
-	const outcome = await changeBase(app.vault, yaml, baseFile, (held) => withFilterSaved(held, request));
+	const outcome = await change(app, baseFile, (held) => withFilterSaved(held, request));
 	if ('refused' in outcome) {
 		new Notice(REFUSALS[outcome.refused]);
 		return null;
 	}
-	return outcome.caption;
+	return { caption: outcome.caption, condition };
 }

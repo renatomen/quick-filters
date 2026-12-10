@@ -4,7 +4,6 @@ import { notes } from '../dsl/notes';
 import { places } from '../dsl/places';
 import { quickFilters } from '../dsl/quick-filters';
 import { vault } from '../dsl/vault';
-import { expectedFailure } from './expected-failure';
 
 describe('Making a quick filter from the filter of a view', () => {
 	// The specifications here share one vault and one device, which remembers switches. Each starts
@@ -461,36 +460,32 @@ describe('Changing a quick filter by editing a copy of it in the filter of a vie
 	});
 
 	// AE15
-	expectedFailure(
-		'should give a quick filter the criteria its copy was changed to in the filter of a view, once the copy is saved over it',
-		'shows no button that saves a copy over the quick filter that is being edited',
-		async () => {
-			await notes.createTagged('Alpha', 'project');
-			await notes.createTagged('Beta', 'client');
-			await notes.create('Delta');
-			await bases.create('Edited', {
-				quickFilters: [{ caption: 'Project', criteria: 'file.hasTag("project")' }],
-				views: [{ name: 'Everything', offers: [{ caption: 'Project', pinned: true }] }],
-			});
-			await bases.view('Edited', 'Everything').shouldShow('Alpha', 'Beta', 'Delta');
+	it('should give a quick filter the criteria its copy was changed to in the filter of a view, once the copy is saved over it', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.createTagged('Beta', 'client');
+		await notes.create('Delta');
+		await bases.create('Edited', {
+			quickFilters: [{ caption: 'Project', criteria: 'file.hasTag("project")' }],
+			views: [{ name: 'Everything', offers: [{ caption: 'Project', pinned: true }] }],
+		});
+		await bases.view('Edited', 'Everything').shouldShow('Alpha', 'Beta', 'Delta');
 
-			// Editing puts a copy of what "Project" asks for into the filter of the view, where Bases' own editor can change it.
-			await quickFilters.inView('Edited', 'Everything').edit('Project');
-			await bases.view('Edited', 'Everything').shouldHaveAsItsOwnFilter({ and: ['file.hasTag("project")'] });
-			await bases.view('Edited', 'Everything').shouldShow('Alpha');
-			await bases.view('Edited', 'Everything').changeTagAskedForThroughBases('project', 'client');
-			await bases.view('Edited', 'Everything').shouldShow('Beta');
-			await quickFilters.inView('Edited', 'Everything').saveCopyOver('Project');
+		// Editing puts a copy of what "Project" asks for into the filter of the view, where Bases' own editor can change it.
+		await quickFilters.inView('Edited', 'Everything').edit('Project');
+		await bases.view('Edited', 'Everything').shouldHaveAsItsOwnFilter({ and: ['file.hasTag("project")'] });
+		await bases.view('Edited', 'Everything').shouldShow('Alpha');
+		await bases.view('Edited', 'Everything').changeTagAskedForThroughBases('project', 'client');
+		await bases.view('Edited', 'Everything').shouldShow('Beta');
+		await quickFilters.inView('Edited', 'Everything').saveCopyOver('Project');
 
-			// The copy has left the filter of the view and is what "Project" asks for now; as after any save, "Project" is on.
-			await bases.base('Edited').shouldDefineQuickFilters({ caption: 'Project', criteria: 'file.hasTag("client")' });
-			await bases.view('Edited', 'Everything').shouldHaveNoFilterOfItsOwn();
-			await quickFilters.inView('Edited', 'Everything').shouldShowAsOn('Project');
-			await bases.view('Edited', 'Everything').shouldGoOnShowing('Beta');
-			await quickFilters.inView('Edited', 'Everything').switchOff('Project');
-			await bases.view('Edited', 'Everything').shouldShow('Alpha', 'Beta', 'Delta');
-			await quickFilters.inView('Edited', 'Everything').switchOn('Project');
-			await bases.view('Edited', 'Everything').shouldShow('Beta');
-		},
-	);
+		// The copy has left the filter of the view and is what "Project" asks for now; as after any save, "Project" is on.
+		await bases.base('Edited').shouldDefineQuickFilters({ caption: 'Project', criteria: 'file.hasTag("client")' });
+		await bases.view('Edited', 'Everything').shouldHaveNoFilterOfItsOwn();
+		await quickFilters.inView('Edited', 'Everything').shouldShowAsOn('Project');
+		await bases.view('Edited', 'Everything').shouldGoOnShowing('Beta');
+		await quickFilters.inView('Edited', 'Everything').switchOff('Project');
+		await bases.view('Edited', 'Everything').shouldShow('Alpha', 'Beta', 'Delta');
+		await quickFilters.inView('Edited', 'Everything').switchOn('Project');
+		await bases.view('Edited', 'Everything').shouldShow('Beta');
+	});
 });

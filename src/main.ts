@@ -9,6 +9,7 @@ import { readOffered } from './definitions/reader';
 import { placeKey, type Place } from './state/place-key';
 import { SwitchStore } from './state/switch-store';
 import { looksOf, type Look } from './ui/looks';
+import { drawEditing } from './ui/editing';
 import { drawActionsControl } from './ui/menu';
 import { Notices } from './ui/notices';
 import { closeList, drawListControl } from './ui/picker';
@@ -80,6 +81,10 @@ export default class QuickFiltersPlugin extends Plugin {
 		if (!place || !host) {
 			return;
 		}
+		// While a quick filter is being edited in the view, the view says so, with what ends the edit.
+		drawEditing(host, (baseFile && this.edits.of(baseFile.path, viewName)?.caption) ?? null, {
+			saveOver: () => baseFile && void this.saveFilter(view, baseFile, viewName, true),
+		});
 		const offered = readOffered(base, viewName);
 		// A switch for a quick filter the view has stopped offering is forgotten for good, and nothing is said about it.
 		this.switches.keepOnly(
@@ -169,12 +174,21 @@ export default class QuickFiltersPlugin extends Plugin {
 	 * hand-out. So the quick filter is switched on only once the file is written, and every view
 	 * of the base is handed out anew right then, in the same turn: a hand-out that was under way
 	 * with the file as it was before is no longer the last one of its view, and drops nothing.
+	 *
+	 * With `overEdited`, what is saved is offered to go over the quick filter that is being edited
+	 * in the view. Either way, an edit whose copy has left the view with what was saved is over.
 	 */
-	private async saveFilter(view: ViewHandle, baseFile: TFile, viewName: string): Promise<void> {
-		const caption = await saveFilterAsQuickFilter(this.app, baseFile, viewName);
-		if (caption === null) {
+	private async saveFilter(view: ViewHandle, baseFile: TFile, viewName: string, overEdited = false): Promise<void> {
+		const edit = overEdited ? this.edits.of(baseFile.path, viewName) : undefined;
+		if (overEdited && !edit) {
 			return;
 		}
+		const saved = await saveFilterAsQuickFilter(this.app, baseFile, viewName, edit);
+		if (saved === null) {
+			return;
+		}
+		const { caption } = saved;
+		this.edits.saved(baseFile.path, viewName, saved.condition);
 		// The place is asked for now: a base renamed in the meantime is known by its new path.
 		const place = view.place;
 		if (place && view.baseFile === baseFile && view.viewName === viewName) {

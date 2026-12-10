@@ -6,6 +6,8 @@ import type { Look } from './looks';
 /** What a view says, for as long as it holds, when quick filters cannot be applied in it. */
 const UNAVAILABLE = 'Quick filters are unavailable: this view cannot be narrowed, so it is showing all its notes.';
 
+const UNAVAILABLE_CLASS = 'quick-filters-unavailable';
+
 /** The toggles of a view, as they are told what to show. */
 export interface Toggles {
 	/**
@@ -31,7 +33,7 @@ export interface Toggles {
 
 /**
  * Draws one toggle for each pinned quick filter of the ones a view offers, none shown as on, in
- * place of whatever the host held and said before. A click on a toggle that is not disabled is
+ * place of the toggles the host held and of what they said about quick filters being unavailable. A click on a toggle that is not disabled is
  * reported with its quick filter; what is switched on is not kept here. The toggles are told what
  * to show with what is returned, which also gives a toggle to a quick filter that is not pinned
  * while it narrows the view.
@@ -48,7 +50,8 @@ export function drawToggles(
 	// The caption whose toggle is to have the keyboard again, until the toggles have been shown once.
 	let keyboardFor = captionWithKeyboard(host);
 	host.toggles.empty();
-	host.words.empty();
+	// The line of words holds more than this: only what the toggles before these said goes.
+	host.words.querySelector(`.${UNAVAILABLE_CLASS}`)?.remove();
 	const toggles = new Map<OfferedQuickFilter, HTMLElement>();
 	const draw = (quickFilter: OfferedQuickFilter, before: HTMLElement | null): void => {
 		const toggle = createEl('button', {
@@ -103,7 +106,7 @@ export function drawToggles(
 			keyboardFor = undefined;
 			if (Array.from(looks.values()).includes('disabled')) {
 				unavailable ??= host.words.createDiv({
-					cls: 'quick-filters-unavailable',
+					cls: UNAVAILABLE_CLASS,
 					text: UNAVAILABLE,
 					// A name of its own, for the toggles to point at.
 					attr: { id: `quick-filters-unavailable-${++reasonsShown}` },
