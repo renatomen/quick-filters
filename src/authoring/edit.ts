@@ -1,5 +1,5 @@
 import { Notice } from 'obsidian';
-import { withCriteriaCopied } from '../definitions/writer';
+import { withCopyDiscarded, withCriteriaCopied } from '../definitions/writer';
 import { change, WHY_NOT_CHANGED, type BaseToChange } from './change';
 import type { Edit } from './edits';
 
@@ -10,6 +10,14 @@ export const EDIT = 'Edit';
 const NOT_COPIED = {
 	'view-gone': 'Nothing was changed: the base no longer has this view.',
 	'not-defined': 'Nothing was changed: the base no longer defines this quick filter.',
+	unreadable: `Nothing was changed: ${WHY_NOT_CHANGED.unreadable}`,
+	unsaved: `Nothing was changed: ${WHY_NOT_CHANGED.unsaved}`,
+};
+
+/** What is said when discarding changed nothing, for each reason the file of the base was left as it is. */
+const NOT_DISCARDED = {
+	'view-gone': 'Nothing was changed: the base no longer has this view. The edit is over.',
+	'copy-gone': 'Nothing was changed: the filter of this view no longer has a condition where the copy was put. The edit is over.',
 	unreadable: `Nothing was changed: ${WHY_NOT_CHANGED.unreadable}`,
 	unsaved: `Nothing was changed: ${WHY_NOT_CHANGED.unsaved}`,
 };
@@ -27,4 +35,23 @@ export async function editByCopy(base: BaseToChange, viewName: string, caption: 
 		return null;
 	}
 	return { caption: outcome.caption, at: outcome.at, before: outcome.before };
+}
+
+/**
+ * Discards the copy of a quick filter that is being edited in a view of a base: has the file of
+ * the base written, once, without the condition where the copy was put, whatever it was changed
+ * to. The quick filter itself is not touched. When the base could not be changed so, why is said
+ * in a notice.
+ *
+ * Answers whether the edit is over: it is once the copy is taken out, and also when the view has
+ * no condition any more where the copy was put, or is gone: then there is nothing left to tell as
+ * the copy, and an edit that went on could never be ended.
+ */
+export async function discardCopy(base: BaseToChange, viewName: string, edit: Edit): Promise<boolean> {
+	const outcome = await change(base, (held) => withCopyDiscarded(held, { view: viewName, at: edit.at, before: edit.before }));
+	if ('refused' in outcome) {
+		new Notice(NOT_DISCARDED[outcome.refused]);
+		return outcome.refused === 'view-gone' || outcome.refused === 'copy-gone';
+	}
+	return true;
 }

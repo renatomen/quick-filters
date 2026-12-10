@@ -884,7 +884,10 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		// this view, which comes second; there a condition on tags shows each tag as a pill, beside a box to type another in.
 		await click(`${ACTIVE_TAB} .bases-toolbar-filter-menu .text-icon-button`, `The filter editor of ${where} was not found.`);
 		const rows = '.menu.bases-toolbar-filter-menu .bases-toolbar-section:nth-child(2) .filter-row';
-		await browser.$(rows).waitForExist({ timeout: CONTROL_TIMEOUT_MS, timeoutMsg: `The filter editor of ${where} shows no condition of the view.` });
+		await browser.waitUntil(() => browser.execute((selector) => document.querySelector(selector) !== null, rows), {
+			timeout: CONTROL_TIMEOUT_MS,
+			timeoutMsg: `The filter editor of ${where} shows no condition of the view.`,
+		});
 		// The cross of the pill of the tag, and the box of the same condition: found once, since the pill is gone after the cross.
 		const found = await browser.execute(
 			(selector, wanted) => {
@@ -1156,6 +1159,11 @@ export class WdioObsidianDriver implements ObsidianDriver {
 			menuItem(QUICK_FILTER_ACTIONS[action]),
 			`The actions of the quick filter "${caption}" in the view "${view}" of the base "${base}" do not offer to ${action} it.`,
 		);
+	}
+
+	async discardCopy(base: string, view: string): Promise<void> {
+		await this.showView(base, view);
+		await click(`${EDITING_BANNER} button.quick-filters-editing-discard`, `The view "${view}" of the base "${base}" shows no button that discards the copy of the quick filter that is being edited.`);
 	}
 
 	async askToSaveCopyOver(base: string, view: string): Promise<void> {

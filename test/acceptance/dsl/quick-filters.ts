@@ -67,6 +67,20 @@ export const quickFilters = {
 		});
 	},
 
+	/**
+	 * Obsidian shows a notice, the kind that goes away by itself, which says that nothing was
+	 * changed and, in words that match, why; and it shows one notice only.
+	 */
+	async shouldSayInANoticeThatNothingWasChanged(why: RegExp): Promise<void> {
+		await eventually(async () => {
+			const notices = await obsidian.noticesShown();
+			assert.ok(
+				notices.length === 1 && /nothing was changed/i.test(notices[0] ?? '') && why.test(notices[0] ?? ''),
+				`Obsidian does not show one notice that says nothing was changed and why (${why}); it shows ${notices.length === 0 ? 'none' : notices.map((notice) => `"${notice}"`).join(', ')}`,
+			);
+		});
+	},
+
 	/** Clicks away every notice on screen, the way a user does who does not wait for it to go. */
 	async dismissNotices(): Promise<void> {
 		await obsidian.dismissNotices();
@@ -345,15 +359,23 @@ export const quickFilters = {
 			},
 
 			/**
+			 * Discards the copy that is being edited in the filter of the view, the way a user does:
+			 * presses the button that discards it where the view says the quick filter is being edited.
+			 */
+			async discardCopy(): Promise<void> {
+				await obsidian.discardCopy(base, view);
+			},
+
+			/**
 			 * The view says, in words that stay on screen, that the quick filter is being edited in it,
-			 * and offers there, as a button, to save the copy over it.
+			 * and offers there, as buttons, to save the copy over it and to discard the copy.
 			 */
 			async shouldSayItIsEditing(caption: string): Promise<void> {
 				await eventually(async () => {
 					const said = await obsidian.editingSaidIn(base, view);
 					const where = `The view "${view}" of the base "${base}"`;
 					assert.equal(said?.says, `Editing ${caption}`, `${where} does not say that the quick filter "${caption}" is being edited`);
-					assert.ok(said.offers.includes('Save over'), `${where} does not offer to save the copy over the quick filter "${caption}"; it offers ${said.offers.map((offer) => `"${offer}"`).join(', ') || 'nothing'}`);
+					assert.deepEqual(said.offers, ['Save over', 'Discard copy'], `${where} does not offer to save the copy over the quick filter "${caption}" and to discard it`);
 				});
 			},
 

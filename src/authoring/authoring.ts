@@ -5,7 +5,7 @@ import type { SwitchStore } from '../state/switch-store';
 import type { Editing } from '../ui/editing';
 import type { ViewAction } from '../ui/menu';
 import type { BaseToChange } from './change';
-import { EDIT, editByCopy } from './edit';
+import { discardCopy, EDIT, editByCopy } from './edit';
 import { Edits } from './edits';
 import { NOT_WHILE_UNAVAILABLE, SAVE_FILTER, saveFilterAsQuickFilter, whyNothingToSave } from './save-as-quick-filter';
 
@@ -103,7 +103,7 @@ export class Authoring {
 	 */
 	editingIn(offering: Offering): Editing | null {
 		const edit = this.edits.of(offering.baseFile.path, offering.viewName);
-		return edit ? { caption: edit.caption, actions: { saveOver: () => void this.saveFilter(offering, true) } } : null;
+		return edit ? { caption: edit.caption, actions: { saveOver: () => void this.saveFilter(offering, true), discard: () => void this.discard(offering) } } : null;
 	}
 
 	/**
@@ -151,6 +151,20 @@ export class Authoring {
 		}
 		// By the path the base has now: it may have been renamed while its file was written.
 		this.edits.begin(baseFile.path, viewName, edit);
+		this.handOutViewsOf(baseFile);
+	}
+
+	/**
+	 * Ends the edit in a view by taking the copy out of the filter of the view; the quick filter
+	 * stays as it is. An edit whose copy cannot be told any more is over as well, with nothing
+	 * written, and why is said.
+	 */
+	private async discard({ baseFile, viewName }: Offering): Promise<void> {
+		const edit = this.edits.of(baseFile.path, viewName);
+		if (!edit || !(await discardCopy(this.toChange(baseFile), viewName, edit))) {
+			return;
+		}
+		this.edits.end(baseFile.path, viewName);
 		this.handOutViewsOf(baseFile);
 	}
 

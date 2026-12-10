@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { captionTaken, savableOf, withCriteriaCopied, withFilterSaved } from '../../src/definitions/writer';
+import { captionTaken, savableOf, withCopyDiscarded, withCriteriaCopied, withFilterSaved } from '../../src/definitions/writer';
 
 const tagged = 'file.hasTag("project")';
 const high = 'priority == "high"';
@@ -573,6 +573,70 @@ describe('editing a quick filter: a copy of its criteria put into the filter of 
 		expect(base).toEqual(before);
 		expect(JSON.stringify((copied as { base: unknown }).base)).toEqual(
 			JSON.stringify({ ...before, views: [{ type: 'table', name: 'Other', filters: high }, { type: 'table', name: 'Everything', filters: { and: [high, tagged] } }] }),
+		);
+	});
+});
+
+describe('discarding the copy of a quick filter that is being edited in a view', () => {
+	const open = 'status == "open"';
+	const changed = 'file.hasTag("client")';
+	const holding = (view: Record<string, unknown>): Record<string, unknown> => ({
+		quickFilters: [{ caption: 'Project', criteria: tagged }],
+		views: [{ type: 'table', name: 'Other', filters: { and: [high, tagged] } }, view],
+	});
+	const viewAfter = (discarded: unknown): Record<string, unknown> => (discarded as { base: { views: Record<string, unknown>[] } }).base.views[1] ?? {};
+
+	it('should give a view that had no filter its entry back without one, whatever the copy was changed to', () => {
+		const base = holding({ type: 'table', name: 'Everything', filters: { and: [changed] }, order: ['file.name'] });
+
+		const discarded = withCopyDiscarded(base, { view: 'Everything', at: 0, before: undefined });
+
+		expect(discarded).toEqual({ base: holding({ type: 'table', name: 'Everything', order: ['file.name'] }) });
+		expect(Object.keys(viewAfter(discarded))).toEqual(['type', 'name', 'order']);
+	});
+
+	it('should give a view the filter it had before, in the shape it had, when what is left is what that filter required', () => {
+		for (const before of [high, { and: [high] }, { and: [high, open] }, { or: [high, open] }, { not: [high] }, null, '', { and: [] }]) {
+			// As `withCriteriaCopied` leaves the view, with the copy changed since.
+			const edited = withCriteriaCopied(holding({ type: 'table', name: 'Everything', filters: before, limit: 5 }), { view: 'Everything', caption: 'Project' });
+			if ('refused' in edited) {
+				throw new Error('The copy was refused');
+			}
+			const filters = (viewAfter(edited).filters as { and: unknown[] }).and;
+			filters[edited.at] = changed;
+
+			const discarded = withCopyDiscarded(edited.base, { view: 'Everything', at: edited.at, before });
+
+			expect(viewAfter(discarded)).toEqual({ type: 'table', name: 'Everything', filters: before, limit: 5 });
+		}
+	});
+
+	it('should leave the view requiring what else it requires now, when that is not what its filter was before', () => {
+		const base = holding({ type: 'table', name: 'Everything', filters: { and: [high, changed, open] }, limit: 5 });
+
+		const discarded = withCopyDiscarded(base, { view: 'Everything', at: 1, before: high });
+
+		expect(viewAfter(discarded)).toEqual({ type: 'table', name: 'Everything', filters: { and: [high, open] }, limit: 5 });
+	});
+
+	it('should refuse when the filter of the view has no condition where the copy was put, and when the base has no such view', () => {
+		expect(withCopyDiscarded(holding({ type: 'table', name: 'Everything', filters: { and: [high] } }), { view: 'Everything', at: 1, before: high })).toEqual({ refused: 'copy-gone' });
+		for (const filters of [undefined, null, changed, { or: [high, changed] }, { and: [high, changed], or: [open] }, { and: 'none' }]) {
+			expect(withCopyDiscarded(holding({ type: 'table', name: 'Everything', filters }), { view: 'Everything', at: 1, before: high })).toEqual({ refused: 'copy-gone' });
+		}
+		expect(withCopyDiscarded(holding({ type: 'table', name: 'Everything', filters: { and: [changed] } }), { view: 'Gone', at: 0, before: undefined })).toEqual({ refused: 'view-gone' });
+		expect(withCopyDiscarded('not a base', { view: 'Everything', at: 0, before: undefined })).toEqual({ refused: 'view-gone' });
+	});
+
+	it('should leave what it was given as it was, and everything else in the base as it was given, in its order', () => {
+		const base = { filters: 'file.ext == "md"', formulas: { letters: 'file.name.length' }, ...holding({ type: 'table', name: 'Everything', filters: { and: [high, changed] }, limit: 5 }) };
+		const before = structuredClone(base);
+
+		const discarded = withCopyDiscarded(base, { view: 'Everything', at: 1, before: { and: [high] } });
+
+		expect(base).toEqual(before);
+		expect(JSON.stringify((discarded as { base: unknown }).base)).toEqual(
+			JSON.stringify({ ...before, views: [{ type: 'table', name: 'Other', filters: { and: [high, tagged] } }, { type: 'table', name: 'Everything', filters: { and: [high] }, limit: 5 }] }),
 		);
 	});
 });

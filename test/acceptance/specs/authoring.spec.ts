@@ -580,4 +580,54 @@ describe('Changing a quick filter by editing a copy of it in the filter of a vie
 		await quickFilters.actions.dismiss();
 		await bases.view('One at a time', 'Everything').shouldHaveAsItsOwnFilter({ and: ['file.hasTag("project")'] });
 	});
+
+	it('should take the copy out of the filter of the view when it is discarded, and leave the quick filter and the filter of the view as they were', async () => {
+		await notes.createTagged('Alpha', 'work', 'project');
+		await notes.createTagged('Beta', 'home', 'client');
+		await notes.createTagged('Gamma', 'work');
+		await notes.createTagged('Delta', 'project');
+		const workOrHome = { or: ['file.hasTag("work")', 'file.hasTag("home")'] };
+		await bases.create('Discarded', {
+			quickFilters: [{ caption: 'Project', criteria: 'file.hasTag("project")' }],
+			views: [{ name: 'Mine', filter: workOrHome, offers: [{ caption: 'Project', pinned: true }] }],
+		});
+		await bases.view('Discarded', 'Mine').shouldShow('Alpha', 'Beta', 'Gamma');
+		await quickFilters.inView('Discarded', 'Mine').edit('Project');
+		await bases.view('Discarded', 'Mine').shouldHaveAsItsOwnFilter({ and: [workOrHome, 'file.hasTag("project")'] });
+		await bases.view('Discarded', 'Mine').shouldShow('Alpha');
+		await bases.view('Discarded', 'Mine').changeTagAskedForThroughBases('project', 'client');
+		await bases.view('Discarded', 'Mine').shouldShow('Beta');
+
+		await quickFilters.inView('Discarded', 'Mine').discardCopy();
+
+		// The filter of the view is what it was, in the shape it had; "Project" asks for what it asked for; nothing is being edited.
+		await bases.view('Discarded', 'Mine').shouldHaveAsItsOwnFilter(workOrHome);
+		await bases.view('Discarded', 'Mine').shouldShow('Alpha', 'Beta', 'Gamma');
+		await bases.base('Discarded').shouldDefineQuickFilters({ caption: 'Project', criteria: 'file.hasTag("project")' });
+		await quickFilters.inView('Discarded', 'Mine').shouldNotSayItIsEditing();
+		await quickFilters.inView('Discarded', 'Mine').switchOn('Project');
+		await bases.view('Discarded', 'Mine').shouldShow('Alpha');
+	});
+
+	it('should discard nothing, say why, and end the edit, when the filter of the view no longer has a condition where the copy was put', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		const withoutACopy = {
+			quickFilters: [{ caption: 'Project', criteria: 'file.hasTag("project")' }],
+			views: [{ name: 'Everything', offers: [{ caption: 'Project', pinned: true }] }],
+		};
+		await bases.create('Copy gone', withoutACopy);
+		await quickFilters.inView('Copy gone', 'Everything').edit('Project');
+		await bases.view('Copy gone', 'Everything').shouldShow('Alpha');
+		// The file of the base is written from elsewhere, as by another device, without the copy.
+		await bases.base('Copy gone').writeFile(withoutACopy);
+		await bases.view('Copy gone', 'Everything').shouldShow('Alpha', 'Beta');
+		const asItWas = await bases.base('Copy gone').rememberedAsItIs();
+
+		await quickFilters.inView('Copy gone', 'Everything').discardCopy();
+
+		await quickFilters.shouldSayInANoticeThatNothingWasChanged(/no longer has a condition where the copy was put/);
+		await asItWas.shouldBeExactlyAsItWas();
+		await quickFilters.inView('Copy gone', 'Everything').shouldNotSayItIsEditing();
+	});
 });

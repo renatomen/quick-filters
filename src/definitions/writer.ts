@@ -195,8 +195,7 @@ export function withCriteriaCopied(base: unknown, request: CopyRequest): Copied 
 		return { refused: 'not-defined' };
 	}
 	const before = view.filters;
-	// What the view requires so far: the conditions of a filter that requires all of them, or its filter as one condition, when it asks anything.
-	const required = requiredBy(before) ?? (criteriaOf(before) === undefined ? [] : [before]);
+	const required = requiredBefore(before);
 	const filters = { and: [...required, copyOf(criteria)] };
 	// The filter stays where it was among the keys of the view; a view that had none gets it where Bases writes one, after the name.
 	const entries = Object.entries(view).flatMap(([key, value]): [string, unknown][] => {
@@ -211,6 +210,56 @@ export function withCriteriaCopied(base: unknown, request: CopyRequest): Copied 
 		before,
 		base: { ...file, views: views.map((other, at) => (at === position ? Object.fromEntries(entries) : other)) },
 	};
+}
+
+/** Discarding the copy of a quick filter that is being edited in a view. */
+export interface DiscardRequest {
+	/** The name of the view whose filter holds the copy. */
+	view: string;
+	/** Where the copy was put: which of the conditions the filter of the view requires, counted from 0. */
+	at: number;
+	/** The filter the view had of its own before the copy was put in, as the file held it then; undefined when its entry held none. */
+	before: unknown;
+}
+
+/**
+ * A base without the copy of a quick filter in the filter of one of its views: the condition where
+ * the copy was put is taken out, whatever it was changed to since. When what the view then
+ * requires is what its filter required before the copy was put in, the view gets that filter back
+ * in the shape it had, or no filter when it had none; otherwise it goes on requiring what else it
+ * requires now. Everything else is as it was given, in the order it was given. What was given is
+ * not changed.
+ *
+ * Refused, with the base left as it is: `view-gone`, the base has no view of that name;
+ * `copy-gone`, the filter of the view no longer requires all of a list of conditions with one at
+ * that place. Which condition is the copy is not guessed.
+ */
+export function withCopyDiscarded(base: unknown, request: DiscardRequest): Changed | { refused: 'view-gone' | 'copy-gone' } {
+	const file = mapOf(base);
+	const views = listOf(file?.views) ?? [];
+	const position = views.findIndex((entry) => mapOf(entry)?.name === request.view);
+	const view = mapOf(views[position]);
+	if (!file || !view) {
+		return { refused: 'view-gone' };
+	}
+	const required = requiredBy(view.filters);
+	if (!required || request.at < 0 || request.at >= required.length) {
+		return { refused: 'copy-gone' };
+	}
+	const left = required.filter((_, at) => at !== request.at);
+	const { before } = request;
+	const restored = same(left, requiredBefore(before));
+	// The filter stays where it is among the keys of the view; a view that had no filter before has none again.
+	const entries = Object.entries(view).flatMap(([key, value]): [string, unknown][] => {
+		if (key !== 'filters') {
+			return [[key, value]];
+		}
+		if (!restored) {
+			return [[key, { and: left }]];
+		}
+		return before === undefined ? [] : [[key, before]];
+	});
+	return { base: { ...file, views: views.map((other, at) => (at === position ? Object.fromEntries(entries) : other)) } };
 }
 
 /**
@@ -247,6 +296,14 @@ export function savableOf(filter: unknown): Savable[] {
 		return criteria === undefined ? [] : [{ condition: at, criteria }];
 	});
 	return [{ condition: null, criteria: whole }, ...(conditions.length > 1 ? conditions : [])];
+}
+
+/**
+ * What a view requires by its filter, as the conditions a copy is put after: the conditions of a
+ * filter that requires all of them, or its filter as one condition, when it asks anything.
+ */
+function requiredBefore(filter: unknown): unknown[] {
+	return requiredBy(filter) ?? (criteriaOf(filter) === undefined ? [] : [filter]);
 }
 
 /** The conditions a filter requires all of, when that is all it says: the list of a group that has `and` and no other key. */
