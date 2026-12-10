@@ -1,6 +1,5 @@
 import { bases } from '../dsl/bases';
 import { devices } from '../dsl/devices';
-import { expectedFailure } from './expected-failure';
 import { notes } from '../dsl/notes';
 import { places } from '../dsl/places';
 import { quickFilters } from '../dsl/quick-filters';
@@ -984,7 +983,7 @@ describe('Renaming a quick filter, deleting it, and choosing which views offer i
 	});
 
 	// AE17
-	expectedFailure('should forget a deleted quick filter everywhere it was switched on', 'do not offer to delete it', async () => {
+	it('should forget a deleted quick filter everywhere it was switched on', async () => {
 		await notes.create('Alpha', { tags: ['project'], priority: 'high' });
 		await notes.create('Beta');
 		await bases.create('Deleted', {

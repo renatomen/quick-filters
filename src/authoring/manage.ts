@@ -1,11 +1,15 @@
 import { Notice } from 'obsidian';
-import { captionOfAnother, withQuickFilterRenamed } from '../definitions/writer';
-import { askCaption } from '../ui/prompts';
+import { countViewsOffering } from '../definitions/reader';
+import { captionOfAnother, captionTaken, withQuickFilterDeleted, withQuickFilterRenamed } from '../definitions/writer';
+import { askCaption, askWhether } from '../ui/prompts';
 import { change, read, WHY_NOT_CHANGED, type BaseToChange } from './change';
 import { NO_CAPTION } from './save-as-quick-filter';
 
 /** What the action that renames a quick filter is called, in the actions of its row. */
 export const RENAME = 'Rename';
+
+/** What the action that deletes a quick filter is called, in the actions of its row. */
+export const DELETE = 'Delete';
 
 /** What is said when renaming changed nothing, for each reason the file of the base was left as it is. */
 const NOT_RENAMED = {
@@ -63,4 +67,55 @@ export async function renameQuickFilter(base: BaseToChange, caption: string): Pr
 		return null;
 	}
 	return { from: outcome.from, to: outcome.to };
+}
+
+/** What is said when deleting changed nothing, for each reason the file of the base was left as it is. */
+const NOT_DELETED = {
+	'not-defined': 'Nothing was deleted: the base no longer defines this quick filter.',
+	unreadable: `Nothing was deleted: ${WHY_NOT_CHANGED.unreadable}`,
+	unsaved: `Nothing was deleted: ${WHY_NOT_CHANGED.unsaved}`,
+};
+
+/** How many views of a base offer a quick filter, in words, and what deleting it does to them. */
+function offeredBy(views: number): string {
+	if (views === 0) {
+		return 'No view offers it.';
+	}
+	return `${views} ${views === 1 ? 'view offers' : 'views offer'} it, and will no longer.`;
+}
+
+/**
+ * Deletes a quick filter of a base: asks first, naming it and saying how many views of the base
+ * offer it, with the keyboard on the button that does not delete; on a yes, has the file of the
+ * base written, once, without the quick filter, where the base defines it and in every view that
+ * offers it.
+ *
+ * Answers with the caption the file knew the quick filter by; with nothing when the question was
+ * not answered with a yes, or the base could not be changed so, which is said in a notice.
+ */
+export async function deleteQuickFilter(base: BaseToChange, caption: string): Promise<string | null> {
+	// What is asked about is what the file holds once Bases has written what its own editor changed.
+	const held = await read(base);
+	if ('refused' in held) {
+		new Notice(NOT_DELETED[held.refused]);
+		return null;
+	}
+	if (captionTaken(held.base, caption) === undefined) {
+		new Notice(NOT_DELETED['not-defined']);
+		return null;
+	}
+	const sure = await askWhether(base.app, {
+		title: 'Delete quick filter?',
+		words: `Delete the quick filter "${caption}" from this base? ${offeredBy(countViewsOffering(held.base, caption))} It stops narrowing every view it is switched on in.`,
+		yes: DELETE,
+	});
+	if (!sure) {
+		return null;
+	}
+	const outcome = await change(base, (now) => withQuickFilterDeleted(now, { caption }));
+	if ('refused' in outcome) {
+		new Notice(NOT_DELETED[outcome.refused]);
+		return null;
+	}
+	return outcome.caption;
 }

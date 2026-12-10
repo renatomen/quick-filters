@@ -12,6 +12,8 @@ export interface ViewAction {
 	title: string;
 	/** The name of the icon drawn in front of it. */
 	icon: string;
+	/** Whether it is drawn as Obsidian draws an action that cannot be taken back, such as a delete. */
+	warning?: boolean;
 	/**
 	 * Why the action cannot be taken right now, in words, or nothing when it can. Asked each time
 	 * the menu is opened. An action that cannot be taken is shown as one, with the words under it.
@@ -68,7 +70,7 @@ export async function showActions(actions: ViewAction[], button: HTMLElement, ev
 	for (const [at, action] of actions.entries()) {
 		const reason = reasons[at] ?? null;
 		menu.addItem((item) => {
-			item.setTitle(action.title).setIcon(action.icon).setDisabled(reason !== null);
+			item.setTitle(action.title).setIcon(action.icon).setWarning(action.warning === true).setDisabled(reason !== null);
 			if (reason === null) {
 				item.onClick(() => {
 					events.taken?.();

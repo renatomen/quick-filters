@@ -7,7 +7,7 @@ import type { ViewAction } from '../ui/menu';
 import type { BaseToChange } from './change';
 import { discardCopy, EDIT, editByCopy } from './edit';
 import { Edits } from './edits';
-import { RENAME, renameQuickFilter } from './manage';
+import { DELETE, deleteQuickFilter, RENAME, renameQuickFilter } from './manage';
 import { NOT_WHILE_UNAVAILABLE, SAVE_FILTER, saveFilterAsQuickFilter, whyNothingToSave } from './save-as-quick-filter';
 
 /** What the authoring actions work with, of the rest of the plugin. */
@@ -89,6 +89,7 @@ export class Authoring {
 				take: () => void this.edit(offering, caption),
 			},
 			{ title: RENAME, icon: 'text-cursor-input', take: () => void this.rename(offering, caption) },
+			{ title: DELETE, icon: 'trash-2', warning: true, take: () => void this.delete(offering, caption) },
 		];
 	}
 
@@ -196,6 +197,19 @@ export class Authoring {
 		this.around.switches.renamed(baseFile.path, renamed.from, renamed.to);
 		// A copy of it that is being edited is saved over it under its new caption.
 		this.edits.renamed(baseFile.path, renamed.from, renamed.to);
+		this.handOutViewsOf(baseFile);
+	}
+
+	/**
+	 * Deletes a quick filter of the base of a view, after asking: the base no longer defines it, and
+	 * no view offers it. Every view of the base is handed out anew right then, in the same turn, and
+	 * a view that had it on shows what it shows without it.
+	 */
+	private async delete({ baseFile }: Offering, caption: string): Promise<void> {
+		const deleted = await deleteQuickFilter(this.toChange(baseFile), caption);
+		if (deleted === null) {
+			return;
+		}
 		this.handOutViewsOf(baseFile);
 	}
 
