@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readDefinitions } from '../../src/definitions/reader';
+import { readDefinitions, readOffered } from '../../src/definitions/reader';
 
 describe('reading the quick filters a base defines', () => {
 	it('should return the caption and criteria of a well-formed definition', () => {
@@ -29,5 +29,46 @@ describe('reading the quick filters a base defines', () => {
 			{ caption: 'Project', criteria: 'file.hasTag("project")' },
 			{ caption: 'High', criteria: 'priority == "high"' },
 		]);
+	});
+
+	it('should return none for a base that defines no quick filters', () => {
+		expect(readDefinitions({ views: [{ type: 'table', name: 'Everything' }] })).toEqual([]);
+		expect(readDefinitions({ quickFilters: 'not a list' })).toEqual([]);
+		// An empty file parses to nothing at all.
+		expect(readDefinitions(null)).toEqual([]);
+	});
+});
+
+describe('reading the quick filters a view of a base offers', () => {
+	const project = { caption: 'Project', criteria: 'file.hasTag("project")' };
+	const high = { caption: 'High', criteria: 'priority == "high"' };
+	const base = {
+		quickFilters: [project, high],
+		views: [
+			{ type: 'table', name: 'Everything', quickFilters: [{ caption: 'High', pinned: true }, { caption: 'Project', pinned: false }] },
+			{ type: 'table', name: 'Urgent', quickFilters: [{ caption: 'High', pinned: true }] },
+			{ type: 'table', name: 'Plain' },
+		],
+	};
+
+	it('should return the definitions of the quick filters the view offers, in the order the view lists them', () => {
+		expect(readOffered(base, 'Everything')).toEqual([high, project]);
+		expect(readOffered(base, 'Urgent')).toEqual([high]);
+	});
+
+	it('should leave out a quick filter the view offers but the base does not define', () => {
+		const offersUndefined = {
+			quickFilters: [project],
+			views: [{ type: 'table', name: 'Everything', quickFilters: [{ caption: 'Gone', pinned: true }, { caption: 'Project', pinned: true }] }],
+		};
+
+		expect(readOffered(offersUndefined, 'Everything')).toEqual([project]);
+	});
+
+	it('should return none for a view that offers none, and for a view the base does not have', () => {
+		expect(readOffered(base, 'Plain')).toEqual([]);
+		expect(readOffered(base, 'No such view')).toEqual([]);
+		expect(readOffered({ quickFilters: [project] }, 'Everything')).toEqual([]);
+		expect(readOffered(null, 'Everything')).toEqual([]);
 	});
 });
