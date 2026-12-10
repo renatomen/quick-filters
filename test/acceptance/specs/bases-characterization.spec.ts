@@ -19,4 +19,42 @@ describe('Bases, with quick filters switched off', () => {
 			await bases.base('Sorted definitions').shouldDefineQuickFilters(project);
 		});
 	});
+
+	describe('the quick filters a view offers, kept in the entry of the view', () => {
+		const offers = [
+			{ caption: 'Project', pinned: true },
+			{ caption: 'Area', pinned: false },
+		];
+
+		it('should still be in the view after its sort order is changed through Bases', async () => {
+			await bases.create('Sorted offers', { views: [{ name: 'Everything', offers }] });
+
+			await bases.view('Sorted offers', 'Everything').sortByNoteName();
+
+			await bases.view('Sorted offers', 'Everything').shouldOffer(...offers);
+		});
+
+		it('should still be in the view after its layout is changed through Bases', async () => {
+			await bases.create('Restyled offers', { views: [{ name: 'Everything', offers }] });
+
+			await bases.view('Restyled offers', 'Everything').changeLayoutTo('cards');
+
+			await bases.view('Restyled offers', 'Everything').shouldOffer(...offers);
+		});
+
+		it('should still be in each view after the views are reordered through Bases', async () => {
+			const otherOffers = [{ caption: 'Area', pinned: true }];
+			await bases.create('Reordered offers', {
+				views: [
+					{ name: 'First', offers },
+					{ name: 'Second', offers: otherOffers },
+				],
+			});
+
+			await bases.view('Reordered offers', 'Second').moveToFirstPlace();
+
+			await bases.view('Reordered offers', 'Second').shouldOffer(...otherOffers);
+			await bases.view('Reordered offers', 'First').shouldOffer(...offers);
+		});
+	});
 });

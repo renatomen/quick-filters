@@ -1,6 +1,13 @@
 import { browser } from '@wdio/globals';
 import { obsidianPage } from 'wdio-obsidian-service';
-import type { BaseDescription, ObsidianDriver, QuickFilterDefinition, StoredBase } from './obsidian-driver';
+import type {
+	BaseDescription,
+	Layout,
+	ObsidianDriver,
+	OfferedQuickFilter,
+	QuickFilterDefinition,
+	StoredBase,
+} from './obsidian-driver';
 
 /** The plugin id from manifest.json. */
 const PLUGIN_ID = 'quick-filters';
@@ -21,7 +28,19 @@ interface BaseFileView {
 	type: string;
 	name: string;
 	sort?: unknown[];
+	/** Inside a view entry: the quick filters the view offers. */
+	quickFilters?: OfferedQuickFilter[];
 }
+
+/** The icon Bases shows for each layout; labels follow the system language, icons do not. */
+const LAYOUT_ICON: Record<Layout, string> = {
+	table: 'lucide-table',
+	cards: 'lucide-layout-grid',
+};
+
+/** The menu the Views button of a base opens, and the settings page of one view inside it. */
+const VIEWS_MENU = '.menu.bases-toolbar-views-menu';
+const VIEW_SETTINGS = `${VIEWS_MENU} .view-config-menu`;
 
 /** Drives a real, sandboxed Obsidian through WebdriverIO and wdio-obsidian-service. */
 export class WdioObsidianDriver implements ObsidianDriver {
@@ -62,7 +81,11 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		// with no column choice shows one column, the file name.
 		const file: BaseFile = {
 			...(base.quickFilters ? { quickFilters: base.quickFilters } : {}),
-			views: [{ type: 'table', name: base.view }],
+			views: base.views.map(({ name: viewName, offers }) => ({
+				type: 'table',
+				name: viewName,
+				...(offers ? { quickFilters: offers } : {}),
+			})),
 		};
 		const text = await browser.executeObsidian(({ obsidian }, data) => obsidian.stringifyYaml(data), file);
 		await obsidianPage.write(basePath(name), text);
@@ -109,6 +132,35 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		await closeMenus();
 	}
 
+	async changeViewLayout(base: string, view: string, layout: Layout): Promise<void> {
+		const where = `the view "${view}" of the base "${base}"`;
+		await this.openViewSettings(base, view);
+
+		// The Layout picker is the first picker of the settings page.
+		await click(`${VIEW_SETTINGS} .combobox-button`, `The settings of ${where} offer no layout to choose.`);
+		await click(
+			`.suggestion-container .suggestion-item:has(.${LAYOUT_ICON[layout]})`,
+			`The settings of ${where} do not offer the ${layout} layout.`,
+		);
+		await closeMenus();
+	}
+
+	async moveViewToFirstPlace(base: string, view: string): Promise<void> {
+		const where = `the view "${view}" of the base "${base}"`;
+		await this.openViewSettings(base, view);
+
+		// "Default view" in the actions of the settings page moves the view to the front of the list.
+		await click(
+			`${VIEWS_MENU} .bases-toolbar-menu-container-header .clickable-icon:not(.close-icon)`,
+			`The settings of ${where} have no further actions.`,
+		);
+		await click(
+			'.menu:not(.bases-toolbar-menu) .menu-item:has(.lucide-layers-2)',
+			`The settings of ${where} do not offer to make it the first view.`,
+		);
+		await closeMenus();
+	}
+
 	async storedBase(base: string): Promise<StoredBase> {
 		const file = await browser.executeObsidian(async ({ app, obsidian }, path) => {
 			// Read from disk, not from what an open tab holds in memory.
@@ -123,7 +175,12 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		}
 		return {
 			quickFilters: (file.quickFilters ?? []).map(({ caption, criteria }) => ({ caption, criteria })),
-			views: (file.views ?? []).map((view) => ({ name: view.name, sorted: (view.sort ?? []).length > 0 })),
+			views: (file.views ?? []).map((view) => ({
+				name: view.name,
+				layout: view.type,
+				sorted: (view.sort ?? []).length > 0,
+				offers: (view.quickFilters ?? []).map(({ caption, pinned }) => ({ caption, pinned })),
+			})),
 		};
 	}
 
@@ -134,6 +191,26 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		if (activePath !== path) {
 			await obsidianPage.openFile(path);
 		}
+	}
+
+	/** Opens Bases' settings page of a view, through the Views button of the base. */
+	private async openViewSettings(base: string, view: string): Promise<void> {
+		const where = `the view "${view}" of the base "${base}"`;
+		if (view.includes('"')) {
+			throw new Error(`The driver cannot look up a view whose name holds a double quote: ${view}`);
+		}
+		await this.showBase(base);
+		await click(`${ACTIVE_TAB} .bases-toolbar-views-menu .text-icon-button`, `The list of views of the base "${base}" was not found.`);
+		await click(
+			'//div[contains(@class,"bases-toolbar-views-menu")]//div[contains(@class,"suggestion-item")]' +
+				`[.//div[contains(@class,"bases-toolbar-menu-item-name")][normalize-space()="${view}"]]` +
+				'//div[contains(@class,"bases-toolbar-menu-item-icon")]',
+			`The list of views of the base "${base}" does not offer settings for ${where}.`,
+		);
+		await browser.$(VIEW_SETTINGS).waitForExist({
+			timeout: CONTROL_TIMEOUT_MS,
+			timeoutMsg: `The settings of ${where} did not open.`,
+		});
 	}
 
 	/** Brings the tab of a base to the front and makes sure it shows the given view. */

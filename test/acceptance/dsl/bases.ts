@@ -1,11 +1,33 @@
 import assert from 'node:assert/strict';
 import { obsidian } from '../drivers';
-import type { BaseDescription, QuickFilterDefinition } from '../drivers/obsidian-driver';
+import type {
+	BaseDescription,
+	Layout,
+	OfferedQuickFilter,
+	QuickFilterDefinition,
+	StoredView,
+	ViewDescription,
+} from '../drivers/obsidian-driver';
 import { eventually } from './eventually';
 
+/** A new base: either one plain view by name, or its views spelled out. */
+type NewBase = Omit<BaseDescription, 'views'> & ({ view: string } | { views: ViewDescription[] });
+
+/** The entry of a view in the file of its base, once the entry meets a condition. */
+async function storedView(base: string, view: string, condition: (stored: StoredView, position: number) => void): Promise<void> {
+	await eventually(async () => {
+		const { views } = await obsidian.storedBase(base);
+		const position = views.findIndex((candidate) => candidate.name === view);
+		const stored = views[position];
+		assert.ok(stored, `The base "${base}" holds no view "${view}"`);
+		condition(stored, position);
+	});
+}
+
 export const bases = {
-	async create(name: string, base: BaseDescription): Promise<void> {
-		await obsidian.createBase(name, base);
+	async create(name: string, base: NewBase): Promise<void> {
+		const views = 'views' in base ? base.views : [{ name: base.view }];
+		await obsidian.createBase(name, { views, quickFilters: base.quickFilters });
 	},
 
 	/** A base as its file holds it. */
@@ -40,12 +62,30 @@ export const bases = {
 			/** Sorts the view through Bases, and waits until Bases has saved the base with the new order. */
 			async sortByNoteName(): Promise<void> {
 				await obsidian.sortViewByNoteName(base, view);
-				await eventually(async () => {
-					const stored = await obsidian.storedBase(base);
-					assert.ok(
-						stored.views.find((candidate) => candidate.name === view)?.sorted,
-						`Bases has not saved a sort order for the view "${view}" of the base "${base}"`,
-					);
+				await storedView(base, view, (stored) => {
+					assert.ok(stored.sorted, `Bases has not saved a sort order for the view "${view}" of the base "${base}"`);
+				});
+			},
+
+			/** Changes the layout through Bases, and waits until Bases has saved the base with the new layout. */
+			async changeLayoutTo(layout: Layout): Promise<void> {
+				await obsidian.changeViewLayout(base, view, layout);
+				await storedView(base, view, (stored) => {
+					assert.equal(stored.layout, layout, `Bases has not saved the new layout of the view "${view}" of the base "${base}"`);
+				});
+			},
+
+			/** Reorders the views through Bases, and waits until Bases has saved the base with this view first. */
+			async moveToFirstPlace(): Promise<void> {
+				await obsidian.moveViewToFirstPlace(base, view);
+				await storedView(base, view, (_stored, position) => {
+					assert.equal(position, 0, `Bases has not saved the view "${view}" as the first view of the base "${base}"`);
+				});
+			},
+
+			async shouldOffer(...offers: OfferedQuickFilter[]): Promise<void> {
+				await storedView(base, view, (stored) => {
+					assert.deepEqual(stored.offers, offers, `The view "${view}" of the base "${base}" does not offer the expected quick filters`);
 				});
 			},
 		};

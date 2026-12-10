@@ -4,24 +4,42 @@ export interface QuickFilterDefinition {
 	criteria: string;
 }
 
+/** A quick filter as a view offers it: by caption, pinned to the toolbar or not. */
+export interface OfferedQuickFilter {
+	caption: string;
+	pinned: boolean;
+}
+
+/** How a view lays out its notes. */
+export type Layout = 'table' | 'cards';
+
 /** What a new base holds. */
 export interface BaseDescription {
-	/** The name of its one view. */
-	view: string;
+	/** Its views, in order. Each starts as a table. */
+	views: ViewDescription[];
 	/** The quick filters it defines. */
 	quickFilters?: QuickFilterDefinition[];
+}
+
+export interface ViewDescription {
+	name: string;
+	/** The quick filters the view offers. */
+	offers?: OfferedQuickFilter[];
 }
 
 /** What a base file holds right now, as last saved. */
 export interface StoredBase {
 	quickFilters: QuickFilterDefinition[];
+	/** Its views, in the order the file lists them. */
 	views: StoredView[];
 }
 
 export interface StoredView {
 	name: string;
+	layout: string;
 	/** Whether a sort order is saved for the view. */
 	sorted: boolean;
+	offers: OfferedQuickFilter[];
 }
 
 /**
@@ -47,6 +65,12 @@ export interface ObsidianDriver {
 
 	/** Sorts a view by note name, using Bases' own sort control. */
 	sortViewByNoteName(base: string, view: string): Promise<void>;
+
+	/** Changes the layout of a view, using Bases' own view settings. */
+	changeViewLayout(base: string, view: string, layout: Layout): Promise<void>;
+
+	/** Moves a view to the first place among the views of its base, using Bases' own view settings. */
+	moveViewToFirstPlace(base: string, view: string): Promise<void>;
 
 	/** What the file of a base holds right now. */
 	storedBase(base: string): Promise<StoredBase>;

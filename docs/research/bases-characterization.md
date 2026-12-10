@@ -28,3 +28,11 @@ The key name is a proposal; the plan does not fix it. Constraints found so far a
 - **Result on 1.15.1:** Bases rewrote the file with the new `sort` and the `quickFilters` section was still there, with the same content. No stop condition.
 - **Source:** the parser keeps every top-level key it does not know in `query.unrecognizedData` and writes those keys back first, before its own. The keys it knows are `views`, `filters`, `display`, `properties`, `formulas`, `summaries`, `newItemFolder` and `newItemTemplate`; a custom section must not use one of those names. Comments and the original layout of the file are not kept: the file is re-serialized.
 - **Means for KTD5:** the definitions can live in one custom top-level section of the base, as planned.
+
+## U2.2 Offered and pinned data inside a built-in view entry survives changes made through Bases
+
+- **Done:** bases whose table view entry holds a `quickFilters` list (`caption`, `pinned`) were changed in three ways, each with Bases' own controls: the view was sorted (Sort control); its layout was changed from table to cards (Views button, the view's settings page, Layout picker); and a second view was moved to the first place (Views button, the view's settings page, its actions, "Default view").
+- **Result on 1.15.1:** after each change Bases rewrote the file and every view still held its own list, unchanged, including after the two views swapped places. No stop condition.
+- **Source:** a view entry's unknown keys are kept in the view's `data` object, which is also where a custom view's `config.set` values go, and are written back after Bases' own keys. A key is dropped on save if it has the name of an own property of the in-memory view object: `query`, `type`, `name`, `data`, `groupOrder`. The keys `filters`, `groupBy`, `order`, `sort`, `limit` and `summaries` are Bases' own. Changing the layout only sets the type and leaves `data` alone.
+- **Not covered:** reordering by dragging in the list of views; "Default view" is the reorder that was driven.
+- **Means for KTD5:** per-view choices can live inside the view's own entry of a built-in view, under a key that avoids the names above.
