@@ -5,5 +5,5 @@
 		"lib": ["ES2022", "DOM"],
 		"types": ["node", "mocha", "@wdio/globals/types", "wdio-obsidian-service"]
 	},
-	"include": ["**/*.ts", "../wdio.conf.mts"]
+	"include": ["**/*.ts", "../wdio.conf.mts", "../vitest.config.ts"]
 }

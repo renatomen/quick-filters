@@ -10,6 +10,7 @@
 		"dev": "node esbuild.config.mjs",
 		"build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
 		"lint": "eslint . --max-warnings 0 && tsc -noEmit -p test",
+		"test:unit": "vitest run",
 		"pretest:acceptance": "npm run build",
 		"test:acceptance": "wdio run ./wdio.conf.mts"
 	},
@@ -30,6 +31,7 @@
 		"tsx": "^4.23.15",
 		"typescript": "^5.9.3",
 		"typescript-eslint": "^8.74.0",
+		"vitest": "^5.1.2",
 		"wdio-obsidian-reporter": "^3.5.0",
 		"wdio-obsidian-service": "^3.5.0"
 	}
