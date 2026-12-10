@@ -94,6 +94,15 @@ export interface ObsidianDriver {
 	/** Brings the tab of a base to the front, opening one when the base is not the file in front. */
 	openBase(base: string): Promise<void>;
 
+	/**
+	 * Restores the open tabs the way Obsidian does when it starts: only the tab in front
+	 * of each group is loaded, the others wait until they are shown.
+	 */
+	restoreTabs(): Promise<void>;
+
+	/** Brings the existing tab of a base to the front, the way a user picks a tab. */
+	showTabOf(base: string): Promise<void>;
+
 	/** Every view of a base that is live right now, with the place it is shown at. */
 	liveViews(): Promise<LiveView[]>;
 

@@ -83,3 +83,11 @@ The key name is a proposal; the plan does not fix it. Constraints found so far a
   - The controller of a place in a background tab can stay listed while its element is out of the document (`isConnected` is false). A controller that has not been shown yet holds no results: its scan of the vault waits until its element is shown (source).
 - **Limits of the counting:** a line that looks like the start of a `base` block inside a longer fenced block would be counted; text not yet matching what is rendered would shift the count.
 - **Means for KTD2 and KTD6:** one locator can serve all three kinds from the listener table. A place is the base path for a tab, host note path plus base path for an embed, and host note path plus block position for a written base, all of which are found. The locator must expect several controllers per place, hidden and disconnected ones, and controllers that come and go while a note is edited.
+
+## U2.7 A background tab that has not been shown yet is found once it is shown
+
+- **Done:** a base was open in a tab behind a note. The open tabs were then restored the way Obsidian restores them at startup, by loading the current layout again (`workspace.changeLayout(workspace.getLayout())`; Obsidian itself was not restarted). After that the tab of the base was brought to the front by clicking its tab header.
+- **Result on 1.15.1:** after the restore the technique of U2.6 found no controller for the base: the tab exists but its view is not loaded (`leaf.isDeferred` is true). Once the tab was shown, the controller was found, live and on screen. Without the restore step the specification fails, because a tab that was shown before keeps its controller in the background.
+- **Pitfall:** a tab that is not loaded still reports the view type `bases`, so `getLeavesOfType('bases')` returns it, but its view has no `controller`.
+- **Not covered:** a real restart of Obsidian, and which event tells the plugin that the tab was shown. The specification polls.
+- **Means for KTD2 and KTD3:** wrappers cannot be installed for such a tab when the layout is ready, only once the tab is shown. Until then the view is pending, not unavailable.

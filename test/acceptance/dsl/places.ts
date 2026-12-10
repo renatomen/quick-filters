@@ -6,6 +6,14 @@ import { eventually } from './eventually';
 
 function at(place: Place, description: string) {
 	return {
+		/** No view of a base is live at the place, on screen or hidden. */
+		async shouldHaveNoLiveView(): Promise<void> {
+			await eventually(async () => {
+				const live = (await obsidian.liveViews()).filter((candidate) => isDeepStrictEqual(candidate.place, place));
+				assert.deepEqual(live, [], `${description} has a live view`);
+			});
+		},
+
 		/**
 		 * Exactly one view of a base is live and on screen at the place, and it is the named view.
 		 * For a place in a note, the note is shown in the given mode.
@@ -23,8 +31,19 @@ function at(place: Place, description: string) {
 
 /** The places a base can be shown at. */
 export const places = {
+	/** Restores the open tabs as Obsidian does when it starts: a tab that is not in front waits until it is shown. */
+	async restoreTabsAsAtStartup(): Promise<void> {
+		await obsidian.restoreTabs();
+	},
+
 	tab(base: string) {
-		return at({ base }, `The tab of the base "${base}"`);
+		return {
+			...at({ base }, `The tab of the base "${base}"`),
+
+			async bringToFront(): Promise<void> {
+				await obsidian.showTabOf(base);
+			},
+		};
 	},
 
 	embed(base: string, { in: note }: { in: string }) {

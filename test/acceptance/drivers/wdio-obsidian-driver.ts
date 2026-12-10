@@ -160,6 +160,24 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		}
 	}
 
+	async restoreTabs(): Promise<void> {
+		// Loading a layout is what Obsidian does with its saved tabs at startup. Here the layout
+		// loaded is the current one, so the same tabs come back, with the background ones not loaded.
+		await browser.executeObsidian(async ({ app }) => {
+			await app.workspace.changeLayout(app.workspace.getLayout());
+		});
+	}
+
+	async showTabOf(base: string): Promise<void> {
+		if (base.includes('"')) {
+			throw new Error(`The driver cannot look up a base whose name holds a double quote: ${base}`);
+		}
+		await click(
+			`.mod-root .workspace-tab-header[data-type="bases"][aria-label="${base}"]`,
+			`The base "${base}" has no tab to bring to the front.`,
+		);
+	}
+
 	async liveViews(): Promise<LiveView[]> {
 		const found = await browser.executeObsidian(({ app, obsidian }) => {
 			// The one discovery technique, for tabs, embeds and bases written in notes alike: every

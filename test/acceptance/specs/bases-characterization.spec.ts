@@ -200,5 +200,18 @@ describe('Bases, with quick filters switched off', () => {
 			await places.writtenBase(1, { in: 'Written in when edited' }).shouldHaveLiveView('First', 'editing');
 			await places.writtenBase(2, { in: 'Written in when edited' }).shouldHaveLiveView('Second', 'editing');
 		});
+
+		it('should include a base whose tab was restored in the background only once that tab is shown', async () => {
+			await bases.create('Restored in the background', { view: 'Everything' });
+			await bases.open('Restored in the background');
+			await notes.create('Restored in front');
+			await notes.open('Restored in front', 'reading');
+
+			await places.restoreTabsAsAtStartup();
+			await places.tab('Restored in the background').shouldHaveNoLiveView();
+
+			await places.tab('Restored in the background').bringToFront();
+			await places.tab('Restored in the background').shouldHaveLiveView('Everything');
+		});
 	});
 });
