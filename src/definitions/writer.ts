@@ -322,6 +322,47 @@ export function withQuickFilterRenamed(base: unknown, request: RenameRequest): R
 	};
 }
 
+/** Deleting a quick filter. */
+export interface DeleteRequest {
+	/** The caption of the quick filter that is deleted. */
+	caption: string;
+}
+
+/** A base with one of its quick filters deleted. */
+export interface Deleted extends Changed {
+	/** The caption the quick filter had, as the base spelled it. */
+	caption: string;
+}
+
+/**
+ * A base without one of its quick filters: it is not among the ones the base defines any more,
+ * and no view offers it, where a view offered it as `withQuickFilterRenamed` tells. A list that
+ * held nothing else stays, with nothing in it. Everything else is as it was given, in the order
+ * it was given. What was given is not changed.
+ *
+ * Refused, with the base left as it is: `not-defined`, the base defines no quick filter with
+ * that caption.
+ */
+export function withQuickFilterDeleted(base: unknown, request: DeleteRequest): Deleted | { refused: 'not-defined' } {
+	const file = mapOf(base);
+	const definitions = listOf(file?.quickFilters) ?? [];
+	const defined = definitions.findIndex((definition) => sameCaption(mapOf(definition)?.caption, request.caption));
+	const held = mapOf(definitions[defined]);
+	if (!file || !held) {
+		return { refused: 'not-defined' };
+	}
+	const caption = String(held.caption);
+	const views = listOf(file.views);
+	return {
+		caption,
+		base: {
+			...file,
+			quickFilters: definitions.filter((_, at) => at !== defined),
+			...(views ? { views: views.map((view) => withChoices(view, (choices) => choices.filter((choice) => mapOf(choice)?.caption !== caption))) } : {}),
+		},
+	};
+}
+
 /** A view as a base lists it, with its choices of quick filters changed; as it is when it is no view, or keeps no list of choices. */
 function withChoices(view: unknown, change: (choices: unknown[]) => unknown[]): unknown {
 	const entry = mapOf(view);

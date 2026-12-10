@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { filterOnOneLine, readDefinitions, readOffered, readViewFilter } from '../../src/definitions/reader';
+import { countViewsOffering, filterOnOneLine, readDefinitions, readOffered, readViewFilter } from '../../src/definitions/reader';
 
 describe('reading the quick filters a base defines', () => {
 	it('should return the caption and criteria of a well-formed definition', () => {
@@ -154,5 +154,25 @@ describe('writing a filter on one line, for whoever is to choose between filters
 	it('should write what it cannot read as a filter the way its file would, on one line', () => {
 		expect(filterOnOneLine({ and: ['a', 7] })).toBe('a and 7');
 		expect(filterOnOneLine({ and: ['a'], or: ['b', 'c'] })).toBe('{"and":["a"],"or":["b","c"]}');
+	});
+});
+
+describe('counting the views of a base that offer a quick filter', () => {
+	it('should count each view that makes a choice of it, pinned or not, by the caption the base spells it with', () => {
+		const base = {
+			quickFilters: [{ caption: 'Project', criteria: 'file.hasTag("project")' }],
+			views: [
+				{ name: 'Everything', quickFilters: [{ caption: 'High' }, { caption: 'Project', pinned: true }] },
+				{ name: 'Mine', quickFilters: [{ caption: 'Project' }] },
+				{ name: 'Others', quickFilters: [{ caption: 'project' }, 'Project'] },
+				{ name: 'Bare' },
+				'not a view',
+			],
+		};
+
+		expect(countViewsOffering(base, 'Project')).toBe(2);
+		expect(countViewsOffering(base, 'Client')).toBe(0);
+		expect(countViewsOffering({ quickFilters: [] }, 'Project')).toBe(0);
+		expect(countViewsOffering(null, 'Project')).toBe(0);
 	});
 });

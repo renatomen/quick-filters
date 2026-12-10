@@ -37,6 +37,14 @@ export function readOffered(base: unknown, viewName: string): OfferedQuickFilter
 }
 
 /**
+ * How many views of a base offer a quick filter: the views that make a choice of it by the
+ * caption the base spells it with, pinned or not.
+ */
+export function countViewsOffering(base: unknown, caption: string): number {
+	return listAt(base, 'views').filter((view) => listAt(view, 'quickFilters').some((choice) => mapOf(choice).caption === caption)).length;
+}
+
+/**
  * The filter a view of a base has of its own, as its entry holds it under `filters`: one expression
  * as text, or a group of conditions. The filter of the base, which holds for every view, is not it.
  * Nothing when the view has none, or the base has no such view.
