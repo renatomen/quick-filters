@@ -35,6 +35,26 @@ describe('Making a quick filter from the filter of a view', () => {
 		await bases.base('Projects').shouldDefineQuickFilters({ caption: 'Project', criteria: 'file.hasTag("project")' });
 	});
 
+	// AE14
+	it('should show the notes the filter of the view kept out once the quick filter made of it is switched off', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('Freed', { views: [{ name: 'Everything', filter: 'file.hasTag("project")' }] });
+		await bases.view('Freed', 'Everything').shouldShow('Alpha');
+		await quickFilters.inView('Freed', 'Everything').saveFilterAs('Project');
+		await quickFilters.inView('Freed', 'Everything').shouldShowAsOn('Project');
+		await bases.view('Freed', 'Everything').shouldGoOnShowing('Alpha');
+
+		await quickFilters.inView('Freed', 'Everything').switchOff('Project');
+
+		// The filter is the quick filter's now, and no longer the view's: off, nothing holds the other notes back.
+		await quickFilters.inView('Freed', 'Everything').shouldShowAsOff('Project');
+		await bases.view('Freed', 'Everything').shouldShow('Alpha', 'Beta');
+		// And on again, it narrows as the filter of the view did.
+		await quickFilters.inView('Freed', 'Everything').switchOn('Project');
+		await bases.view('Freed', 'Everything').shouldShow('Alpha');
+	});
+
 	it('should pin the quick filter it makes, so that its toggle stays in the view once it is switched off', async () => {
 		await notes.createTagged('Alpha', 'project');
 		await notes.create('Beta');
