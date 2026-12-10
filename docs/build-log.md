@@ -82,8 +82,8 @@ U3.1 to U3.7 verified by a second run on 2026-12-11 at `6aed819`: lint exit 0; 6
 
 | Increment | Status | Commit | Note |
 |---|---|---|---|
-| U4.1 AE2: switching "Project" off shows "Alpha" and "Beta" again | done | see git log | one specification, no product change; the domain language and the driver gain switching a quick filter off, a click on its toggle |
-| U4.2 on, off and on again ends narrowed | todo | | |
+| U4.1 AE2: switching "Project" off shows "Alpha" and "Beta" again | done | `d262ed3` | one specification, no product change; the domain language and the driver gain switching a quick filter off, a click on its toggle |
+| U4.2 on, off and on again ends narrowed | done | see git log | one specification, no product change; it ends with only "Alpha" shown and the toggle shown as on |
 | U5.1 AE3: a view of open notes does not show closed "Gamma" with "Project" on | todo | | |
 | U5.2 a base-level filter excluding "Delta" still excludes it with "Project" on | todo | | |
 | U6.1 AE4: "Project" and "High" on show only "Alpha" | todo | | |
@@ -161,6 +161,7 @@ One line each, newest last.
 - 2026-12-11: At phone size Bases keeps its toolbar and hides Sort, Group, Filter, Properties and the result count with CSS (`.is-phone`), showing the display menu instead; nothing moves in the document. The toggle host therefore still goes in front of the hidden Filter button and is seen between the display button and Search: at 390 pixels the views button, display, "Project" (63 by 24 pixels), Search and New all fit on one line. The toggle could be clicked and AE1 passed with no product change, so there is still no fallback row (KTD4). Not looked at: several toggles or long captions at this width, the size of the touch target (24 pixels high, under the 44 of U29), tablets.
 - 2026-12-11: Emulated mobile is not a real phone. It is the desktop app (Electron, on Windows here) showing Obsidian's mobile interface: `Platform.isMobile` and `isPhone` are true, `isMobileApp` is false. The real app runs on Capacitor in a web view of iOS or Android, without Node or Electron. Not verified by this run: touch input (the driver clicks), the on-screen keyboard, safe areas, the web views of real devices and their speed, and iOS altogether. The owner's check on a real phone stays open.
 - 2026-12-11: Switching off restores the view with no product change (U4.1, AE2): with no quick filter left on, the narrowing step is given no tests and hands every entry through, and the view is worked out again. Seen to fail twice in throwaway runs: first for the missing step "switch off" in the domain language, then, with the step there, with an empty set made not to remove narrowing (`narrow` returning at once when given no tests): the view went on showing only "Alpha". The driver switches off the way it switches on, with a click on the toggle; it does not look at how the toggle is drawn first.
+- 2026-12-11: On, off and on again ends narrowed, and the toggle is shown as on again, with no product change (U4.2). The place keeps its one wrapper and its one watch on the view's drawing through the off; the second on only hands the wrapper its tests again and asks for a new answer. Seen to fail in two throwaway runs, one for each thing the specification looks at: with a place never narrowed again once nothing was on (the view ended with "Alpha" and "Beta"), and with only the first switch ever answered (the view ended narrowed, the toggle not shown as on).
 
 ## Open items for the owner
 

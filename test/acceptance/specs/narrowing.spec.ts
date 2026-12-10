@@ -85,6 +85,24 @@ describe('Narrowing a view with quick filters', () => {
 		await bases.view('Restored', 'Everything').shouldShow('Alpha', 'Beta');
 	});
 
+	it('should narrow the view again when a quick filter is switched on, off and on again', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('Switched again', {
+			quickFilters: [{ caption: 'Project', criteria: 'file.hasTag("project")' }],
+			views: [{ name: 'Everything', offers: [{ caption: 'Project', pinned: true }] }],
+		});
+		await quickFilters.inView('Switched again', 'Everything').switchOn('Project');
+		await bases.view('Switched again', 'Everything').shouldShow('Alpha');
+		await quickFilters.inView('Switched again', 'Everything').switchOff('Project');
+		await bases.view('Switched again', 'Everything').shouldShow('Alpha', 'Beta');
+
+		await quickFilters.inView('Switched again', 'Everything').switchOn('Project');
+
+		await bases.view('Switched again', 'Everything').shouldShow('Alpha');
+		await quickFilters.inView('Switched again', 'Everything').shouldShowAsOn('Project');
+	});
+
 	describe('the toggles of a view', () => {
 		const offeringProject = {
 			quickFilters: [{ caption: 'Project', criteria: 'file.hasTag("project")' }],
