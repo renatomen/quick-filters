@@ -903,6 +903,12 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		await click(toggleOf(caption), `The view "${view}" of the base "${base}" shows no toggle for the quick filter "${caption}".`);
 	}
 
+	async placeForQuickFiltersKeptIn(base: string, view: string): Promise<boolean> {
+		await this.showView(base, view);
+		// The element the plugin puts its toggles in, inside the toolbar of the base. Empty, it is not drawn.
+		return browser.execute((selector) => document.querySelector(selector) !== null, `${ACTIVE_TAB} .bases-header .bases-toolbar .quick-filters-toggles`);
+	}
+
 	async togglesShownIn(base: string, view: string): Promise<string[]> {
 		await this.showView(base, view);
 		// In one step, so a redraw cannot be caught half way.

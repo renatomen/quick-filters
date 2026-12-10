@@ -99,6 +99,19 @@ export const quickFilters = {
 				});
 			},
 
+			/**
+			 * The view keeps a place for quick filters in its toolbar, whether or not it has any to show
+			 * there. A place that holds nothing takes no room, and nothing of it can be seen.
+			 */
+			async shouldKeepAPlaceForThem(): Promise<void> {
+				await eventually(async () => {
+					assert.ok(
+						await obsidian.placeForQuickFiltersKeptIn(base, view),
+						`The view "${view}" of the base "${base}" keeps no place for quick filters in its toolbar`,
+					);
+				});
+			},
+
 			/** The view shows a toggle for each of the quick filters, in this order, and for no other. */
 			async shouldShowTogglesFor(...captions: string[]): Promise<void> {
 				await eventually(async () => {

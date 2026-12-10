@@ -25,4 +25,17 @@ describe('The quick filters a view chooses to offer', () => {
 
 		await quickFilters.inView('Opted in', 'Everything').shouldOffer('Project');
 	});
+
+	it('should offer nothing and show no toggles in a view that has made no choices, and still keep a place for quick filters there', async () => {
+		await bases.create('No choices', {
+			quickFilters: [project, high],
+			views: [{ name: 'Everything' }],
+		});
+
+		await bases.open('No choices');
+
+		await quickFilters.inView('No choices', 'Everything').shouldKeepAPlaceForThem();
+		await quickFilters.inView('No choices', 'Everything').shouldOffer();
+		await quickFilters.inView('No choices', 'Everything').shouldShowTogglesFor();
+	});
 });
