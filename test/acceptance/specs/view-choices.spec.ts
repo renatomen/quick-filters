@@ -63,4 +63,45 @@ describe('The quick filters a view chooses to offer', () => {
 		await quickFilters.inView('Stale choice', 'Everything').switchOn('Project');
 		await bases.view('Stale choice', 'Everything').shouldShow('Alpha');
 	});
+
+	describe('that are pinned', () => {
+		const pinningProjectOnly = {
+			quickFilters: [project, high],
+			views: [
+				{
+					name: 'Everything',
+					offers: [
+						{ caption: 'Project', pinned: true },
+						{ caption: 'High', pinned: false },
+					],
+				},
+			],
+		};
+
+		// AE10
+		it('should be at hand in the view, to be switched without searching for them', async () => {
+			await notes.createTagged('Alpha', 'project');
+			await notes.create('Beta');
+			await bases.create('At hand', pinningProjectOnly);
+
+			await bases.view('At hand', 'Everything').shouldShow('Alpha', 'Beta');
+
+			await quickFilters.inView('At hand', 'Everything').switchOn('Project');
+			await bases.view('At hand', 'Everything').shouldShow('Alpha');
+			await quickFilters.inView('At hand', 'Everything').shouldShowAsOn('Project');
+		});
+
+		// AE10, with the keyboard alone
+		it('should be switched with the keyboard alone', async () => {
+			await notes.createTagged('Alpha', 'project');
+			await notes.create('Beta');
+			await bases.create('Keys only', pinningProjectOnly);
+
+			await bases.view('Keys only', 'Everything').shouldShow('Alpha', 'Beta');
+
+			await quickFilters.inView('Keys only', 'Everything').switchWithKeyboard('Project');
+			await bases.view('Keys only', 'Everything').shouldShow('Alpha');
+			await quickFilters.inView('Keys only', 'Everything').shouldShowAsOn('Project');
+		});
+	});
 });

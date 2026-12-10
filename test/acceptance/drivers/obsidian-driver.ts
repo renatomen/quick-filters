@@ -306,6 +306,13 @@ export interface ObsidianDriver {
 	 */
 	placeForQuickFiltersKeptIn(base: string, view: string): Promise<boolean>;
 
+	/**
+	 * Switches a quick filter on or off in a view of a base with the keyboard alone: goes to the toggle
+	 * the view shows for it key by key, with keys a user has from the moment the base is on screen, and
+	 * presses the key that switches a button. Fails when the keyboard does not get to the toggle.
+	 */
+	switchQuickFilterByKeyboard(base: string, view: string, caption: string): Promise<void>;
+
 	/** The captions of the quick filters a view of a base shows a toggle for, in the order shown. */
 	togglesShownIn(base: string, view: string): Promise<string[]>;
 

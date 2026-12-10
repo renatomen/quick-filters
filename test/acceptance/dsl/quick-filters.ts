@@ -78,6 +78,14 @@ export const quickFilters = {
 			},
 
 			/**
+			 * Switches the quick filter on or off with the keyboard alone, as a user who uses no pointer
+			 * does: goes to its toggle in the view key by key, and presses the key that switches it.
+			 */
+			async switchWithKeyboard(caption: string): Promise<void> {
+				await obsidian.switchQuickFilterByKeyboard(base, view, caption);
+			},
+
+			/**
 			 * Clicks the toggle of the quick filter, which is all a user does to switch one on or off,
 			 * whatever the toggle shows and whether or not it lets itself be switched.
 			 */

@@ -943,19 +943,35 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		// A click on the words, which do nothing when clicked, leaves the keyboard starting from there:
 		// right under the toolbar, so the toolbar is what Shift and Tab go back through, one stop a press.
 		await click(`${ACTIVE_TAB} ${UNAVAILABLE_WORDS}`, `The view "${view}" of the base "${base}" does not say that quick filters are unavailable.`);
-		const keyboardIsOnToggle = (): Promise<boolean> =>
-			browser.execute((xpath) => {
-				const toggle = document.evaluate(xpath, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE).singleNodeValue;
-				return toggle !== null && toggle === document.activeElement;
-			}, toggleOf(caption));
 		for (let presses = 0; presses < MOST_KEY_PRESSES; presses++) {
-			if (await keyboardIsOnToggle()) {
+			if (await keyboardIsOnToggle(caption)) {
 				// Only a press of a key may have brought the keyboard here.
 				return presses > 0;
 			}
 			await browser.keys([SHIFT_KEY, TAB_KEY]);
 		}
-		return keyboardIsOnToggle();
+		return keyboardIsOnToggle(caption);
+	}
+
+	async switchQuickFilterByKeyboard(base: string, view: string, caption: string): Promise<void> {
+		await this.showView(base, view);
+		// A base opens with the keyboard in its table, and the table of Bases 1.15.1 keeps the Tab key
+		// to itself: no press of it leaves the table. Obsidian's hotkey for searching the file in front
+		// opens the search row of the base, right under its toolbar, with the keyboard in it. From there
+		// Shift and Tab go back through the toolbar, one stop a press.
+		await browser.keys([CONTROL_KEY, 'f']);
+		await browser.waitUntil(() => browser.execute((row) => document.activeElement?.closest(row) != null, `${ACTIVE_TAB} .bases-search-row`), {
+			timeout: CONTROL_TIMEOUT_MS,
+			timeoutMsg: `The search row of the base "${base}" did not open with the keyboard in it.`,
+		});
+		for (let presses = 0; presses < MOST_KEY_PRESSES && !(await keyboardIsOnToggle(caption)); presses++) {
+			await browser.keys([SHIFT_KEY, TAB_KEY]);
+		}
+		if (!(await keyboardIsOnToggle(caption))) {
+			throw new Error(`The toggle of the quick filter "${caption}" in the view "${view}" of the base "${base}" was not reached with the keyboard.`);
+		}
+		// The key that presses a button.
+		await browser.keys(' ');
 	}
 
 	async whatToggleSaysOfItself(base: string, view: string, caption: string): Promise<string | null> {
@@ -1401,6 +1417,14 @@ async function click(selector: string, problem: string): Promise<void> {
 	const control = browser.$(selector);
 	await control.waitForClickable({ timeout: CONTROL_TIMEOUT_MS, timeoutMsg: problem });
 	await control.click();
+}
+
+/** Whether the keyboard is on the toggle of a quick filter in the base in front: what a key pressed now would go to. */
+function keyboardIsOnToggle(caption: string): Promise<boolean> {
+	return browser.execute((xpath) => {
+		const toggle = document.evaluate(xpath, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE).singleNodeValue;
+		return toggle !== null && toggle === document.activeElement;
+	}, toggleOf(caption));
 }
 
 /** The first number an element on screen shows; the words around a number follow the language of Obsidian. */
