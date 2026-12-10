@@ -1,5 +1,6 @@
 import { parseYaml, Plugin } from 'obsidian';
 import { ViewLocator, type ViewHandle } from './bases/locator';
+import type { QuickFilterDefinition } from './definitions/model';
 import { readOffered } from './definitions/reader';
 import { placeKey, type Place } from './state/place-key';
 import { SwitchStore } from './state/switch-store';
@@ -43,8 +44,8 @@ export default class QuickFiltersPlugin extends Plugin {
 	/**
 	 * Shows, in the view, the control of the list of the quick filters the view offers, as the file
 	 * of its base has them, and a toggle for each one the view pins, and narrows the view by the ones
-	 * that are switched on in it. A click on a toggle switches its quick filter on or off for that
-	 * view in that place, wherever it is on screen.
+	 * that are switched on in it, pinned or not. A click on a toggle, or a quick filter chosen from
+	 * the list, switches that quick filter on or off for that view in that place, wherever it is on screen.
 	 */
 	private async showToggles(view: ViewHandle): Promise<void> {
 		// A list that is open holds what a view offered before this.
@@ -69,30 +70,41 @@ export default class QuickFiltersPlugin extends Plugin {
 			viewName,
 			offered.map(({ caption }) => caption),
 		);
-		// Only a pinned quick filter has a toggle. A view is narrowed by nothing it does not show: one that
-		// is switched on and not pinned stays remembered as on, and does not narrow the view until it is shown.
-		const pinned = offered.filter((quickFilter) => quickFilter.pinned);
-		// The control of the list is there whatever the view offers: a view that offers nothing has an empty list.
-		drawListControl(this.app, host, offered);
-		// The toggles outlive a change of the place itself: a base renamed while it is open keeps them,
-		// and is known by its new path from then on. So the place is asked for each time it is needed.
-		const toggles = drawToggles(host, pinned, ({ caption }) => {
+		// The toggles and the list outlive a change of the place itself: a base renamed while it is open keeps
+		// them, and is known by its new path from then on. So the place is asked for each time it is needed.
+		const flip = ({ caption }: QuickFilterDefinition): void => {
 			const now = view.place;
 			if (now) {
 				this.switches.flip(now, viewName, caption);
 				this.followSwitches(now, viewName);
 			}
+		};
+		// Whether the view was last told to be unavailable: nothing is switched in it then, as its toggles say.
+		let unavailable = false;
+		// The control of the list is there whatever the view offers: a view that offers nothing has an empty list.
+		drawListControl(this.app, host, offered, (quickFilter) => {
+			if (!unavailable) {
+				flip(quickFilter);
+			}
 		});
+		// Only a pinned quick filter has a toggle.
+		const toggles = drawToggles(
+			host,
+			offered.filter((quickFilter) => quickFilter.pinned),
+			flip,
+		);
 		const narrowBySwitchedOn = (): void => {
 			const now = view.place;
 			const switchedOn = now ? this.switches.switchedOn(now, viewName) : [];
-			const narrowing = pinned.filter(({ caption }) => switchedOn.includes(caption));
+			// Every quick filter the view offers narrows it while it is switched on, whether or not it has a toggle.
+			const narrowing = offered.filter(({ caption }) => switchedOn.includes(caption));
 			const captions = narrowing.map(({ caption }) => caption);
 			// Asked to narrow, the view is pending until it is told how it stands.
 			toggles.show(captions, 'pending');
 			view.narrowBy(
 				narrowing.map(({ criteria }) => criteria),
 				(state) => {
+					unavailable = state === 'unavailable';
 					toggles.show(captions, state);
 					if (state === 'unavailable') {
 						// The view goes on saying so itself; the notice is for whoever is not looking at it.

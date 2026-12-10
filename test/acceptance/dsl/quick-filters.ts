@@ -155,6 +155,19 @@ export const quickFilters = {
 				await obsidian.searchQuickFilterList(words);
 			},
 
+			/** Chooses the quick filter from the list of quick filters, which is open, with a click on it there. */
+			async chooseFromList(caption: string): Promise<void> {
+				await obsidian.chooseFromQuickFilterList(caption);
+			},
+
+			/**
+			 * Chooses the quick filter from the list of quick filters, which is open, with the keyboard
+			 * alone: goes down the list key by key until it is on the quick filter, and presses Enter.
+			 */
+			async chooseFromListWithKeyboard(caption: string): Promise<void> {
+				await obsidian.chooseFromQuickFilterListByKeyboard(caption);
+			},
+
 			/** The list of quick filters, which is open, holds these quick filters, in this order, and no other. */
 			async shouldFindInList(...captions: string[]): Promise<void> {
 				await eventually(async () => {

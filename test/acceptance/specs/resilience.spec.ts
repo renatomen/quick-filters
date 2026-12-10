@@ -14,6 +14,11 @@ describe('A view quick filters cannot narrow', () => {
 		await devices.rememberNoSwitches();
 	});
 
+	// A list of quick filters that a specification left open would lie over everything the next one does.
+	afterEach(async () => {
+		await quickFilters.dismissList();
+	});
+
 	const project = { caption: 'Project', criteria: 'file.hasTag("project")' };
 	const offeringProject = [{ caption: 'Project', pinned: true }];
 
@@ -76,6 +81,30 @@ describe('A view quick filters cannot narrow', () => {
 		await bases.close('Clicked');
 		await bases.view('Clicked', 'Everything').shouldShow('Alpha');
 		await quickFilters.inView('Clicked', 'Everything').shouldShowAsOn('Project');
+	});
+
+	it('should leave its switches as they were remembered when one of its quick filters is chosen from its list', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('Chosen all the same', {
+			quickFilters: [project],
+			views: [{ name: 'Everything', offers: offeringProject }],
+		});
+		await quickFilters.inView('Chosen all the same', 'Everything').switchOn('Project');
+		await bases.view('Chosen all the same', 'Everything').shouldShow('Alpha');
+		await quickFilters.switchOff();
+		await places.tab('Chosen all the same').makeNarrowingImpossible();
+		await quickFilters.switchBackOn();
+		await quickFilters.inView('Chosen all the same', 'Everything').shouldSayTheyAreUnavailable();
+
+		await quickFilters.inView('Chosen all the same', 'Everything').openList();
+		await quickFilters.inView('Chosen all the same', 'Everything').chooseFromList('Project');
+		await quickFilters.dismissList();
+
+		// Opened anew, the base is shown at a place that can be narrowed: what is remembered shows there.
+		await bases.close('Chosen all the same');
+		await bases.view('Chosen all the same', 'Everything').shouldShow('Alpha');
+		await quickFilters.inView('Chosen all the same', 'Everything').shouldShowAsOn('Project');
 	});
 
 	it('should leave the toggle off and say that quick filters are unavailable when narrowing is there to be applied and has no effect', async () => {

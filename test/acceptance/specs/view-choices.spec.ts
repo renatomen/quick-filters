@@ -160,7 +160,7 @@ describe('The quick filters a view chooses to offer', () => {
 			await quickFilters.inView('Some pinned', 'Everything').shouldShowTogglesFor('Low', 'Project');
 		});
 
-		it('should not narrow a view by a quick filter that was switched on there and is no longer pinned, until it is pinned again', async () => {
+		it('should go on narrowing a view by a quick filter that was switched on there and is no longer pinned, until it is switched off in the list', async () => {
 			const offering = (projectPinned: boolean) => ({
 				quickFilters: [project, high],
 				views: [
@@ -183,15 +183,14 @@ describe('The quick filters a view chooses to offer', () => {
 			// As someone who edits the file of the base by hand does, or a device that syncs it.
 			await bases.base('Unpinned later').writeFile(offering(false));
 
-			// Nothing in the view could show why it is narrowed, so it is not.
-			await bases.view('Unpinned later', 'Everything').shouldGoOnShowing('Alpha', 'Beta');
-			await quickFilters.inView('Unpinned later', 'Everything').shouldShowTogglesFor('High');
-			await bases.base('Unpinned later').shouldShowNoProblem();
-			// The switch is still remembered: pinned again, the quick filter is on as it was left.
-			await bases.close('Unpinned later');
-			await bases.base('Unpinned later').writeFile(offering(true));
+			// The view still offers the quick filter, and it is still switched on there: the view is narrowed as it was left.
 			await bases.view('Unpinned later', 'Everything').shouldShow('Alpha');
-			await quickFilters.inView('Unpinned later', 'Everything').shouldShowAsOn('Project');
+			await bases.base('Unpinned later').shouldShowNoProblem();
+			// It is switched off where a quick filter that is not pinned is found: in the list.
+			await quickFilters.inView('Unpinned later', 'Everything').openList();
+			await quickFilters.inView('Unpinned later', 'Everything').chooseFromList('Project');
+			await quickFilters.dismissList();
+			await bases.view('Unpinned later', 'Everything').shouldShow('Alpha', 'Beta');
 		});
 
 		it('should be there again, the ones of each view, when the base is changed to another view and back', async () => {
@@ -318,6 +317,46 @@ describe('The quick filters a view chooses to offer', () => {
 			await quickFilters.inView('Many by keys', 'Everything').shouldFindInList('High');
 			await quickFilters.dismissList();
 			await quickFilters.inView('Many by keys', 'Everything').shouldShowThatTheKeyboardIsOnTheListControl();
+		});
+
+		const offeringHighUnpinned = {
+			quickFilters: [project, high],
+			views: [
+				{
+					name: 'Everything',
+					offers: [
+						{ caption: 'Project', pinned: true },
+						{ caption: 'High', pinned: false },
+					],
+				},
+			],
+		};
+
+		it('should be switched on when chosen from the list, which narrows the view', async () => {
+			await notes.create('Alpha', { tags: ['project'], priority: 'high' });
+			await notes.create('Beta');
+			await notes.create('Delta', { tags: ['project'], priority: 'low' });
+			await bases.create('Chosen', offeringHighUnpinned);
+			await bases.view('Chosen', 'Everything').shouldShow('Alpha', 'Beta', 'Delta');
+
+			await quickFilters.inView('Chosen', 'Everything').openList();
+			await quickFilters.inView('Chosen', 'Everything').searchListFor('hi');
+			await quickFilters.inView('Chosen', 'Everything').chooseFromList('High');
+
+			await bases.view('Chosen', 'Everything').shouldShow('Alpha');
+		});
+
+		it('should be switched on from the list with the keyboard alone', async () => {
+			await notes.create('Alpha', { tags: ['project'], priority: 'high' });
+			await notes.create('Beta');
+			await notes.create('Delta', { tags: ['project'], priority: 'low' });
+			await bases.create('Chosen by keys', offeringHighUnpinned);
+			await bases.view('Chosen by keys', 'Everything').shouldShow('Alpha', 'Beta', 'Delta');
+
+			await quickFilters.inView('Chosen by keys', 'Everything').openListWithKeyboard();
+			await quickFilters.inView('Chosen by keys', 'Everything').chooseFromListWithKeyboard('High');
+
+			await bases.view('Chosen by keys', 'Everything').shouldShow('Alpha');
 		});
 
 		it('should keep the keyboard on the control of the list when the base is changed, with the keyboard, to another view', async () => {

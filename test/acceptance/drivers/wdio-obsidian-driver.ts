@@ -29,12 +29,13 @@ const PLUGIN_KEY = 'quickFilters';
 /** The entry under which the plugin keeps, on a device, which quick filters are switched on in the vault. */
 const SWITCHES_KEY = 'quick-filters-switches';
 
-/** The Control, End, Shift and Tab keys, as the WebDriver protocol names them. */
+/** The Control, End, Shift, Tab, Enter and Arrow Down keys, as the WebDriver protocol names them. */
 const CONTROL_KEY = '\uE009';
 const END_KEY = '\uE010';
 const SHIFT_KEY = '\uE008';
 const TAB_KEY = '\uE004';
 const ENTER_KEY = '\uE007';
+const DOWN_KEY = '\uE015';
 
 /** The most presses of a key spent on going to something with the keyboard: more stops than a toolbar of Bases has. */
 const MOST_KEY_PRESSES = 12;
@@ -960,6 +961,27 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		}
 	}
 
+	async chooseFromQuickFilterList(caption: string): Promise<void> {
+		await click(rowOfQuickFilter(caption), `No list of quick filters is open that holds the quick filter "${caption}".`);
+	}
+
+	async chooseFromQuickFilterListByKeyboard(caption: string): Promise<void> {
+		// The list has one of its quick filters picked out, the first to begin with; the arrow keys move that.
+		const pickedOut = (): Promise<boolean> =>
+			browser.execute(
+				(selector, wanted) => document.querySelector(selector)?.textContent.trim() === wanted,
+				`${QUICK_FILTER_LIST} .suggestion-item.is-selected`,
+				caption,
+			);
+		for (let presses = 0; presses < MOST_KEY_PRESSES && !(await pickedOut()); presses++) {
+			await browser.keys(DOWN_KEY);
+		}
+		if (!(await pickedOut())) {
+			throw new Error(`The quick filter "${caption}" was not reached with the keyboard in the list of quick filters.`);
+		}
+		await browser.keys(ENTER_KEY);
+	}
+
 	async quickFiltersInList(): Promise<string[]> {
 		// In one step, so a list that is drawn again cannot be caught half way.
 		const captions = await browser.execute((selector) => {
@@ -1641,6 +1663,17 @@ function toggleOf(caption: string): string {
 	return (
 		'//div[contains(@class,"workspace-leaf") and contains(@class,"mod-active")]//div[contains(@class,"bases-header")]' +
 		`//button[contains(@class,"quick-filters-toggle")][normalize-space()="${caption}"]`
+	);
+}
+
+/** The row of a quick filter in the open list of quick filters. */
+function rowOfQuickFilter(caption: string): string {
+	if (caption.includes('"')) {
+		throw new Error(`The driver cannot look up a quick filter whose caption holds a double quote: ${caption}`);
+	}
+	return (
+		'//div[contains(@class,"prompt") and contains(@class,"quick-filters-list")]' +
+		`//div[contains(@class,"suggestion-item")][normalize-space()="${caption}"]`
 	);
 }
 

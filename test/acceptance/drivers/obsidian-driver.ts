@@ -334,6 +334,16 @@ export interface ObsidianDriver {
 	/** Types words into the search of the list of quick filters that is open, key by key. Fails when the keyboard is not there. */
 	searchQuickFilterList(words: string): Promise<void>;
 
+	/** Chooses a quick filter from the list of quick filters that is open, with a click on it there. Fails when the list does not hold it. */
+	chooseFromQuickFilterList(caption: string): Promise<void>;
+
+	/**
+	 * Chooses a quick filter from the list of quick filters that is open with the keyboard alone: one
+	 * step down the list a press until the list has the quick filter picked out, then the key that
+	 * chooses. Fails when the list does not get to it.
+	 */
+	chooseFromQuickFilterListByKeyboard(caption: string): Promise<void>;
+
 	/** The captions of the quick filters the open list of quick filters holds right now, in the order shown. Fails when no such list is open. */
 	quickFiltersInList(): Promise<string[]>;
 
