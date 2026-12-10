@@ -10,8 +10,13 @@ import type {
 } from '../drivers/obsidian-driver';
 import { eventually } from './eventually';
 
-/** A new base: either one plain view by name, or its views spelled out. */
+/** What a base is to hold: either one plain view by name, or its views spelled out. */
 type NewBase = Omit<BaseDescription, 'views'> & ({ view: string } | { views: ViewDescription[] });
+
+async function write(name: string, base: NewBase): Promise<void> {
+	const views = 'views' in base ? base.views : [{ name: base.view }];
+	await obsidian.writeBase(name, { views, quickFilters: base.quickFilters });
+}
 
 /** Waits until the file of a base holds an entry for a view, and until that entry meets a condition if one is given. */
 async function storedView(base: string, view: string, condition?: (stored: StoredView, position: number) => void): Promise<void> {
@@ -26,13 +31,17 @@ async function storedView(base: string, view: string, condition?: (stored: Store
 
 export const bases = {
 	async create(name: string, base: NewBase): Promise<void> {
-		const views = 'views' in base ? base.views : [{ name: base.view }];
-		await obsidian.createBase(name, { views, quickFilters: base.quickFilters });
+		await write(name, base);
 	},
 
 	/** A base as its file holds it. */
 	base(name: string) {
 		return {
+			/** Replaces what the file of the base holds, without going through Bases. */
+			async writeFile(base: NewBase): Promise<void> {
+				await write(name, base);
+			},
+
 			async shouldHaveViews(...views: string[]): Promise<void> {
 				await eventually(async () => {
 					const stored = await obsidian.storedBase(name);

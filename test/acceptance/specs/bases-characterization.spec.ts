@@ -1,4 +1,5 @@
 import { bases } from '../dsl/bases';
+import { notes } from '../dsl/notes';
 import { quickFilters } from '../dsl/quick-filters';
 
 // What Bases itself does with the data quick filters keep in a base. Quick filters is
@@ -89,6 +90,31 @@ describe('Bases, with quick filters switched off', () => {
 
 			await bases.base('Deleted offers').shouldHaveViews('Kept');
 			await bases.view('Deleted offers', 'Kept').shouldOffer(...keptOffers);
+		});
+	});
+
+	describe('a change written to the file of a base while the base is open', () => {
+		it('should be picked up by the open base and survive the next change made through Bases', async () => {
+			await notes.create('Written first');
+			await notes.create('Written second');
+			await bases.create('Written while open', {
+				views: [{ name: 'Everything', filter: 'file.name.contains("Written")' }],
+			});
+			await bases.view('Written while open', 'Everything').shouldShow('Written first', 'Written second');
+
+			const project = { caption: 'Project', criteria: 'kind == "project"' };
+			const offer = { caption: 'Project', pinned: true };
+			await bases.base('Written while open').writeFile({
+				quickFilters: [project],
+				views: [{ name: 'Everything', filter: 'file.name.contains("Written first")', offers: [offer] }],
+			});
+			await bases.view('Written while open', 'Everything').shouldShow('Written first');
+
+			await bases.view('Written while open', 'Everything').sortByNoteName();
+
+			await bases.base('Written while open').shouldDefineQuickFilters(project);
+			await bases.view('Written while open', 'Everything').shouldOffer(offer);
+			await bases.view('Written while open', 'Everything').shouldShow('Written first');
 		});
 	});
 });

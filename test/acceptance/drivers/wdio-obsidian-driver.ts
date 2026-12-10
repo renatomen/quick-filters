@@ -27,6 +27,7 @@ interface BaseFile {
 interface BaseFileView {
 	type: string;
 	name: string;
+	filters?: { and: string[] };
 	sort?: unknown[];
 	/** Inside a view entry: the quick filters the view offers. */
 	quickFilters?: OfferedQuickFilter[];
@@ -77,19 +78,31 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		await obsidianPage.write(notePath(name), '');
 	}
 
-	async createBase(name: string, base: BaseDescription): Promise<void> {
-		// A base with no filter of its own lists every file in the vault. The table layout
-		// with no column choice shows one column, the file name.
+	async writeBase(name: string, base: BaseDescription): Promise<void> {
+		// The table layout with no column choice shows one column, the file name.
 		const file: BaseFile = {
 			...(base.quickFilters ? { quickFilters: base.quickFilters } : {}),
-			views: base.views.map(({ name: viewName, offers }) => ({
+			views: base.views.map(({ name: viewName, filter, offers }) => ({
 				type: 'table',
 				name: viewName,
+				...(filter ? { filters: { and: [filter] } } : {}),
 				...(offers ? { quickFilters: offers } : {}),
 			})),
 		};
-		const text = await browser.executeObsidian(({ obsidian }, data) => obsidian.stringifyYaml(data), file);
-		await obsidianPage.write(basePath(name), text);
+		await browser.executeObsidian(
+			async ({ app, obsidian }, path, data) => {
+				const text = obsidian.stringifyYaml(data);
+				const existing = app.vault.getFileByPath(path);
+				if (existing) {
+					// The way the plugin will write a base: Obsidian's atomic file processing.
+					await app.vault.process(existing, () => text);
+				} else {
+					await app.vault.create(path, text);
+				}
+			},
+			basePath(name),
+			file,
+		);
 	}
 
 	async notesShownIn(base: string, view: string): Promise<string[]> {

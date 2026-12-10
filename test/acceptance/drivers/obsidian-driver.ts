@@ -13,7 +13,7 @@ export interface OfferedQuickFilter {
 /** How a view lays out its notes. */
 export type Layout = 'table' | 'cards';
 
-/** What a new base holds. */
+/** What the file of a base is to hold. */
 export interface BaseDescription {
 	/** Its views, in order. Each starts as a table. */
 	views: ViewDescription[];
@@ -23,6 +23,8 @@ export interface BaseDescription {
 
 export interface ViewDescription {
 	name: string;
+	/** The view's own filter, in Bases' filter syntax; without one the view lists every file in the vault. */
+	filter?: string;
 	/** The quick filters the view offers. */
 	offers?: OfferedQuickFilter[];
 }
@@ -57,8 +59,11 @@ export interface ObsidianDriver {
 	/** Creates an empty note. */
 	createNote(name: string): Promise<void>;
 
-	/** Creates a base over every note in the vault. */
-	createBase(name: string, base: BaseDescription): Promise<void>;
+	/**
+	 * Writes the file of a base, creating the base when it does not exist yet.
+	 * An existing file is rewritten in one step, whether the base is open or not.
+	 */
+	writeBase(name: string, base: BaseDescription): Promise<void>;
 
 	/** The names of the notes a view of a base shows right now. */
 	notesShownIn(base: string, view: string): Promise<string[]>;
