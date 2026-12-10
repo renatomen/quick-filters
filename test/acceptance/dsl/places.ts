@@ -3,6 +3,13 @@ import { isDeepStrictEqual } from 'node:util';
 import { obsidian } from '../drivers';
 import type { NoteMode, Place } from '../drivers/obsidian-driver';
 import { eventually } from './eventually';
+import { steadily } from './steadily';
+
+/**
+ * How long a base has to draw nothing to count as at rest. Bases draws a view a twentieth of a
+ * second after it is asked to, so a base that is still being asked draws many times in this time.
+ */
+const REST_MS = 750;
 
 function at(place: Place, description: string) {
 	return {
@@ -113,6 +120,20 @@ function at(place: Place, description: string) {
 					{ view, notes: [...notes].sort() },
 					`${description} has not signalled the expected drawing; it signalled ${drawn.length} drawings`,
 				);
+			});
+		},
+
+		/**
+		 * The base at the place stops drawing: after the drawings it has signalled so far, none follows
+		 * for a while. A base that is drawn again and again without end never gets there.
+		 */
+		async shouldComeToRest(): Promise<void> {
+			await eventually(async () => {
+				const drawnSoFar = (await obsidian.signalsOf(place)).drawn.length;
+				await steadily(async () => {
+					const drawnNow = (await obsidian.signalsOf(place)).drawn.length;
+					assert.equal(drawnNow, drawnSoFar, `${description} goes on drawing: it signalled ${drawnNow} drawings, after ${drawnSoFar}`);
+				}, REST_MS);
 			});
 		},
 

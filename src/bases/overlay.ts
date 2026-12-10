@@ -10,7 +10,10 @@ interface Overlay {
 	tests: EntryTest[];
 	/** The entries that passed, the last time the step ran with the tests of now; absent until it has. */
 	kept?: Set<BasesEntry>;
-	/** To be told how the view stands with the tests of now, until a drawing has shown it. */
+	/**
+	 * To be told how the view stands with the tests of now, at each drawing; absent while nothing is
+	 * asked, and from the drawing on that showed the view not narrowed.
+	 */
 	tell?: (state: ViewState) => void;
 	/** The step that narrows, once it is in place on the results; absent while they do not take it. */
 	step?: TakeEntries;
@@ -34,11 +37,13 @@ const overlays = new WeakMap<BasesController, Overlay>();
  * - `unavailable`, at once, when the results do not take the step. The view is left as Bases makes
  *   it. The step is tried again each time the view has drawn, for as long as these tests are what
  *   was asked last; once the results take it, the view is narrowed and told as below.
- * - `available`, once the view has drawn after the step ran with these tests, and every entry it
- *   was given is one that passed them. That the step ran does not show the view is narrowed:
+ * - `available`, each time the view has drawn after the step ran with these tests, and every entry
+ *   it was given is one that passed them. That the step ran does not show the view is narrowed:
  *   something else may sit on the same step, or between it and the view.
- * - `unavailable`, when the view has drawn without the step having run, or with an entry that did
- *   not pass. The place then stops narrowing, and the view shows what Bases gives it.
+ * - `unavailable`, the first time the view has drawn without the step having run, or with an entry
+ *   that did not pass, whether or not it was seen narrowed before. The place then stops narrowing,
+ *   and the view shows what Bases gives it. Nothing more is told after that: the drawings that
+ *   follow are not narrowed because nothing narrows them, which says nothing new about the view.
  *
  * As long as the view has not drawn, nothing is told: Bases may not have got to it yet.
  *
@@ -67,8 +72,14 @@ export function narrow(controller: BasesController, tests: EntryTest[], tell?: (
 }
 
 /**
- * Called each time the view of a place that was asked to narrow has drawn, until it is told how it
- * stands: tells, once, whether it is seen to be narrowed.
+ * Called each time the view of a place has drawn. While the place is asked to narrow, every drawing
+ * is looked at, and tells whether the view is seen to be narrowed: one drawing that is narrowed
+ * says nothing about the next.
+ *
+ * A drawing that is not narrowed ends the looking, before Bases is asked to draw the view as it
+ * makes it. So that drawing, and every one after it, tells nothing and asks for nothing: a view
+ * cannot go back and forth, or be drawn round and round, on the strength of its own drawings. Only
+ * a new request to narrow starts the looking again.
  */
 function drawn(controller: BasesController, overlay: Overlay, shown: BasesEntry[]): void {
 	const { kept, tell } = overlay;
@@ -83,11 +94,11 @@ function drawn(controller: BasesController, overlay: Overlay, shown: BasesEntry[
 		}
 		return;
 	}
-	delete overlay.tell;
 	if (sawNarrowed(kept, shown)) {
 		tell('available');
 		return;
 	}
+	delete overlay.tell;
 	// Narrowing that does not reach the view may still reach what Bases counts: none is better than half.
 	overlay.tests = [];
 	delete overlay.kept;

@@ -117,6 +117,29 @@ describe('A view quick filters cannot narrow', () => {
 		await quickFilters.inView('Not received', 'Everything').shouldNotShowAsOn('Project');
 	});
 
+	it('should stop showing its toggle as on and say that quick filters are unavailable once it draws notes that are not narrowed', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('Later', {
+			quickFilters: [project],
+			views: [{ name: 'Everything', offers: offeringProject }],
+		});
+		await quickFilters.inView('Later', 'Everything').switchOn('Project');
+		await bases.view('Later', 'Everything').shouldShow('Alpha');
+		await quickFilters.inView('Later', 'Everything').shouldShowAsOn('Project');
+		await places.tab('Later').keepEveryNoteWhateverNarrowsIt();
+		await places.tab('Later').watchForSignals();
+
+		// Nothing is switched; the view just works out its notes again, as it does when a note is made.
+		await notes.create('Gamma');
+
+		await bases.view('Later', 'Everything').shouldShow('Alpha', 'Beta', 'Gamma');
+		await quickFilters.inView('Later', 'Everything').shouldSayTheyAreUnavailable();
+		await quickFilters.inView('Later', 'Everything').shouldShowAsDisabled('Project');
+		await quickFilters.inView('Later', 'Everything').shouldNotShowAsOn('Project');
+		await places.tab('Later').shouldComeToRest();
+	});
+
 	it('should apply the remembered switch once narrowing can be applied again', async () => {
 		await notes.createTagged('Alpha', 'project');
 		await notes.create('Beta');
