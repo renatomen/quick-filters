@@ -8,7 +8,7 @@ import type { ViewAction } from '../ui/menu';
 import type { BaseToChange } from './change';
 import { discardCopy, EDIT, editByCopy } from './edit';
 import { Edits } from './edits';
-import { DELETE, deleteQuickFilter, PIN, pinQuickFilter, REMOVE_FROM_VIEW, removeQuickFilterFromView, RENAME, renameQuickFilter, UNPIN } from './manage';
+import { ADD_TO_VIEW, addQuickFilterToView, DELETE, deleteQuickFilter, PIN, pinQuickFilter, REMOVE_FROM_VIEW, removeQuickFilterFromView, RENAME, renameQuickFilter, UNPIN, whyNothingToAdd } from './manage';
 import { NOT_WHILE_UNAVAILABLE, SAVE_FILTER, saveFilterAsQuickFilter, whyNothingToSave } from './save-as-quick-filter';
 
 /** What the authoring actions work with, of the rest of the plugin. */
@@ -76,6 +76,13 @@ export class Authoring {
 					return this.unsavedIn(baseFile) ? null : whyNothingToSave(this.around.app, baseFile, viewName);
 				},
 				take: () => void this.saveFilter(offering),
+			},
+			{
+				title: ADD_TO_VIEW,
+				icon: 'list-plus',
+				// While Bases holds a change it has not written, the file does not say what the view offers: adding waits for it, and says then.
+				withheld: () => (this.unsavedIn(baseFile) ? Promise.resolve(null) : whyNothingToAdd(this.around.app, baseFile, viewName)),
+				take: () => void this.addToView(offering),
 			},
 		];
 	}
@@ -228,6 +235,16 @@ export class Authoring {
 		this.around.switches.forgotten(baseFile.path, deleted);
 		this.edits.forgotten(baseFile.path, deleted);
 		this.handOutViewsOf(baseFile);
+	}
+
+	/**
+	 * Has a view of a base offer one more of the quick filters its base defines, not pinned. Every
+	 * view of the base is handed out anew right then: the view lists it, switched off.
+	 */
+	private async addToView({ baseFile, viewName }: Offering): Promise<void> {
+		if ((await addQuickFilterToView(this.toChange(baseFile), viewName)) !== null) {
+			this.handOutViewsOf(baseFile);
+		}
 	}
 
 	/**

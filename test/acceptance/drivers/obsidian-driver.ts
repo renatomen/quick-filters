@@ -392,6 +392,22 @@ export interface ObsidianDriver {
 	 */
 	captionAsked(): Promise<{ says: string | null; holds: string } | null>;
 
+	/** Opens the actions of the quick filters of a view of a base with their button, as a user does. Returns once the menu has come to rest. */
+	openActionsOfView(base: string, view: string): Promise<void>;
+
+	/**
+	 * Opens the actions of the quick filters of a view of a base and takes the one that adds a quick
+	 * filter to the view. Returns once what asks which one has come to rest. Fails when the actions
+	 * do not offer it, or nothing asks.
+	 */
+	askToAddQuickFilterToView(base: string, view: string): Promise<void>;
+
+	/** The captions of the quick filters that what asks which one to add to a view offers, in its order; null when nothing asks. */
+	quickFiltersOfferedToAdd(): Promise<string[] | null>;
+
+	/** Chooses, with a click, the quick filter of that caption in what asks which one to add to a view, and returns once it has gone. Fails when it is not offered. */
+	chooseQuickFilterToAdd(caption: string): Promise<void>;
+
 	/**
 	 * Opens the actions of a quick filter a view of a base offers, the way a user does: opens the
 	 * list of quick filters of the view when it is not open, and presses the button of the actions

@@ -1211,4 +1211,50 @@ describe('Renaming a quick filter, deleting it, and choosing which views offer i
 		await quickFilters.inView('Unpinned while on', 'Everything').shouldShowTogglesFor('Project');
 		await bases.view('Unpinned while on', 'Everything').shouldShow('Alpha', 'Beta');
 	});
+
+	it('should add to a view, not pinned, a quick filter its base defines that the view does not offer, and say that it is in the list of the view', async () => {
+		await notes.create('Alpha', { tags: ['project'] });
+		await notes.create('Beta', { priority: 'high' });
+		await bases.create('Added', {
+			quickFilters: [
+				{ caption: 'High', criteria: 'priority == "high"' },
+				{ caption: 'Project', criteria: 'file.hasTag("project")' },
+				{ caption: 'Recent', criteria: 'file.hasTag("recent")' },
+			],
+			views: [
+				{ name: 'Everything', offers: [{ caption: 'High', pinned: true }] },
+				{ name: 'Mine', offers: [{ caption: 'Project', pinned: true }] },
+			],
+		});
+		await quickFilters.inView('Added', 'Everything').askToAddToView();
+		await quickFilters.adding.shouldOffer('Project', 'Recent');
+
+		await quickFilters.adding.choose('Project');
+
+		await bases.view('Added', 'Everything').shouldOffer({ caption: 'High', pinned: true }, { caption: 'Project', pinned: false });
+		await bases.view('Added', 'Mine').shouldOffer({ caption: 'Project', pinned: true });
+		await quickFilters.shouldSayInANotice(/"Project" is now in the list of quick filters of this view/);
+		// Not pinned, it has no toggle until it is switched on: it is in the list of the view, off.
+		await quickFilters.inView('Added', 'Everything').shouldShowTogglesFor('High');
+		await quickFilters.inView('Added', 'Everything').shouldOffer('High', 'Project');
+		await quickFilters.inView('Added', 'Everything').openList();
+		await quickFilters.inView('Added', 'Everything').chooseFromList('Project');
+		await quickFilters.dismissList();
+		await bases.view('Added', 'Everything').shouldShow('Alpha');
+	});
+
+	it('should show adding a quick filter to a view that offers every quick filter of its base as withheld, and say why', async () => {
+		await notes.create('Alpha', { tags: ['project'] });
+		await bases.create('Nothing to add', {
+			quickFilters: [{ caption: 'Project', criteria: 'file.hasTag("project")' }],
+			views: [
+				{ name: 'Everything', offers: [{ caption: 'Project', pinned: true }] },
+				{ name: 'Mine', offers: [] },
+			],
+		});
+
+		await quickFilters.inView('Nothing to add', 'Everything').openActions();
+
+		await quickFilters.actions.shouldWithhold('Add quick filter to this view', /no other quick filter to add to this view/);
+	});
 });

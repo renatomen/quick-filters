@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { captionOfAnother, captionTaken, savableOf, withChoicePinned, withChoiceRemoved, withCopyDiscarded, withCriteriaCopied, withFilterSaved, withQuickFilterDeleted, withQuickFilterRenamed } from '../../src/definitions/writer';
+import { captionOfAnother, captionTaken, savableOf, withChoiceAdded, withChoicePinned, withChoiceRemoved, withCopyDiscarded, withCriteriaCopied, withFilterSaved, withQuickFilterDeleted, withQuickFilterRenamed } from '../../src/definitions/writer';
 
 const tagged = 'file.hasTag("project")';
 const high = 'priority == "high"';
@@ -923,5 +923,55 @@ describe('pinning and unpinning a quick filter in a view', () => {
 	it('should refuse when the base has no such view, or the view does not offer the quick filter', () => {
 		expect(withChoicePinned(offering(), { view: 'Gone', caption: 'High', pinned: true })).toEqual({ refused: 'view-gone' });
 		expect(withChoicePinned(offering(), { view: 'Mine', caption: 'Project', pinned: true })).toEqual({ refused: 'not-offered' });
+	});
+});
+
+describe('adding a quick filter to a view', () => {
+	const defining = (): Record<string, unknown> => ({
+		quickFilters: [
+			{ caption: 'Project', criteria: tagged },
+			{ caption: 'High', criteria: high },
+		],
+		views: [
+			{ type: 'table', name: 'Everything', quickFilters: [{ caption: 'High', pinned: true }], order: ['file.name'] },
+			{ type: 'cards', name: 'Bare', order: ['file.name'] },
+		],
+	});
+
+	it('should have the view offer it, not pinned, after the choices it makes, and answer with the caption the base spells it with', () => {
+		expect(withChoiceAdded(defining(), { view: 'Everything', caption: 'project' })).toEqual({
+			caption: 'Project',
+			base: {
+				quickFilters: [
+					{ caption: 'Project', criteria: tagged },
+					{ caption: 'High', criteria: high },
+				],
+				views: [
+					{ type: 'table', name: 'Everything', quickFilters: [{ caption: 'High', pinned: true }, { caption: 'Project', pinned: false }], order: ['file.name'] },
+					{ type: 'cards', name: 'Bare', order: ['file.name'] },
+				],
+			},
+		});
+	});
+
+	it('should give a view that makes no choices a list of them, after its other keys, and leave what it was given as it was', () => {
+		const given = defining();
+
+		const added = withChoiceAdded(given, { view: 'Bare', caption: 'High' });
+
+		expect(added).toMatchObject({ caption: 'High', base: { views: [{ name: 'Everything' }, { type: 'cards', name: 'Bare', order: ['file.name'], quickFilters: [{ caption: 'High', pinned: false }] }] } });
+		const views = 'base' in added ? (added.base as { views: object[] }).views : [];
+		expect(Object.keys(views[1] ?? {})).toEqual(['type', 'name', 'order', 'quickFilters']);
+		expect(given).toEqual(defining());
+	});
+
+	it('should refuse when the base has no such view, defines no such quick filter, or the view offers it already', () => {
+		expect(withChoiceAdded(defining(), { view: 'Gone', caption: 'Project' })).toEqual({ refused: 'view-gone' });
+		expect(withChoiceAdded(defining(), { view: 'Everything', caption: 'Client' })).toEqual({ refused: 'not-defined' });
+		expect(withChoiceAdded(defining(), { view: 'Everything', caption: 'HIGH' })).toEqual({ refused: 'offered-already' });
+	});
+
+	it('should refuse a view that keeps something else than a list where its choices go', () => {
+		expect(withChoiceAdded({ quickFilters: [{ caption: 'Project', criteria: tagged }], views: [{ name: 'Odd', quickFilters: 'Project' }] }, { view: 'Odd', caption: 'Project' })).toEqual({ refused: 'not-a-list' });
 	});
 });

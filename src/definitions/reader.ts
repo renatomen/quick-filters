@@ -36,6 +36,12 @@ export function readOffered(base: unknown, viewName: string): OfferedQuickFilter
 	return offered;
 }
 
+/** The quick filters a base defines that a view of it does not offer, in the order the base defines them: what can be added to the view. */
+export function readNotOffered(base: unknown, viewName: string): QuickFilterDefinition[] {
+	const offered = readOffered(base, viewName).map(({ caption }) => caption);
+	return readDefinitions(base).filter(({ caption }) => !offered.includes(caption));
+}
+
 /**
  * How many views of a base offer a quick filter: the views that make a choice of it by the
  * caption the base spells it with, pinned or not.

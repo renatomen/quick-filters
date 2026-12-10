@@ -1086,6 +1086,35 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		return where;
 	}
 
+	async openActionsOfView(base: string, view: string): Promise<void> {
+		await this.openQuickFilterActions(base, view);
+	}
+
+	async askToAddQuickFilterToView(base: string, view: string): Promise<void> {
+		const where = await this.openQuickFilterActions(base, view);
+		await click(menuItem(ADD_TO_VIEW_ACTION), `The actions of quick filters of ${where} do not offer to add a quick filter to it.`);
+		await browser.waitUntil(() => atRest(CHOOSER), { timeout: CONTROL_TIMEOUT_MS, timeoutMsg: `Nothing asked which quick filter to add to ${where}.` });
+	}
+
+	async quickFiltersOfferedToAdd(): Promise<string[] | null> {
+		return (await browser.$(CHOOSER).isExisting()) ? offeredToChoose() : null;
+	}
+
+	async chooseQuickFilterToAdd(caption: string): Promise<void> {
+		const offered = await this.quickFiltersOfferedToAdd();
+		if (offered === null) {
+			throw new Error('Nothing asks which quick filter to add to a view.');
+		}
+		if (!offered.includes(caption)) {
+			throw new Error(`What asks which quick filter to add to a view does not offer "${caption}"; it offers ${offered.map((one) => `"${one}"`).join(', ')}.`);
+		}
+		await click(`${CHOOSER} .suggestion-item:nth-child(${offered.indexOf(caption) + 1})`, 'What asks which quick filter to add to a view cannot be chosen from.');
+		await browser.waitUntil(async () => !(await browser.$(CHOOSER).isExisting()), {
+			timeout: CONTROL_TIMEOUT_MS,
+			timeoutMsg: 'What asks which quick filter to add to a view stayed open after one was chosen.',
+		});
+	}
+
 	/**
 	 * Opens the actions of quick filters of a view with their button in its toolbar, as a user
 	 * does, and waits for the menu to come to rest. Returns the view in words, for whoever has to
@@ -2168,6 +2197,9 @@ const EDITING_BANNER = `${ACTIVE_TAB} .quick-filters-editing`;
 
 /** What the action that saves the filter of a view is called in the actions of quick filters. */
 const SAVE_FILTER_ACTION = 'Save filter as quick filter';
+
+/** What the action that adds a quick filter to a view is called in the actions of quick filters. */
+const ADD_TO_VIEW_ACTION = 'Add quick filter to this view';
 
 /** What asks which of several things is meant, such as what of the filter of a view to save, open over the window: one of Obsidian's own lists to choose from, which the plugin marks as its own. */
 const CHOOSER = '.prompt.quick-filters-chooser';

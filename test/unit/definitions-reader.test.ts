@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countViewsOffering, filterOnOneLine, readDefinitions, readOffered, readViewFilter } from '../../src/definitions/reader';
+import { countViewsOffering, filterOnOneLine, readDefinitions, readNotOffered, readOffered, readViewFilter } from '../../src/definitions/reader';
 
 describe('reading the quick filters a base defines', () => {
 	it('should return the caption and criteria of a well-formed definition', () => {
@@ -174,5 +174,26 @@ describe('counting the views of a base that offer a quick filter', () => {
 		expect(countViewsOffering(base, 'Client')).toBe(0);
 		expect(countViewsOffering({ quickFilters: [] }, 'Project')).toBe(0);
 		expect(countViewsOffering(null, 'Project')).toBe(0);
+	});
+});
+
+describe('the quick filters a base defines that a view of it does not offer', () => {
+	it('should be every quick filter the base defines that the view makes no choice of, in the order the base defines them', () => {
+		const base = {
+			quickFilters: [
+				{ caption: 'Project', criteria: 'file.hasTag("project")' },
+				{ caption: 'High', criteria: 'priority == "high"' },
+				{ caption: 'Client', criteria: 'file.hasTag("client")' },
+				{ caption: 'No criteria' },
+			],
+			views: [
+				{ name: 'Everything', quickFilters: [{ caption: 'High', pinned: true }, { caption: 'Gone' }] },
+				{ name: 'Bare' },
+			],
+		};
+
+		expect(readNotOffered(base, 'Everything').map(({ caption }) => caption)).toEqual(['Project', 'Client']);
+		expect(readNotOffered(base, 'Bare').map(({ caption }) => caption)).toEqual(['Project', 'High', 'Client']);
+		expect(readNotOffered({ views: [{ name: 'Bare' }] }, 'Bare')).toEqual([]);
 	});
 });

@@ -1,9 +1,73 @@
-import { Notice } from 'obsidian';
-import { countViewsOffering } from '../definitions/reader';
-import { captionOfAnother, captionTaken, withChoicePinned, withChoiceRemoved, withQuickFilterDeleted, withQuickFilterRenamed } from '../definitions/writer';
-import { askCaption, askWhether } from '../ui/prompts';
+import { Notice, parseYaml, type App, type TFile } from 'obsidian';
+import { countViewsOffering, readNotOffered } from '../definitions/reader';
+import { captionOfAnother, captionTaken, withChoiceAdded, withChoicePinned, withChoiceRemoved, withQuickFilterDeleted, withQuickFilterRenamed } from '../definitions/writer';
+import { askCaption, askWhether, askWhich } from '../ui/prompts';
 import { change, read, WHY_NOT_CHANGED, type BaseToChange } from './change';
 import { NO_CAPTION } from './save-as-quick-filter';
+
+/** What the action that has a view offer one more of the quick filters of its base is called, in the menu of the view. */
+export const ADD_TO_VIEW = 'Add quick filter to this view';
+
+/** Why no quick filter can be added to a view: it offers every quick filter its base defines, or the base defines none. */
+const NOTHING_TO_ADD = 'This base has no other quick filter to add to this view.';
+
+/** What is said when adding a quick filter to a view changed nothing, for each reason the file of the base was left as it is. */
+const NOT_ADDED = {
+	'nothing-to-add': `Nothing was added: ${NOTHING_TO_ADD.toLowerCase()}`,
+	'view-gone': 'Nothing was added: the base no longer has this view.',
+	'not-defined': 'Nothing was added: the base no longer defines this quick filter.',
+	'offered-already': 'Nothing was added: this view offers this quick filter already.',
+	'not-a-list': 'Nothing was added: the quick filters of this view in the file of its base are not written as a list.',
+	unreadable: `Nothing was added: ${WHY_NOT_CHANGED.unreadable}`,
+	unsaved: `Nothing was added: ${WHY_NOT_CHANGED.unsaved}`,
+};
+
+/**
+ * Why no quick filter can be added to a view of a base right now, in words, as far as the file of
+ * the base tells; nothing when one can.
+ */
+export async function whyNothingToAdd(app: App, baseFile: TFile, viewName: string): Promise<string | null> {
+	try {
+		return readNotOffered(parseYaml(await app.vault.cachedRead(baseFile)), viewName).length === 0 ? NOTHING_TO_ADD : null;
+	} catch {
+		return 'The file of this base cannot be read.';
+	}
+}
+
+/**
+ * Has a view of a base offer one more of the quick filters the base defines: asks which, in a list
+ * of the ones the view does not offer, and has the file of the base written, once, with the view
+ * offering it, not pinned, after the ones it offers. Then says in a notice that it is in the list
+ * of the view: it has no toggle there until it is pinned or switched on.
+ *
+ * Answers with the caption the file knows the quick filter by; with nothing when none was chosen,
+ * or the base could not be changed so, which is said in a notice.
+ */
+export async function addQuickFilterToView(base: BaseToChange, viewName: string): Promise<string | null> {
+	// What is offered is what the file holds once Bases has written what its own editor changed.
+	const held = await read(base);
+	if ('refused' in held) {
+		new Notice(NOT_ADDED[held.refused]);
+		return null;
+	}
+	const addable = readNotOffered(held.base, viewName).map(({ caption }) => caption);
+	if (addable.length === 0) {
+		new Notice(NOT_ADDED['nothing-to-add']);
+		return null;
+	}
+	const chosen = await askWhich(base.app, 'Add which quick filter to this view?', addable);
+	const caption = chosen === null ? undefined : addable[chosen];
+	if (caption === undefined) {
+		return null;
+	}
+	const outcome = await change(base, (now) => withChoiceAdded(now, { view: viewName, caption }));
+	if ('refused' in outcome) {
+		new Notice(NOT_ADDED[outcome.refused]);
+		return null;
+	}
+	new Notice(`"${outcome.caption}" is now in the list of quick filters of this view.`);
+	return outcome.caption;
+}
 
 /** What the action that renames a quick filter is called, in the actions of its row. */
 export const RENAME = 'Rename';

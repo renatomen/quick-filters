@@ -95,6 +95,17 @@ export const quickFilters = {
 		});
 	},
 
+	/** Obsidian shows a notice, the kind that goes away by itself, which says, in words that match, what was done; and it shows one notice only. */
+	async shouldSayInANotice(words: RegExp): Promise<void> {
+		await eventually(async () => {
+			const notices = await obsidian.noticesShown();
+			assert.ok(
+				notices.length === 1 && words.test(notices[0] ?? ''),
+				`Obsidian does not show one notice that says ${words}; it shows ${notices.length === 0 ? 'none' : notices.map((notice) => `"${notice}"`).join(', ')}`,
+			);
+		});
+	},
+
 	/** Clicks away every notice on screen, the way a user does who does not wait for it to go. */
 	async dismissNotices(): Promise<void> {
 		await obsidian.dismissNotices();
@@ -240,6 +251,23 @@ export const quickFilters = {
 		 */
 		async pressTheKeyThatConfirms(): Promise<void> {
 			await obsidian.answerWhether('key that confirms');
+		},
+	},
+
+	/** What asks which quick filter to add to a view, open over the window. */
+	adding: {
+		/** It offers to add exactly these quick filters, by caption, in this order. */
+		async shouldOffer(...captions: string[]): Promise<void> {
+			await eventually(async () => {
+				const offered = await obsidian.quickFiltersOfferedToAdd();
+				assert.ok(offered !== null, 'Nothing asks which quick filter to add to a view');
+				assert.deepEqual(offered, captions, 'What asks which quick filter to add to a view does not offer the expected ones');
+			});
+		},
+
+		/** Chooses, by its caption, the quick filter to add, the way a user does: with a click on it. */
+		async choose(caption: string): Promise<void> {
+			await obsidian.chooseQuickFilterToAdd(caption);
 		},
 	},
 
@@ -498,6 +526,26 @@ export const quickFilters = {
 			/** Unpins the quick filter in the view, the way a user does, as `pin` pins it. */
 			async unpin(caption: string): Promise<void> {
 				await obsidian.takeActionOnQuickFilter(base, view, caption, 'unpin');
+			},
+
+			/** Opens the actions of the quick filters of the view, with their button beside the control of its list, and leaves them open. */
+			async openActions(): Promise<void> {
+				await obsidian.openActionsOfView(base, view);
+			},
+
+			/**
+			 * Asks to add a quick filter to the view, the way a user does: opens the actions of the
+			 * quick filters of the view and takes the one that adds a quick filter. What asks which one
+			 * is left open.
+			 */
+			async askToAddToView(): Promise<void> {
+				await obsidian.askToAddQuickFilterToView(base, view);
+			},
+
+			/** Adds a quick filter its base defines to the view, the way a user does: asks to add one, and chooses it by its caption. */
+			async addToView(caption: string): Promise<void> {
+				await obsidian.askToAddQuickFilterToView(base, view);
+				await obsidian.chooseQuickFilterToAdd(caption);
 			},
 
 			/**

@@ -419,6 +419,43 @@ export function withChoicePinned(base: unknown, request: PinRequest): Changed | 
 	return { base: withViewAs(found, { ...view, quickFilters: choices.map((choice) => (ofIt(choice) ? { ...mapOf(choice), pinned: request.pinned } : choice)) }) };
 }
 
+/** A base with one of its views offering one more quick filter, and the caption the base spells that quick filter with. */
+export interface Added extends Changed {
+	caption: string;
+}
+
+/**
+ * A base with one of its views offering a quick filter the base defines, not pinned: a choice of
+ * it, by the caption the base spells it with and with `pinned: false`, comes after the choices the
+ * view makes; a view with no list of choices gets one, after its other keys. Everything else is as
+ * it was given, in the order it was given. What was given is not changed.
+ *
+ * Refused, with the base left as it is: `view-gone`, the base has no view of that name;
+ * `not-defined`, the base defines no quick filter with that caption, whatever its capitals;
+ * `offered-already`, the view makes a choice of it already; `not-a-list`, where the view keeps
+ * its choices there is something else than a list.
+ */
+export function withChoiceAdded(base: unknown, request: ChoiceRequest): Added | { refused: 'view-gone' | 'not-defined' | 'offered-already' | 'not-a-list' } {
+	const found = viewNamed(base, request.view);
+	if (!found) {
+		return { refused: 'view-gone' };
+	}
+	const caption = definedCaption(found.file, request.caption);
+	if (caption === undefined) {
+		return { refused: 'not-defined' };
+	}
+	const { view } = found;
+	// A place that is there with nothing in it is an empty list.
+	const choices = view.quickFilters == null ? [] : listOf(view.quickFilters);
+	if (!choices) {
+		return { refused: 'not-a-list' };
+	}
+	if (choices.some((choice) => mapOf(choice)?.caption === caption)) {
+		return { refused: 'offered-already' };
+	}
+	return { caption, base: withViewAs(found, { ...view, quickFilters: [...choices, { caption, pinned: false }] }) };
+}
+
 /** A view of a base, found by its name: the base, the views it lists, and the entry of the view with its place among them. */
 interface FoundView {
 	file: Record<string, unknown>;
