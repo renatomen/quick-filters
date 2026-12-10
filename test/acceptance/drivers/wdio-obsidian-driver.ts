@@ -1022,6 +1022,36 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		}, found);
 	}
 
+	async leaveOutOnTopOfNarrowingAt(place: Place, note: string): Promise<void> {
+		const found = await this.onScreenAt(place);
+		const done = await browser.execute(
+			(position, path) => {
+				const controller = (window as unknown as PageMemory).basesFound?.[position];
+				// "On top" needs something underneath: the step quick filters put on these results.
+				if (!controller || !Object.prototype.hasOwnProperty.call(controller.results, 'values')) {
+					return false;
+				}
+				// What another plugin might do: put a step of its own where Bases takes the notes out of the
+				// results, in front of the one that is there, call that one, and work on what it hands out.
+				const { results } = controller;
+				const under = Reflect.get(results, 'values') as () => IterableIterator<{ file: TFile }>;
+				Reflect.set(results, 'values', () =>
+					Array.from(under.call(results))
+						.filter((entry) => entry.file.path !== path)
+						.values(),
+				);
+				// And, having put it there, ask for the notes to be worked out again.
+				controller.requestNotifyView();
+				return true;
+			},
+			found,
+			notePath(note),
+		);
+		if (!done) {
+			throw new Error(`${describePlace(place)} is not narrowed, so nothing can be put on top of its narrowing.`);
+		}
+	}
+
 	async leftOfQuickFiltersAt(place: Place): Promise<string[]> {
 		const found = await this.onScreenAt(place);
 		return browser.execute((position) => {

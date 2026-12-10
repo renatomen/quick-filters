@@ -152,4 +152,49 @@ describe('Switching quick filters off altogether', () => {
 			await places.tab(base).shouldHoldNothingOfQuickFilters();
 		}
 	});
+
+	describe('while something else works on top of what narrowed a view', () => {
+		const offeringProject = {
+			quickFilters: [{ caption: 'Project', criteria: 'file.hasTag("project")' }],
+			views: [{ name: 'Everything', offers: [{ caption: 'Project', pinned: true }] }],
+		};
+
+		it('should leave the view showing its notes as the other thing leaves them, now and when it draws again', async () => {
+			await notes.createTagged('Alpha', 'project');
+			await notes.create('Beta');
+			await notes.createTagged('Delta', 'project');
+			await bases.create('Under another', offeringProject);
+			await quickFilters.inView('Under another', 'Everything').switchOn('Project');
+			await bases.view('Under another', 'Everything').shouldShow('Alpha', 'Delta');
+			await places.tab('Under another').haveSomethingElseLeaveOut('Delta');
+			await bases.view('Under another', 'Everything').shouldShow('Alpha');
+
+			await quickFilters.switchOff();
+
+			await bases.view('Under another', 'Everything').shouldShow('Alpha', 'Beta');
+			await quickFilters.inView('Under another', 'Everything').shouldShowTogglesFor();
+			await notes.create('Gamma');
+			await bases.view('Under another', 'Everything').shouldShow('Alpha', 'Beta', 'Gamma');
+		});
+
+		it('should narrow the view once, by what is switched on now, when quick filters are switched on again', async () => {
+			await notes.createTagged('Alpha', 'project');
+			await notes.create('Beta');
+			await notes.createTagged('Delta', 'project');
+			await bases.create('On again', offeringProject);
+			await quickFilters.inView('On again', 'Everything').switchOn('Project');
+			await bases.view('On again', 'Everything').shouldShow('Alpha', 'Delta');
+			await places.tab('On again').haveSomethingElseLeaveOut('Delta');
+			await quickFilters.switchOff();
+			await bases.view('On again', 'Everything').shouldShow('Alpha', 'Beta');
+
+			await quickFilters.switchBackOn();
+
+			await bases.view('On again', 'Everything').shouldShow('Alpha');
+			await quickFilters.inView('On again', 'Everything').shouldShowAsOn('Project');
+			await quickFilters.inView('On again', 'Everything').switchOff('Project');
+			await bases.view('On again', 'Everything').shouldShow('Alpha', 'Beta');
+			await quickFilters.inView('On again', 'Everything').shouldNotShowAsOn('Project');
+		});
+	});
 });

@@ -76,6 +76,15 @@ function at(place: Place, description: string) {
 			await obsidian.leaveNarrowingWithoutEffectAt(place);
 		},
 
+		/**
+		 * From now on something other than quick filters also has a say in which notes the base at the
+		 * place shows, as another plugin might that comes to a base quick filters already narrow: it
+		 * takes the notes as they come out of the narrowing and leaves out the named note.
+		 */
+		async haveSomethingElseLeaveOut(note: string): Promise<void> {
+			await obsidian.leaveOutOnTopOfNarrowingAt(place, note);
+		},
+
 		/** Changes the base at the place to another of its views, through the list of views of Bases. */
 		async switchTo(view: string): Promise<void> {
 			await obsidian.switchView(place, view);

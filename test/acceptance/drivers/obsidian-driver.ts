@@ -321,6 +321,13 @@ export interface ObsidianDriver {
 	leaveNarrowingWithoutEffectAt(place: Place): Promise<void>;
 
 	/**
+	 * Has something other than quick filters take part in which notes the base on screen at a place
+	 * shows, on top of the narrowing that is there already, as another plugin might: it is handed the
+	 * notes the narrowing leaves and leaves out the named note. The place has to be narrowed already.
+	 */
+	leaveOutOnTopOfNarrowingAt(place: Place, note: string): Promise<void>;
+
+	/**
 	 * What the base on screen at a place still holds of quick filters, each thing in a few words: a
 	 * step that is not Obsidian's own where the base works out or draws its notes, or something
 	 * shown. Empty when the base is as Obsidian itself makes it.
