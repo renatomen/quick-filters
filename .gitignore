@@ -1,1 +1,11 @@
 .compound-engineering/*.local.yaml
+
+# npm
+node_modules
+
+# Build output: the bundle is attached to releases, not committed
+main.js
+*.map
+
+# Obsidian plugin data
+data.json

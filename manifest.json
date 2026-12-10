@@ -1,0 +1,9 @@
+{
+	"id": "quick-filters",
+	"name": "Bases Quick Filters",
+	"version": "0.1.0",
+	"minAppVersion": "1.15.1",
+	"description": "Narrow any Bases view with named, reusable quick filters you switch on and off, without changing the base file.",
+	"author": "Renato Mendonca",
+	"isDesktopOnly": false
+}

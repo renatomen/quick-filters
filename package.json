@@ -1,0 +1,25 @@
+{
+	"name": "quick-filters",
+	"version": "0.1.0",
+	"description": "Narrow any Bases view with named, reusable quick filters, without changing the base file.",
+	"author": "Renato Mendonca",
+	"private": true,
+	"main": "main.js",
+	"type": "module",
+	"scripts": {
+		"dev": "node esbuild.config.mjs",
+		"build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
+		"lint": "eslint . --max-warnings 0"
+	},
+	"keywords": [],
+	"devDependencies": {
+		"@types/node": "^22.15.17",
+		"esbuild": "^0.28.2",
+		"eslint": "^9.39.4",
+		"eslint-plugin-obsidianmd": "^0.6.0",
+		"globals": "^17.15.0",
+		"obsidian": "^1.16.0",
+		"typescript": "^5.9.3",
+		"typescript-eslint": "^8.74.0"
+	}
+}
