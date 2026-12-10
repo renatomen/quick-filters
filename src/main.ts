@@ -8,8 +8,12 @@ export default class QuickFiltersPlugin extends Plugin {
 		this.addChild(new ViewLocator(this.app, (view) => void this.showToggles(view)));
 	}
 
-	/** Shows a toggle in the view for each quick filter the view offers, as the file of its base has them. */
+	/**
+	 * Shows a toggle in the view for each quick filter the view offers, as the file of its base has them.
+	 * Which ones are switched on is kept by the toggles alone, so a view that gets new toggles starts not narrowed.
+	 */
 	private async showToggles(view: ViewHandle): Promise<void> {
+		view.narrowBy([]);
 		const { baseFile, viewName } = view;
 		const base: unknown = baseFile ? parseYaml(await this.app.vault.cachedRead(baseFile)) : null;
 		// The place may show something else by the time the file is read; the handle is handed out again for that.
@@ -18,7 +22,9 @@ export default class QuickFiltersPlugin extends Plugin {
 		}
 		const host = view.toggleHost();
 		if (host) {
-			drawToggles(host, readOffered(base, viewName));
+			drawToggles(host, readOffered(base, viewName), (switchedOn) => {
+				view.narrowBy(switchedOn.map(({ criteria }) => criteria));
+			});
 		}
 	}
 }

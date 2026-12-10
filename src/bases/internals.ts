@@ -12,19 +12,39 @@ export interface BasesController {
 	viewName: string;
 	/** The parsed base, replaced whenever its file changes; null while there is none. */
 	query: BasesQuery | null;
-	/** The files the base's and the view's own filters let through. */
-	results: Map<TFile, unknown>;
+	/** The files the base's and the view's own filters let through, each with its entry. */
+	results: Map<TFile, BasesEntry>;
 	/** The header of the place, which holds its toolbar. */
 	viewHeaderEl: HTMLElement;
 	/** The element the view is drawn in, below the header. */
 	viewContainerEl: HTMLElement;
 	/** Tells with "view-changed" that the place shows another view, another base, or none. */
 	events: Events;
-	/** The step that applies the search box, before the notes are sorted. */
-	applySearchQuery: unknown;
+	/**
+	 * The step that applies the search box: it is given the entries of `results` and returns the ones
+	 * to show. Bases calls it each time it works out what to show, before it sorts, limits, groups
+	 * and summarises. It is a method of the class, shared by every controller.
+	 */
+	applySearchQuery: (entries: BasesEntry[], order: unknown) => BasesEntry[];
+	/** Has the place work out what to show again, shortly. */
+	requestNotifyView: () => void;
 }
+
+/** One file a base lists, with everything an expression is evaluated against. */
+export type BasesEntry = object;
 
 export interface BasesQuery {
 	/** The file of the base; a base written in a note has none. */
 	file?: TFile;
+}
+
+/** The class of a parsed base, reached as the constructor of a query. Its parser also reads criteria on their own. */
+export interface BasesQueryClass {
+	/** Parses what a base file holds. Given only `filters`, the filter it returns stands for those criteria. */
+	parse: (base: { filters: string }) => { filters: BasesFilter };
+}
+
+export interface BasesFilter {
+	/** Whether the file of an entry meets the filter. */
+	test: (entry: BasesEntry) => boolean;
 }

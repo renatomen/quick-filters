@@ -1,5 +1,7 @@
 import { Component, type App, type EventRef, type TFile } from 'obsidian';
+import { readCriteria } from './evaluator';
 import type { BasesController } from './internals';
+import { narrow, release } from './overlay';
 import { removeToggleHost, toggleHostOf } from './toolbar-host';
 
 /** A view of a base that is live in Obsidian, as the rest of the plugin sees it. */
@@ -10,6 +12,11 @@ export interface ViewHandle {
 	readonly viewName: string;
 	/** The element the toggles of the view are drawn in; null when the place cannot hold them. */
 	toggleHost(): HTMLElement | null;
+	/**
+	 * Narrows the view to the notes that meet every one of the criteria, each written in Bases'
+	 * filter language, without changing the base. With no criteria the view shows all its notes again.
+	 */
+	narrowBy(criteria: string[]): void;
 }
 
 /**
@@ -39,6 +46,7 @@ export class ViewLocator extends Component {
 				controller.events.offref(subscription);
 				this.found.delete(controller);
 				removeToggleHost(controller);
+				release(controller);
 			}
 		}
 	}
@@ -56,6 +64,10 @@ export class ViewLocator extends Component {
 					return controller.viewName;
 				},
 				toggleHost: () => toggleHostOf(controller),
+				narrowBy: (criteria) => {
+					const { query } = controller;
+					narrow(controller, query ? criteria.map((one) => readCriteria(query, one)) : []);
+				},
 			};
 			this.found.set(
 				controller,

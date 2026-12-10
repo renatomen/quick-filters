@@ -53,11 +53,11 @@ U2 verified by a second run on 2026-12-11 at `e27b1d9`: lint and unit exit 0; 25
 
 | Increment | Status | Commit | Note |
 |---|---|---|---|
-| U3.1 AE1: a view shows only "Alpha" after "Project" is switched on | in progress | `9a679d9` specification, `72ee9c2` offers read, toggle shown: see git log | still an expected failure; the reason moved on 2026-12-11 from "shows no toggle" to "does not show the expected notes": the toggle is drawn and clicked, and does nothing yet; feasibility gate and first stop condition |
+| U3.1 AE1: a view shows only "Alpha" after "Project" is switched on | done | `9a679d9` specification, `72ee9c2` offers read, `53c5deb` toggle shown, narrowing: see git log | passes on 1.15.1 since 2026-12-11 by the primary route of KTD1; expected-failure marker removed; no stop condition hit |
 | U3.2 reader returns caption and criteria of a well-formed definition | done | `12cb8d9` | `readDefinitions` in `src/definitions/reader.ts` takes the parsed base; first unit test |
 | U3.3 reader ignores an entry with no caption or no criteria | done | `ed22250` | a caption or criteria that is missing, empty, blank or not text counts as none; so does an entry that is not a map |
 | U3.4 to U3.7 confirmation, redraw, byte comparison, phone size | todo | | starts after U3.1 passes |
-| U3.8 to U3.10 alternative-route conditions | todo | | only if the alternative route of KTD1 is used |
+| U3.8 to U3.10 alternative-route conditions | not needed | | the primary route of KTD1 narrows the view; the alternative route was not tried |
 
 Later units are added to this table when they start.
 
@@ -102,6 +102,11 @@ One line each, newest last.
 - 2026-12-11: Limits of the toggle host for now. The offered quick filters are read from the base file (`cachedRead`, `parseYaml`) each time a handle is handed out, so toggles are not redrawn when the file changes while the view stays the same. Only base tabs are served. A tab that is not found at a `layout-change` waits for the next one. There is no fallback row: a place without `.bases-toolbar` gets no toggles. With two toggles at a narrow width the view name and the result count are cut short.
 - 2026-12-11: Desktop toolbar order on 1.15.1: views menu, result count (`margin-inline-end: auto`), display menu (phones only), sort, group, filter, properties, search, new item.
 - 2026-12-11: Lint leaves no way to test for an element by class: the Obsidian rule rejects `instanceof HTMLElement`, and the 1.16 typings mark `.instanceOf()` as deprecated. The locator tells an element by a method it needs (`closest`).
+- 2026-12-11: The primary route of KTD1 works on 1.15.1 (U3.1). `src/bases/overlay.ts` puts a wrapper on `controller.applySearchQuery` of the one controller, the first time its view is narrowed; the method itself belongs to the class. The wrapper keeps the entries that pass every test and hands them to the original step. A test comes from `src/bases/evaluator.ts`: `query.constructor.parse({ filters: criteria }).filters.test(entry)`. `controller.requestNotifyView()` has Bases work out the view again (it waits 50 ms). With nothing switched on the entries pass through untouched.
+- 2026-12-11: On unload, for every base tab still listed: the wrapper's tests are emptied, the wrapper is taken off if it is still the outermost (what it replaced is put back, when the controller held something of its own), and the view is worked out again. Probed by hand: unloading while narrowed brings all notes back and leaves no own `applySearchQuery` on the controller.
+- 2026-12-11: The result count in the toolbar does not follow narrowing: Bases counts before the search step (it stayed "3 results" with one note shown). R4 and U8 have to deal with this.
+- 2026-12-11: Which quick filters are on is kept by the drawn toggles only. Every hand-out of a view handle draws them again, all off, and stops narrowing, so a change of view, layout or base forgets what was on (U10 and U11 replace this). A toggle is a `button.quick-filters-toggle` with `aria-pressed`, which flips at the click, before the view has run again (U3.4 changes that).
+- 2026-12-11: Works when probed by hand, with no specification yet: switching off restores the view (U4), a note created while narrowed is judged, and the base file is the same text four seconds after a switch (U3.6). Nothing guards criteria yet: unreadable criteria leave the view empty and failing criteria throw inside Bases' own step (U12, U22).
 
 ## Open items for the owner
 

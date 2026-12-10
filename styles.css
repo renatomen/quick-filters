@@ -17,3 +17,13 @@
 	font-size: var(--font-ui-small);
 	white-space: nowrap;
 }
+
+/* A toggle that is switched on. */
+.quick-filters-toggle[aria-pressed='true'] {
+	background-color: var(--interactive-accent);
+	color: var(--text-on-accent);
+}
+
+.quick-filters-toggle[aria-pressed='true']:hover {
+	background-color: var(--interactive-accent-hover);
+}
