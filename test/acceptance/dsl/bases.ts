@@ -328,6 +328,13 @@ export const bases = {
 				});
 			},
 
+			/** The file of the base holds no filter that the view has of its own. */
+			async shouldHaveNoFilterOfItsOwn(): Promise<void> {
+				await storedView(base, view, (stored) => {
+					assert.equal(stored.filter, null, `The view "${view}" of the base "${base}" has a filter of its own`);
+				});
+			},
+
 			async shouldOffer(...offers: OfferedQuickFilter[]): Promise<void> {
 				await storedView(base, view, (stored) => {
 					assert.deepEqual(stored.offers, offers, `The view "${view}" of the base "${base}" does not offer the expected quick filters`);

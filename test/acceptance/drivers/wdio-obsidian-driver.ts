@@ -920,6 +920,27 @@ export class WdioObsidianDriver implements ObsidianDriver {
 	}
 
 	async askToSaveViewFilter(base: string, view: string, condition?: string): Promise<void> {
+		const where = await this.takeActionThatSavesFilter(base, view);
+		await answerWhatToSave(where, condition, (wanted, offered) =>
+			click(`${PART_CHOOSER} .suggestion-item:nth-child(${offered.indexOf(wanted) + 1})`, `What asks what to save of the filter of ${where} cannot be chosen from.`),
+		);
+	}
+
+	async whatToSaveAskedOfViewFilter(base: string, view: string): Promise<string[] | null> {
+		const where = await this.takeActionThatSavesFilter(base, view);
+		await browser.waitUntil(async () => (await atRest(PART_CHOOSER)) || (await captionAsked()), {
+			timeout: CONTROL_TIMEOUT_MS,
+			timeoutMsg: `Nothing asked what to save of the filter of ${where}, or for the caption to save it as.`,
+		});
+		return (await browser.$(PART_CHOOSER).isExisting()) ? savablePartsOffered() : null;
+	}
+
+	/**
+	 * Opens the actions of quick filters of a view with their button in its toolbar and takes the
+	 * one that saves the filter of the view, as a user does. Returns the view in words, for
+	 * whoever has to say what went wrong after.
+	 */
+	private async takeActionThatSavesFilter(base: string, view: string): Promise<string> {
 		const where = `the view "${view}" of the base "${base}"`;
 		await this.showView(base, view);
 		await click(ACTIONS_BUTTON, `The view "${view}" of the base "${base}" shows no button that opens the actions of quick filters.`);
@@ -930,9 +951,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 			timeoutMsg: `The button of the actions of quick filters of ${where} opened no menu.`,
 		});
 		await click(menuItem(SAVE_FILTER_ACTION), `The actions of quick filters of ${where} do not offer to save its filter.`);
-		await answerWhatToSave(where, condition, (wanted, offered) =>
-			click(`${PART_CHOOSER} .suggestion-item:nth-child(${offered.indexOf(wanted) + 1})`, `What asks what to save of the filter of ${where} cannot be chosen from.`),
-		);
+		return where;
 	}
 
 	async typeCaptionAsked(text: string): Promise<void> {
@@ -1810,6 +1829,11 @@ function savablePartsOffered(): Promise<string[]> {
 	);
 }
 
+/** Whether the caption of a quick filter is asked for: what asks is at rest, with the keyboard in the box the caption is typed in, as it opens. */
+async function captionAsked(): Promise<boolean> {
+	return (await keyboardIsOn(CAPTION_BOX)) && (await atRest(CAPTION_PROMPT));
+}
+
 /**
  * Once the action that saves the filter of a view was taken: where it is then asked what of the
  * filter to save, has `choose` choose the whole filter, or the condition written there as
@@ -1818,8 +1842,6 @@ function savablePartsOffered(): Promise<string[]> {
  * the box it is typed in.
  */
 async function answerWhatToSave(where: string, condition: string | undefined, choose: (wanted: string, offered: string[]) => Promise<void>): Promise<void> {
-	// What asks for the caption opens with the keyboard in the box the caption is typed in.
-	const captionAsked = async (): Promise<boolean> => (await keyboardIsOn(CAPTION_BOX)) && (await atRest(CAPTION_PROMPT));
 	// A filter that can be saved in part has it asked first what of it to save, in a list that comes to rest like any other.
 	await browser.waitUntil(async () => (await atRest(PART_CHOOSER)) || (await captionAsked()), {
 		timeout: CONTROL_TIMEOUT_MS,

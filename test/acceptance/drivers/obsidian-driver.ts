@@ -332,6 +332,14 @@ export interface ObsidianDriver {
 	 */
 	askToSaveViewFilter(base: string, view: string, condition?: string): Promise<void>;
 
+	/**
+	 * Asks to save the filter of a view of a base as a quick filter, as `askToSaveViewFilter` does,
+	 * as far as the first thing that is asked, and leaves that open. Returns what is offered to
+	 * save, each thing as it is written there and in the order it is listed, when it is asked what
+	 * of the filter to save; null when the caption is asked for straight away.
+	 */
+	whatToSaveAskedOfViewFilter(base: string, view: string): Promise<string[] | null>;
+
 	/** Types into the box of what asks for the caption of a quick filter, key by key. Fails when nothing asks with the keyboard in its box. */
 	typeCaptionAsked(text: string): Promise<void>;
 

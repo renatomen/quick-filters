@@ -189,6 +189,20 @@ export const quickFilters = {
 			},
 
 			/**
+			 * Asking to save the filter of the view, the way a user does, asks for the caption straight
+			 * away: it is not asked what of the filter to save, so the whole filter is all there is to
+			 * save. The question for the caption is left open, with nothing typed.
+			 */
+			async shouldOfferToSaveTheWholeFilterOnly(): Promise<void> {
+				const offered = await obsidian.whatToSaveAskedOfViewFilter(base, view);
+				assert.equal(
+					offered,
+					null,
+					`Saving the filter of the view "${view}" of the base "${base}" asks what of the filter to save, and offers ${(offered ?? []).map((part) => `"${part}"`).join(', ')}`,
+				);
+			},
+
+			/**
 			 * Saves the filter of the view as a quick filter with the caption, with the keyboard alone:
 			 * goes to the actions of quick filters in the toolbar of the view key by key, opens them,
 			 * goes to the action that saves the filter of the view, types the caption where it is asked

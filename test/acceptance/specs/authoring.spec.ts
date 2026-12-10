@@ -93,6 +93,29 @@ describe('Making a quick filter from the filter of a view', () => {
 		await bases.view('Two conditions', 'Everything').shouldShow('Alpha', 'Beta');
 	});
 
+	it('should offer the whole filter only, of a view whose filter allows any of several conditions', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta', { priority: 'high' });
+		await notes.create('Delta');
+		await bases.create('Any of', {
+			views: [{ name: 'Everything', filter: { or: ['file.hasTag("project")', 'priority == "high"'] } }],
+		});
+		await bases.view('Any of', 'Everything').shouldShow('Alpha', 'Beta');
+
+		// One of the conditions taken out of such a filter would change what the view shows: there is no saving it in part.
+		await quickFilters.inView('Any of', 'Everything').shouldOfferToSaveTheWholeFilterOnly();
+		await quickFilters.captionQuestion.type('Project or high');
+		await quickFilters.captionQuestion.save();
+
+		await quickFilters.inView('Any of', 'Everything').shouldShowAsOn('Project or high');
+		await bases.view('Any of', 'Everything').shouldGoOnShowing('Alpha', 'Beta');
+		await bases.base('Any of').shouldDefineQuickFilters({
+			caption: 'Project or high',
+			criteria: { or: ['file.hasTag("project")', 'priority == "high"'] },
+		});
+		await bases.view('Any of', 'Everything').shouldHaveNoFilterOfItsOwn();
+	});
+
 	it('should save nothing, and say why, when the filter of the view is no longer the one it was asked to save', async () => {
 		await notes.create('Alpha', { tags: ['project'], priority: 'high' });
 		await notes.create('Beta', { priority: 'high' });
