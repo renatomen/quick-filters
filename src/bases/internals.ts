@@ -88,4 +88,9 @@ export interface BasesQueryClass {
 export interface BasesFilter {
 	/** Whether the file of an entry meets the filter. */
 	test: (entry: BasesEntry) => boolean;
+	/**
+	 * Whether Bases could not read the criteria the filter stands for, or one condition among them.
+	 * Such a filter is met by no file, and says nothing else of it: `test` does not throw.
+	 */
+	hasError: () => boolean;
 }

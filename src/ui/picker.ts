@@ -1,7 +1,7 @@
 import { FuzzySuggestModal, renderResults, setIcon, type App, type FuzzyMatch } from 'obsidian';
 import type { ToggleHost } from '../bases/toolbar-host';
 import type { QuickFilterDefinition } from '../definitions/model';
-import type { Look } from './looks';
+import { canSwitch, type Look } from './looks';
 import { showActions, type ViewAction } from './menu';
 
 /** What the control of the list is called, to assistive technology and to whoever rests the pointer on it. */
@@ -13,7 +13,7 @@ const LIST_CONTROL_CLASS = 'quick-filters-list-control';
 const NO_MATCH = 'No quick filters match';
 
 /** What a row of the list says of its quick filter, beside the caption: read by whoever looks at it, and read out. */
-const STATES: Record<Look, string> = { off: 'Off', applying: 'Applying', on: 'On', disabled: 'Unavailable' };
+const STATES: Record<Look, string> = { off: 'Off', applying: 'Applying', on: 'On', disabled: 'Unavailable', invalid: 'Invalid' };
 
 /** The control of the list of a view, as it is told that its quick filters are drawn another way. */
 export interface ListControl {
@@ -28,8 +28,9 @@ export interface ListControl {
  * Draws the control of the list of a view, in place of the one the host held and in front of
  * whatever else the host holds: a button in the toolbar of the view, which opens a list of the quick filters given, the ones the view offers,
  * pinned or not. The list is searched by caption. Each of its rows says how its quick filter is
- * drawn, as `lookOf` tells it. A quick filter chosen from the list is reported, unless it is drawn
- * as disabled, and the list stays open: several can be chosen in one opening.
+ * drawn, as `lookOf` tells it, and the row of one drawn as invalid says why under its caption, as
+ * `whyInvalid` holds it by caption. A quick filter chosen from the list is reported, unless it is
+ * drawn as one that cannot be switched, and the list stays open: several can be chosen in one opening.
  *
  * Each row has a button of its own, called "Actions for" and the caption, which shows what
  * `actionsOf` gives for the quick filter in a menu. Pressing it chooses nothing, and the list
@@ -48,6 +49,7 @@ export function drawListControl(
 	lookOf: (quickFilter: QuickFilterDefinition) => Look,
 	onChoose: (quickFilter: QuickFilterDefinition) => void,
 	actionsOf: (quickFilter: QuickFilterDefinition) => ViewAction[],
+	whyInvalid: ReadonlyMap<string, string>,
 ): ListControl {
 	const held = host.controls.querySelector<HTMLElement>(`.${LIST_CONTROL_CLASS}`);
 	// The host may be in a window of its own, which has its own keyboard focus.
@@ -71,7 +73,7 @@ export function drawListControl(
 	// The list this control opened, while it is open.
 	let mine: QuickFilterList | null = null;
 	control.addEventListener('click', () => {
-		const list = new QuickFilterList(app, quickFilters, lookOf, onChoose, actionsOf);
+		const list = new QuickFilterList(app, quickFilters, lookOf, onChoose, actionsOf, whyInvalid);
 		list.setCloseCallback(() => {
 			if (openList === list) {
 				openList = null;
@@ -115,6 +117,7 @@ class QuickFilterList extends FuzzySuggestModal<QuickFilterDefinition> {
 		private readonly lookOf: (quickFilter: QuickFilterDefinition) => Look,
 		private readonly onChoose: (quickFilter: QuickFilterDefinition) => void,
 		private readonly actionsOf: (quickFilter: QuickFilterDefinition) => ViewAction[],
+		private readonly whyInvalid: ReadonlyMap<string, string>,
 	) {
 		super(app);
 		this.modalEl.addClass('quick-filters-list');
@@ -145,8 +148,9 @@ class QuickFilterList extends FuzzySuggestModal<QuickFilterDefinition> {
 	/**
 	 * Draws the row of a quick filter the way Obsidian draws a row that holds more than a name: the
 	 * caption, with the letters that match what is typed marked, and beside it, in words, how the
-	 * quick filter stands: on, off, applying, or unavailable. Words, so that it is not told by colour alone.
-	 * After the words, the button of the actions of the quick filter.
+	 * quick filter stands: on, off, applying, unavailable or invalid. Words, so that it is not told by
+	 * colour alone. Under the caption of one that is invalid, why. After the words, the button of the
+	 * actions of the quick filter.
 	 */
 	override renderSuggestion({ item, match }: FuzzyMatch<QuickFilterDefinition>, row: HTMLElement): void {
 		row.addClass('mod-complex', 'quick-filters-row');
@@ -216,6 +220,13 @@ class QuickFilterList extends FuzzySuggestModal<QuickFilterDefinition> {
 			row.toggleClass(`quick-filters-row-${other}`, other === look);
 		}
 		row.querySelector('.quick-filters-row-state')?.setText(STATES[look]);
+		const why = look === 'invalid' ? this.whyInvalid.get(quickFilter.caption) : undefined;
+		const said = row.querySelector('.suggestion-note');
+		if (why === undefined) {
+			said?.remove();
+		} else if (!said) {
+			row.querySelector('.suggestion-content')?.createDiv({ cls: 'suggestion-note', text: why });
+		}
 	}
 
 	/**
@@ -228,7 +239,7 @@ class QuickFilterList extends FuzzySuggestModal<QuickFilterDefinition> {
 	}
 
 	override onChooseItem(quickFilter: QuickFilterDefinition): void {
-		if (this.lookOf(quickFilter) !== 'disabled') {
+		if (canSwitch(this.lookOf(quickFilter))) {
 			this.onChoose(quickFilter);
 		}
 	}

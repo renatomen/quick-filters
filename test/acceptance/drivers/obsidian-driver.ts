@@ -566,6 +566,13 @@ export interface ObsidianDriver {
 	quickFilterListedAs(caption: string): Promise<ToggleDrawing>;
 
 	/**
+	 * Why the list of quick filters that is open says a quick filter it holds is invalid: the words it
+	 * shows under the caption, when it says beside the caption that the quick filter is invalid. Null
+	 * when it says something else of it. Fails when the list does not hold the quick filter.
+	 */
+	whyListedAsInvalid(caption: string): Promise<string | null>;
+
+	/**
 	 * Dismisses the menu of the actions of quick filters and whatever asks something over the
 	 * window, with the key that dismisses them, until none is open; presses nothing when none is.
 	 */

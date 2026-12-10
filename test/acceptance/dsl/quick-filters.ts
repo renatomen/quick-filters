@@ -759,6 +759,20 @@ export const quickFilters = {
 			},
 
 			/**
+			 * The list of quick filters, which is open, says of the quick filter that it is invalid, and
+			 * says why in words under its caption.
+			 */
+			async shouldListAsInvalid(caption: string): Promise<void> {
+				await eventually(async () => {
+					const why = await obsidian.whyListedAsInvalid(caption);
+					assert.ok(
+						why !== null && why !== '',
+						`The list of quick filters of the view "${view}" of the base "${base}" does not list the quick filter "${caption}" as invalid, with why`,
+					);
+				});
+			},
+
+			/**
 			 * The control that opens the list of quick filters shows that the keyboard is on it: it has
 			 * the keyboard, and shows it as Obsidian does for what a key pressed now would go to.
 			 */
@@ -983,6 +997,27 @@ export const quickFilters = {
 						described,
 						said,
 						`The toggle of the quick filter "${caption}" in the view "${view}" of the base "${base}" does not say of itself what the view says`,
+					);
+				});
+			},
+
+			/**
+			 * The toggle of the quick filter is drawn as one that cannot be switched, and not as on or as
+			 * applying, and says of itself, to a user who cannot see where it stands, that its quick filter
+			 * is invalid.
+			 */
+			async shouldShowAsInvalid(caption: string): Promise<void> {
+				await eventually(async () => {
+					const of = `The view "${view}" of the base "${base}"`;
+					assert.deepEqual(
+						await obsidian.quickFilterDrawnIn(base, view, caption),
+						{ on: false, applying: false, disabled: true },
+						`${of} does not show the quick filter "${caption}" as one that cannot be switched, and nothing else`,
+					);
+					const described = await obsidian.whatToggleSaysOfItself(base, view, caption);
+					assert.ok(
+						described !== null && /\binvalid\b/i.test(described),
+						`${of} does not show the quick filter "${caption}" as invalid; its toggle says ${described === null ? 'nothing' : `"${described}"`} of itself`,
 					);
 				});
 			},

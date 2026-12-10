@@ -9,8 +9,15 @@ import type { ViewState } from '../bases/capability';
  * - `on`: it is switched on, and the view was seen to draw its notes narrowed by it.
  * - `disabled`: it cannot be switched, because quick filters are unavailable in the view. Nothing
  *   is drawn as on then, whatever is remembered as switched on.
+ * - `invalid`: it cannot be switched, because Bases cannot understand its criteria. It is never
+ *   drawn as on, whatever is remembered as switched on.
  */
-export type Look = 'off' | 'applying' | 'on' | 'disabled';
+export type Look = 'off' | 'applying' | 'on' | 'disabled' | 'invalid';
+
+/** Whether a quick filter drawn so can be switched on or off by the user. */
+export function canSwitch(look: Look): boolean {
+	return look !== 'disabled' && look !== 'invalid';
+}
 
 /**
  * How each quick filter a view offers is to be drawn, by caption, given how they were drawn before,
@@ -22,15 +29,25 @@ export type Look = 'off' | 'applying' | 'on' | 'disabled';
  * - `unavailable`: every one is disabled.
  *
  * A view that was unavailable goes on drawing every one as disabled while it is pending: only
- * being seen narrowed ends that. One that is not switched on is off, unless it is disabled.
+ * being seen narrowed ends that. One of the `invalid` ones, whose criteria Bases cannot understand,
+ * is invalid unless it is disabled. One that is not switched on is off, unless it is disabled or invalid.
  */
-export function looksOf(before: ReadonlyMap<string, Look>, offered: string[], switchedOn: string[], state: ViewState): Map<string, Look> {
+export function looksOf(
+	before: ReadonlyMap<string, Look>,
+	offered: string[],
+	switchedOn: string[],
+	state: ViewState,
+	invalid: readonly string[] = [],
+): Map<string, Look> {
 	const wasDisabled = Array.from(before.values()).includes('disabled');
 	const disabled = state === 'unavailable' || (state === 'pending' && wasDisabled);
 	return new Map(
 		offered.map((caption): [string, Look] => {
 			if (disabled) {
 				return [caption, 'disabled'];
+			}
+			if (invalid.includes(caption)) {
+				return [caption, 'invalid'];
 			}
 			if (!switchedOn.includes(caption)) {
 				return [caption, 'off'];

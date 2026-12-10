@@ -560,3 +560,40 @@ describe('Switching quick filters off altogether', () => {
 		});
 	});
 });
+
+describe('A quick filter whose criteria Bases cannot understand', () => {
+	beforeEach(async () => {
+		await quickFilters.switchBackOn();
+		await vault.empty();
+		await devices.rememberNoSwitches();
+	});
+
+	// A list of quick filters that a specification left open would lie over everything the next one does.
+	afterEach(async () => {
+		await quickFilters.dismissList();
+	});
+
+	// Bases cannot read these criteria: a bracket is not closed.
+	const broken = { caption: 'Broken', criteria: 'file.hasTag("project"' };
+
+	// AE18
+	it('should be marked invalid in a view that offers it, and not be switched on there', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('Invalid', {
+			quickFilters: [broken],
+			views: [{ name: 'Everything', offers: [{ caption: 'Broken', pinned: true }] }],
+		});
+
+		await quickFilters.inView('Invalid', 'Everything').shouldShowAsInvalid('Broken');
+		await quickFilters.inView('Invalid', 'Everything').clickToggleOf('Broken');
+		await bases.view('Invalid', 'Everything').shouldGoOnShowing('Alpha', 'Beta');
+		await quickFilters.inView('Invalid', 'Everything').shouldShowAsInvalid('Broken');
+		await quickFilters.inView('Invalid', 'Everything').openList();
+		await quickFilters.inView('Invalid', 'Everything').shouldListAsInvalid('Broken');
+		await quickFilters.inView('Invalid', 'Everything').chooseFromList('Broken');
+		await bases.view('Invalid', 'Everything').shouldGoOnShowing('Alpha', 'Beta');
+		await quickFilters.inView('Invalid', 'Everything').shouldListAsInvalid('Broken');
+		await quickFilters.inView('Invalid', 'Everything').shouldNotSayTheyAreUnavailable();
+	});
+});

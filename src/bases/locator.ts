@@ -2,7 +2,7 @@ import { Component, type App, type EventRef, type TFile } from 'obsidian';
 import type { Criteria } from '../definitions/model';
 import type { Place } from '../state/place-key';
 import type { ViewState } from './capability';
-import { readCriteria } from './evaluator';
+import { readCriteria, whyInvalid } from './evaluator';
 import type { BasesController, BasesTabView } from './internals';
 import { narrow, release } from './overlay';
 import { removeToggleHost, toggleHostOf, type ToggleHost } from './toolbar-host';
@@ -28,6 +28,11 @@ export interface ViewHandle {
 	 * narrow by something else.
 	 */
 	narrowBy(criteria: Criteria[], tell?: (state: ViewState) => void): void;
+	/**
+	 * For each of the criteria, why Bases cannot understand them, in words, as the base on screen
+	 * would use them; null for criteria it can. All null while the place shows no base.
+	 */
+	whyInvalid(criteria: Criteria[]): (string | null)[];
 	/**
 	 * Whether Bases holds a change of the base, made in the place, that it has not written to the
 	 * file yet: it writes one a moment after it is made. Until then the file does not hold what the
@@ -95,6 +100,10 @@ export class ViewLocator extends Component {
 					narrow(controller, query ? criteria.map((one) => readCriteria(query, one)) : [], tell);
 				},
 				holdsUnsavedChange: () => holdsUnsavedChange(this.app, controller),
+				whyInvalid: (criteria) => {
+					const { query } = controller;
+					return criteria.map((one) => (query ? whyInvalid(query, one) : null));
+				},
 			};
 			this.found.set(controller, {
 				view,

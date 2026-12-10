@@ -1,12 +1,17 @@
 import { setIcon } from 'obsidian';
 import type { ToggleHost } from '../bases/toolbar-host';
 import type { OfferedQuickFilter } from '../definitions/model';
-import type { Look } from './looks';
+import { canSwitch, type Look } from './looks';
 
 /** What a view says, for as long as it holds, when quick filters cannot be applied in it. */
 const UNAVAILABLE = 'Quick filters are unavailable: this view cannot be narrowed, so it is showing all its notes.';
 
 const UNAVAILABLE_CLASS = 'quick-filters-unavailable';
+
+/** What a view says, for as long as it holds, of a quick filter it has a toggle for and whose criteria Bases cannot understand. */
+const invalidSaid = (caption: string, why: string): string => `"${caption}" is invalid and cannot be switched on: ${why}`;
+
+const INVALID_CLASS = 'quick-filters-invalid';
 
 /** The toggles of a view, as they are told what to show. */
 export interface Toggles {
@@ -24,19 +29,23 @@ export interface Toggles {
 	 * - `on`: as pressed.
 	 * - `disabled`: as not pressed and disabled: it stays where it is and can still be reached, and
 	 *   a click on it is not reported.
+	 * - `invalid`: as `disabled`.
 	 *
 	 * While any quick filter of the view is disabled, the view says, in words that stay, that quick
-	 * filters are unavailable in it, and every toggle is described by those words.
+	 * filters are unavailable in it, and every toggle is described by those words. For each toggle
+	 * drawn as invalid the view says, in words that stay, that its quick filter is invalid and why,
+	 * and the toggle is described by those words.
 	 */
 	show(looks: ReadonlyMap<string, Look>): void;
 }
 
 /**
  * Draws one toggle for each pinned quick filter of the ones a view offers, none shown as on, in
- * place of the toggles the host held and of what they said about quick filters being unavailable. A click on a toggle that is not disabled is
- * reported with its quick filter; what is switched on is not kept here. The toggles are told what
- * to show with what is returned, which also gives a toggle to a quick filter that is not pinned
- * while it narrows the view.
+ * place of the toggles the host held and of what they said about quick filters being unavailable
+ * or invalid. A click on a toggle that can be switched is reported with its quick filter; what is
+ * switched on is not kept here. The toggles are told what to show with what is returned, which
+ * also gives a toggle to a quick filter that is not pinned while it narrows the view. `whyInvalid`
+ * holds, by caption, why Bases cannot understand the criteria of each quick filter it cannot.
  *
  * When one of the toggles the host held had the keyboard, the toggle drawn for the quick filter of
  * the same caption has it afterwards, also when that toggle is only drawn at the first showing;
@@ -46,12 +55,14 @@ export function drawToggles(
 	host: ToggleHost,
 	quickFilters: OfferedQuickFilter[],
 	onClick: (quickFilter: OfferedQuickFilter) => void,
+	whyInvalid: ReadonlyMap<string, string>,
 ): Toggles {
 	// The caption whose toggle is to have the keyboard again, until the toggles have been shown once.
 	let keyboardFor = captionWithKeyboard(host);
 	host.toggles.empty();
 	// The line of words holds more than this: only what the toggles before these said goes.
 	host.words.querySelector(`.${UNAVAILABLE_CLASS}`)?.remove();
+	host.words.querySelectorAll(`.${INVALID_CLASS}`).forEach((said) => said.remove());
 	const toggles = new Map<OfferedQuickFilter, HTMLElement>();
 	const draw = (quickFilter: OfferedQuickFilter, before: HTMLElement | null): void => {
 		const toggle = createEl('button', {
@@ -80,6 +91,8 @@ export function drawToggles(
 		}
 	}
 	let unavailable: HTMLElement | null = null;
+	// What the view says of each toggle drawn as invalid, by caption.
+	const invalid = new Map<string, HTMLElement>();
 	return {
 		show(looks) {
 			// A quick filter that is not pinned has a toggle while it narrows the view, or is about to, and no longer.
@@ -115,14 +128,30 @@ export function drawToggles(
 				unavailable?.remove();
 				unavailable = null;
 			}
+			for (const [caption, said] of invalid) {
+				if (looks.get(caption) !== 'invalid') {
+					said.remove();
+					invalid.delete(caption);
+				}
+			}
 			for (const [{ caption }, toggle] of toggles) {
-				const look = looks.get(caption);
+				const look = looks.get(caption) ?? 'off';
 				toggle.setAttribute('aria-pressed', String(look === 'on'));
 				say(toggle, 'aria-busy', look === 'applying' && 'true');
 				// Not the `disabled` of a button, which would take the toggle out of the reach of the keyboard.
-				say(toggle, 'aria-disabled', look === 'disabled' && 'true');
-				// A disabled toggle is described by the reason the view gives: whoever gets to it is told why.
-				say(toggle, 'aria-describedby', unavailable?.id);
+				say(toggle, 'aria-disabled', !canSwitch(look) && 'true');
+				if (look === 'invalid' && !invalid.has(caption)) {
+					invalid.set(
+						caption,
+						host.words.createDiv({
+							cls: INVALID_CLASS,
+							text: invalidSaid(caption, whyInvalid.get(caption) ?? ''),
+							attr: { id: `quick-filters-invalid-${++reasonsShown}` },
+						}),
+					);
+				}
+				// A toggle that cannot be switched is described by the reason the view gives: whoever gets to it is told why.
+				say(toggle, 'aria-describedby', look === 'invalid' ? invalid.get(caption)?.id : unavailable?.id);
 			}
 		},
 	};
@@ -138,7 +167,7 @@ function captionWithKeyboard(host: ToggleHost): string | undefined {
 	return active && host.toggles.contains(active) ? captions.get(active) : undefined;
 }
 
-/** How many times a view has started saying why quick filters are unavailable in it, wherever it is on screen. */
+/** How many times a view has started saying why quick filters are unavailable in it, or why one is invalid, wherever it is on screen. */
 let reasonsShown = 0;
 
 /** Has an element say something about itself to assistive technology, or nothing when there is nothing to say. */

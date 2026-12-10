@@ -111,8 +111,9 @@
 	margin-inline-start: var(--size-4-2);
 }
 
-/* A row of a view in which quick filters are unavailable: it cannot be switched. */
-.quick-filters-row-disabled .suggestion-title {
+/* A row of a view in which quick filters are unavailable, or of a quick filter that is invalid: it cannot be switched. */
+.quick-filters-row-disabled .suggestion-title,
+.quick-filters-row-invalid .suggestion-title {
 	color: var(--text-faint);
 }
 

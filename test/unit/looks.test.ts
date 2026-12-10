@@ -56,6 +56,20 @@ describe('how the quick filters of a view are drawn', () => {
 		expect(drawn(looksOf(unavailable, ['Project', 'High'], ['Project'], 'available'))).toEqual({ Project: 'on', High: 'off' });
 	});
 
+	it('should draw one Bases cannot understand as invalid, switched on or not, however the view stands while it can be narrowed', () => {
+		for (const state of ['pending', 'available'] as const) {
+			expect(drawn(looksOf(nothingDrawnYet, ['Project', 'Broken', 'Other'], ['Project', 'Other'], state, ['Broken', 'Other']))).toEqual({
+				Project: state === 'available' ? 'on' : 'applying',
+				Broken: 'invalid',
+				Other: 'invalid',
+			});
+		}
+	});
+
+	it('should draw one Bases cannot understand as disabled, as every other, once the view is unavailable', () => {
+		expect(drawn(looksOf(nothingDrawnYet, ['Project', 'Broken'], ['Project'], 'unavailable', ['Broken']))).toEqual({ Project: 'disabled', Broken: 'disabled' });
+	});
+
 	it('should draw the quick filters the view offers and no other', () => {
 		expect(drawn(looksOf(nothingDrawnYet, ['Project'], ['Project', 'Gone'], 'available'))).toEqual({ Project: 'on' });
 	});

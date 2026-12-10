@@ -101,6 +101,9 @@ export default class QuickFiltersPlugin extends Plugin {
 		// While a quick filter is being edited in the view, the view says so, with what ends the edit.
 		drawEditing(host, offering && this.authoring.editingIn(offering));
 		const offered = readOffered(base, viewName);
+		// A quick filter whose criteria Bases cannot understand is invalid, and cannot be switched: why, by caption.
+		const reasons = view.whyInvalid(offered.map(({ criteria }) => criteria));
+		const invalid = new Map(offered.flatMap(({ caption }, at): [string, string][] => (reasons[at] ? [[caption, reasons[at]]] : [])));
 		// A switch for a quick filter the view has stopped offering is forgotten for good, and nothing is said about it.
 		this.switches.keepOnly(
 			place,
@@ -130,11 +133,12 @@ export default class QuickFiltersPlugin extends Plugin {
 				const quickFilter = offered.find((one) => one.caption === caption);
 				return offering && quickFilter ? this.authoring.actionsOfQuickFilter(offering, quickFilter) : [];
 			},
+			invalid,
 		);
 		// What can be done about the quick filters of the view as a whole, in a menu beside the control of the list.
 		drawActionsControl(host, offering ? this.authoring.actionsOfView(offering) : []);
 		// A pinned quick filter has a toggle, and one that is not pinned has one while it narrows the view.
-		const toggles = drawToggles(host, offered, flip);
+		const toggles = drawToggles(host, offered, flip, invalid);
 		const narrowBySwitchedOn = (): void => {
 			const now = view.place;
 			const switchedOn = now ? this.switches.switchedOn(now, viewName) : [];
@@ -148,6 +152,7 @@ export default class QuickFiltersPlugin extends Plugin {
 					offered.map(({ caption }) => caption),
 					captions,
 					state,
+					Array.from(invalid.keys()),
 				);
 				toggles.show(looks);
 				list.show();

@@ -1532,6 +1532,23 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		return drawing;
 	}
 
+	async whyListedAsInvalid(caption: string): Promise<string | null> {
+		// What a row says beside its caption, and under it, in words: what a user reads, and what is read out.
+		const said = await browser.execute((xpath) => {
+			const row = document.evaluate(xpath, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE).singleNodeValue as Element | null;
+			return (
+				row && {
+					state: row.querySelector<HTMLElement>('.suggestion-aux')?.innerText.trim() ?? '',
+					why: row.querySelector<HTMLElement>('.suggestion-content .suggestion-note')?.innerText.trim() ?? '',
+				}
+			);
+		}, rowOfQuickFilter(caption));
+		if (said === null) {
+			throw new Error(`No list of quick filters is open that holds the quick filter "${caption}".`);
+		}
+		return said.state.toLowerCase() === 'invalid' ? said.why : null;
+	}
+
 	async dismissQuickFilterActions(): Promise<void> {
 		const anyOpen = () => browser.execute(() => document.querySelector('body > .menu, body > .modal-container') !== null);
 		await browser.waitUntil(
