@@ -1,4 +1,4 @@
-import { Modal, Setting, type App } from 'obsidian';
+import { Modal, Setting, SuggestModal, type App } from 'obsidian';
 
 /**
  * Asks for the caption of a quick filter, in a dialog of Obsidian's own with a box to type in.
@@ -94,6 +94,58 @@ class CaptionPrompt extends Modal {
 		}
 		this.saved = this.typed;
 		this.close();
+	}
+}
+
+/**
+ * Asks which of several things is meant, each given as the words it goes by, in a list of
+ * Obsidian's own to choose from, with a box to type in that leaves the ones that hold what is
+ * typed, whatever its capitals. Answers with the place of the one chosen among those given,
+ * counted from 0, and with nothing when the list is dismissed.
+ */
+export function askWhich(app: App, placeholder: string, choices: string[]): Promise<number | null> {
+	return new Promise((answer) => new Chooser(app, placeholder, choices, answer).open());
+}
+
+class Chooser extends SuggestModal<number> {
+	private chosen: number | null = null;
+
+	constructor(
+		app: App,
+		placeholder: string,
+		private readonly choices: string[],
+		private readonly answer: (choice: number | null) => void,
+	) {
+		super(app);
+		this.modalEl.addClass('quick-filters-part-chooser');
+		this.setPlaceholder(placeholder);
+	}
+
+	override getSuggestions(typed: string): number[] {
+		const wanted = typed.trim().toLowerCase();
+		return this.choices.map((_, place) => place).filter((place) => (this.choices[place] ?? '').toLowerCase().includes(wanted));
+	}
+
+	override renderSuggestion(place: number, row: HTMLElement): void {
+		// One line for each: what does not fit is cut, by the styles.
+		row.createDiv({ cls: 'quick-filters-choice', text: this.choices[place] ?? '' });
+	}
+
+	/**
+	 * Takes the choice and closes. Obsidian's own list closes itself first and reports the choice
+	 * after, so that whoever waits for it to close would be told of no choice.
+	 */
+	override selectSuggestion(place: number): void {
+		this.chosen = place;
+		this.close();
+	}
+
+	override onChooseSuggestion(): void {
+		// The choice is taken in `selectSuggestion`.
+	}
+
+	override onClose(): void {
+		this.answer(this.chosen);
 	}
 }
 

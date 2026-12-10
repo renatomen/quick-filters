@@ -53,6 +53,20 @@ export const quickFilters = {
 		});
 	},
 
+	/**
+	 * Obsidian shows a notice, the kind that goes away by itself, which says that nothing was
+	 * saved and, in words that match, why; and it shows one notice only.
+	 */
+	async shouldSayInANoticeThatNothingWasSaved(why: RegExp): Promise<void> {
+		await eventually(async () => {
+			const notices = await obsidian.noticesShown();
+			assert.ok(
+				notices.length === 1 && /nothing was saved/i.test(notices[0] ?? '') && why.test(notices[0] ?? ''),
+				`Obsidian does not show one notice that says nothing was saved and why (${why}); it shows ${notices.length === 0 ? 'none' : notices.map((notice) => `"${notice}"`).join(', ')}`,
+			);
+		});
+	},
+
 	/** Clicks away every notice on screen, the way a user does who does not wait for it to go. */
 	async dismissNotices(): Promise<void> {
 		await obsidian.dismissNotices();
@@ -149,10 +163,20 @@ export const quickFilters = {
 			/**
 			 * Saves the filter of the view as a quick filter with the caption, the way a user does: opens
 			 * the actions of quick filters in the toolbar of the view, chooses to save the filter of the
-			 * view, types the caption where it is asked for, and saves.
+			 * view, the whole of it where it is asked what of it to save, types the caption where it is
+			 * asked for, and saves.
 			 */
 			async saveFilterAs(caption: string): Promise<void> {
 				await obsidian.saveViewFilterAsQuickFilter(base, view, caption);
+			},
+
+			/**
+			 * Saves one of the conditions the filter of the view requires as a quick filter with the
+			 * caption, the way a user does: as `saveFilterAs`, and where it is asked what of the filter
+			 * to save, chooses the condition, by the way it is written there.
+			 */
+			async saveConditionAs(condition: string, caption: string): Promise<void> {
+				await obsidian.saveViewFilterAsQuickFilter(base, view, caption, condition);
 			},
 
 			/**
@@ -172,6 +196,16 @@ export const quickFilters = {
 			 */
 			async saveFilterWithKeyboardAs(caption: string): Promise<void> {
 				await obsidian.saveViewFilterAsQuickFilterByKeyboard(base, view, caption);
+			},
+
+			/**
+			 * Saves one of the conditions the filter of the view requires as a quick filter with the
+			 * caption, with the keyboard alone: as `saveFilterWithKeyboardAs`, and where it is asked
+			 * what of the filter to save, goes to the condition with the arrow keys and takes it with
+			 * the key that confirms.
+			 */
+			async saveConditionWithKeyboardAs(condition: string, caption: string): Promise<void> {
+				await obsidian.saveViewFilterAsQuickFilterByKeyboard(base, view, caption, condition);
 			},
 
 			/** Switches the quick filter on with its toggle in the view, the way a user does. */

@@ -12,10 +12,12 @@ describe('Making a quick filter from the filter of a view', () => {
 		await devices.rememberNoSwitches();
 	});
 
-	// A list of quick filters that a specification left open would lie over everything the next one does.
+	// A list of quick filters that a specification left open would lie over everything the next one does,
+	// and a notice it left on screen would be read by the next one as its own.
 	afterEach(async () => {
 		await quickFilters.dismissSaving();
 		await quickFilters.dismissList();
+		await quickFilters.dismissNotices();
 	});
 
 	// AE13
@@ -69,6 +71,60 @@ describe('Making a quick filter from the filter of a view', () => {
 		await quickFilters.captionQuestion.save();
 		await quickFilters.inView('No caption', 'Everything').shouldShowAsOn('Project');
 		await bases.base('No caption').shouldDefineQuickFilters({ caption: 'Project', criteria: 'file.hasTag("project")' });
+	});
+
+	it('should make a quick filter from one of two conditions a view requires, and leave the other on the view', async () => {
+		await notes.create('Alpha', { tags: ['project'], priority: 'high' });
+		await notes.create('Beta', { priority: 'high' });
+		await notes.create('Delta', { tags: ['project'] });
+		await bases.create('Two conditions', {
+			views: [{ name: 'Everything', filter: { and: ['file.hasTag("project")', 'priority == "high"'] } }],
+		});
+		await bases.view('Two conditions', 'Everything').shouldShow('Alpha');
+
+		await quickFilters.inView('Two conditions', 'Everything').saveConditionAs('file.hasTag("project")', 'Project');
+
+		await quickFilters.inView('Two conditions', 'Everything').shouldShowAsOn('Project');
+		await bases.view('Two conditions', 'Everything').shouldGoOnShowing('Alpha');
+		await bases.base('Two conditions').shouldDefineQuickFilters({ caption: 'Project', criteria: 'file.hasTag("project")' });
+		await bases.view('Two conditions', 'Everything').shouldHaveAsItsOwnFilter({ and: ['priority == "high"'] });
+		// The other condition is still the view's own: without "Project", the view shows the notes of high priority, tagged or not, and no other.
+		await quickFilters.inView('Two conditions', 'Everything').switchOff('Project');
+		await bases.view('Two conditions', 'Everything').shouldShow('Alpha', 'Beta');
+	});
+
+	it('should save nothing, and say why, when the filter of the view is no longer the one it was asked to save', async () => {
+		await notes.create('Alpha', { tags: ['project'], priority: 'high' });
+		await notes.create('Beta', { priority: 'high' });
+		await bases.create('Changed underneath', { views: [{ name: 'Everything', filter: 'file.hasTag("project")' }] });
+		await bases.view('Changed underneath', 'Everything').shouldShow('Alpha');
+		await quickFilters.inView('Changed underneath', 'Everything').askToSaveFilter();
+		// While the caption is asked for, the filter of the view becomes another, as it would when the file arrives from another device.
+		await bases.base('Changed underneath').writeFile({ views: [{ name: 'Everything', filter: 'priority == "high"' }] });
+		const base = await bases.base('Changed underneath').rememberedAsItIs();
+
+		await quickFilters.captionQuestion.type('Project');
+		await quickFilters.captionQuestion.save();
+
+		await quickFilters.shouldSayInANoticeThatNothingWasSaved(/filter of this view has changed/i);
+		await base.shouldBeExactlyAsItWas();
+		await bases.view('Changed underneath', 'Everything').shouldShow('Alpha', 'Beta');
+	});
+
+	it('should make a quick filter from one of the conditions a view requires with the keyboard alone, and leave the keyboard where it was', async () => {
+		await notes.create('Alpha', { tags: ['project'], priority: 'high' });
+		await notes.create('Beta', { priority: 'high' });
+		await bases.create('Condition by keyboard', {
+			views: [{ name: 'Everything', filter: { and: ['file.hasTag("project")', 'priority == "high"'] } }],
+		});
+		await bases.view('Condition by keyboard', 'Everything').shouldShow('Alpha');
+
+		await quickFilters.inView('Condition by keyboard', 'Everything').saveConditionWithKeyboardAs('priority == "high"', 'High');
+
+		await quickFilters.inView('Condition by keyboard', 'Everything').shouldShowAsOn('High');
+		await bases.base('Condition by keyboard').shouldDefineQuickFilters({ caption: 'High', criteria: 'priority == "high"' });
+		await bases.view('Condition by keyboard', 'Everything').shouldHaveAsItsOwnFilter({ and: ['file.hasTag("project")'] });
+		await quickFilters.inView('Condition by keyboard', 'Everything').shouldShowThatTheKeyboardIsOnTheActions();
 	});
 
 	it('should make a quick filter from the filter of a view with the keyboard alone, and leave the keyboard where it was', async () => {

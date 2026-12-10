@@ -45,6 +45,37 @@ export function readViewFilter(base: unknown, viewName: string): unknown {
 	return mapOf(listAt(base, 'views').find((entry) => mapOf(entry).name === viewName)).filters;
 }
 
+/** The words a group of conditions joins them with, by the key the group lists them under. */
+const JOINED_WITH: Record<string, string> = { and: ' and ', or: ' or ', not: ' or ' };
+
+/**
+ * A filter written on one line, for whoever is to tell it from other filters: one expression as it
+ * is, with every run of blanks and line ends as one blank; a group as its conditions joined with
+ * `and` or `or`, with a group inside it in brackets, and `not` in front of the conditions of
+ * which none may be met. What is not a filter Bases writes is given as its file would write it.
+ */
+export function filterOnOneLine(filter: unknown): string {
+	return onOneLine(filter, false);
+}
+
+function onOneLine(filter: unknown, inside: boolean): string {
+	if (typeof filter === 'string') {
+		return filter.trim().replace(/\s+/g, ' ');
+	}
+	const group = mapOf(filter);
+	const [key, ...others] = Object.keys(group);
+	const conditions = key === undefined ? undefined : group[key];
+	const joinedWith = key === undefined ? undefined : JOINED_WITH[key];
+	if (others.length > 0 || joinedWith === undefined || !Array.isArray(conditions) || conditions.length === 0) {
+		return JSON.stringify(filter) ?? '';
+	}
+	// A group of one condition says what the condition says.
+	const several = conditions.length > 1;
+	const joined = (conditions as unknown[]).map((condition) => onOneLine(condition, several || key === 'not')).join(joinedWith);
+	const said = key === 'not' ? `not ${several ? `(${joined})` : joined}` : joined;
+	return inside && (several || key === 'not') ? `(${said})` : said;
+}
+
 /** A value read from a file, as a map of keys to values; empty when it is not a map. */
 function mapOf(value: unknown): Record<string, unknown> {
 	return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};

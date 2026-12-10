@@ -3,6 +3,7 @@ import { obsidian } from '../drivers';
 import type {
 	BaseDescription,
 	CriteriaVerdict,
+	Filter,
 	Layout,
 	OfferedQuickFilter,
 	QuickFilterDefinition,
@@ -317,6 +318,13 @@ export const bases = {
 						!stored.views.some((candidate) => candidate.name === view),
 						`Bases has not saved the base "${base}" without the view "${view}"`,
 					);
+				});
+			},
+
+			/** The file of the base holds this as the filter the view has of its own, as the file writes a filter. */
+			async shouldHaveAsItsOwnFilter(filter: Filter): Promise<void> {
+				await storedView(base, view, (stored) => {
+					assert.deepEqual(stored.filter, filter, `The view "${view}" of the base "${base}" does not have the expected filter of its own`);
 				});
 			},
 

@@ -108,6 +108,13 @@
 	display: none;
 }
 
+/* One thing to choose, in the list that asks what of a filter to save: a filter on one line, cut where the line ends. */
+.quick-filters-choice {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
 /* What a dialog that asks for a caption says is wrong with the caption, under the box it is typed in. */
 .quick-filters-prompt-problem {
 	padding-bottom: var(--size-4-2);

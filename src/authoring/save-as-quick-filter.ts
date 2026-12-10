@@ -1,10 +1,16 @@
 import { Notice, parseYaml, stringifyYaml, type App, type TFile } from 'obsidian';
-import { readViewFilter } from '../definitions/reader';
-import { saveFilter, type Refusal } from '../definitions/writer';
-import { askCaption } from '../ui/prompts';
+import { filterOnOneLine, readViewFilter } from '../definitions/reader';
+import { savableOf, saveFilter, type Refusal } from '../definitions/writer';
+import { askCaption, askWhich } from '../ui/prompts';
 
 /** What the action is called, in the menu of a view and on the dialog that asks for the caption. */
 export const SAVE_FILTER = 'Save filter as quick filter';
+
+/** What the whole filter of a view is called where it is asked what of the filter to save. */
+const WHOLE_FILTER = 'The whole filter';
+
+/** What the box of the list that asks what of the filter to save says while nothing is typed in it. */
+const WHAT_TO_SAVE = 'Save which part of the filter?';
 
 /** What the dialog says of a caption with nothing in it. */
 const NO_CAPTION = 'A quick filter needs a caption.';
@@ -25,8 +31,12 @@ const REFUSALS: Record<Refusal, string> = {
  * file of the base, asks for a caption, and has the file written, once. What is saved is what the
  * file holds for the view, not what the view shows, which quick filters may be narrowing.
  *
+ * A filter that requires all of several conditions can be saved whole or one condition at a time,
+ * the others staying on the view: then it is asked first which, each condition written on one
+ * line. Any other filter is saved whole, and nothing is asked but the caption.
+ *
  * Answers with the caption the file then knows the quick filter by; with nothing when nothing was
- * saved, because the dialog was dismissed, or because the base is no longer as it was read. Then
+ * saved, because what asked was dismissed, or because the base is no longer as it was read. Then
  * the file is as it was, and why is said in a notice.
  */
 export async function saveFilterAsQuickFilter(app: App, baseFile: TFile, viewName: string): Promise<string | null> {
@@ -38,11 +48,22 @@ export async function saveFilterAsQuickFilter(app: App, baseFile: TFile, viewNam
 		new Notice(REFUSALS.unreadable);
 		return null;
 	}
+	const savable = savableOf(filter);
+	let condition: number | null = null;
+	if (savable.length > 1) {
+		const choices = savable.map((part) => (part.condition === null ? WHOLE_FILTER : filterOnOneLine(part.criteria)));
+		const chosen = await askWhich(app, WHAT_TO_SAVE, choices);
+		const part = chosen === null ? undefined : savable[chosen];
+		if (!part) {
+			return null;
+		}
+		condition = part.condition;
+	}
 	const caption = await askCaption(app, SAVE_FILTER, (typed) => (typed.trim() === '' ? NO_CAPTION : null));
 	if (caption === null) {
 		return null;
 	}
-	const outcome = await saveFilter(app.vault, yaml, baseFile, { view: viewName, caption, filter });
+	const outcome = await saveFilter(app.vault, yaml, baseFile, { view: viewName, caption, filter, ...(condition === null ? {} : { condition }) });
 	if ('refused' in outcome) {
 		new Notice(REFUSALS[outcome.refused]);
 		return null;

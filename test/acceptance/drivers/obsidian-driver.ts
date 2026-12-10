@@ -92,8 +92,11 @@ export interface ViewDescription {
 	name: string;
 	/** How the view lays out its notes; as a table when nothing is said. */
 	layout?: Layout;
-	/** The view's own filter, in Bases' filter syntax; without one the view lists every file in the vault. */
-	filter?: string;
+	/**
+	 * The view's own filter; without one the view lists every file in the vault. One expression is
+	 * stored the way Bases stores a filter of one condition, a group as it is given.
+	 */
+	filter?: Filter;
 	/** The quick filters the view offers. */
 	offers?: OfferedQuickFilter[];
 	/** Whether the view counts its notes: it then shows, below them, how many they are. */
@@ -116,6 +119,8 @@ export interface StoredView {
 	layout: string;
 	/** Whether a sort order is saved for the view. */
 	sorted: boolean;
+	/** The filter the view has of its own, as the file writes it; null when it has none. */
+	filter: Filter | null;
 	offers: OfferedQuickFilter[];
 }
 
@@ -313,17 +318,19 @@ export interface ObsidianDriver {
 	 * Saves the filter of a view of a base as a quick filter, the way a user does: opens the actions
 	 * of quick filters with their button in the toolbar of the view, chooses to save the filter of the
 	 * view, types the caption where it is asked for, and presses the button that saves. Returns once
-	 * what asked for the caption has gone.
+	 * what asked for the caption has gone. What of the filter is saved is chosen as `askToSaveViewFilter` chooses it.
 	 */
-	saveViewFilterAsQuickFilter(base: string, view: string, caption: string): Promise<void>;
+	saveViewFilterAsQuickFilter(base: string, view: string, caption: string, condition?: string): Promise<void>;
 
 	/**
 	 * Asks to save the filter of a view of a base as a quick filter, the way a user does, as far as
 	 * the question for the caption: opens the actions of quick filters with their button in the
-	 * toolbar of the view and chooses to save the filter of the view. Returns once the caption is
-	 * asked for, with the keyboard in the box it is typed in.
+	 * toolbar of the view and chooses to save the filter of the view. Where it is then asked what of
+	 * the filter to save, chooses the whole filter, or the condition written there as `condition`
+	 * when one is given; fails when a condition is given and that is not asked. Returns once the
+	 * caption is asked for, with the keyboard in the box it is typed in.
 	 */
-	askToSaveViewFilter(base: string, view: string): Promise<void>;
+	askToSaveViewFilter(base: string, view: string, condition?: string): Promise<void>;
 
 	/** Types into the box of what asks for the caption of a quick filter, key by key. Fails when nothing asks with the keyboard in its box. */
 	typeCaptionAsked(text: string): Promise<void>;
@@ -343,7 +350,7 @@ export interface ObsidianDriver {
 	 * action that saves the filter of the view and takes it, types the caption where it is asked
 	 * for, and presses the key that confirms. Returns once what asked for the caption has gone.
 	 */
-	saveViewFilterAsQuickFilterByKeyboard(base: string, view: string, caption: string): Promise<void>;
+	saveViewFilterAsQuickFilterByKeyboard(base: string, view: string, caption: string, condition?: string): Promise<void>;
 
 	/** Whether the button of the actions of quick filters of a view of a base has the keyboard and shows that it has. */
 	keyboardShownOnQuickFilterActions(base: string, view: string): Promise<boolean>;

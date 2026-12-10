@@ -1,8 +1,104 @@
 import { describe, expect, it } from 'vitest';
-import { withFilterSaved } from '../../src/definitions/writer';
+import { savableOf, withFilterSaved } from '../../src/definitions/writer';
 
 const tagged = 'file.hasTag("project")';
 const high = 'priority == "high"';
+
+describe('what of the filter of a view can be saved as a quick filter', () => {
+	it('should be the whole filter, and each condition of a filter that requires all of several', () => {
+		expect(savableOf({ and: [tagged, high] })).toEqual([
+			{ condition: null, criteria: { and: [tagged, high] } },
+			{ condition: 0, criteria: tagged },
+			{ condition: 1, criteria: high },
+		]);
+		expect(savableOf({ and: [tagged, { or: [high, 'status == "open"'] }] })).toEqual([
+			{ condition: null, criteria: { and: [tagged, { or: [high, 'status == "open"'] }] } },
+			{ condition: 0, criteria: tagged },
+			{ condition: 1, criteria: { or: [high, 'status == "open"'] } },
+		]);
+	});
+
+	it('should be the whole filter only when it does not require all of several conditions', () => {
+		expect(savableOf(tagged)).toEqual([{ condition: null, criteria: tagged }]);
+		expect(savableOf({ and: [tagged] })).toEqual([{ condition: null, criteria: tagged }]);
+		expect(savableOf({ or: [tagged, high] })).toEqual([{ condition: null, criteria: { or: [tagged, high] } }]);
+		expect(savableOf({ not: [tagged, high] })).toEqual([{ condition: null, criteria: { not: [tagged, high] } }]);
+		// A group that says more than that all are required is not taken apart.
+		expect(savableOf({ and: [tagged, high], or: [tagged] })).toEqual([{ condition: null, criteria: { and: [tagged, high], or: [tagged] } }]);
+	});
+
+	it('should leave out a condition that asks nothing, and the choice with it when one condition is left', () => {
+		expect(savableOf({ and: [tagged, '', high] })).toEqual([
+			{ condition: null, criteria: { and: [tagged, '', high] } },
+			{ condition: 0, criteria: tagged },
+			{ condition: 2, criteria: high },
+		]);
+		expect(savableOf({ and: [tagged, '  '] })).toEqual([{ condition: null, criteria: { and: [tagged, '  '] } }]);
+	});
+
+	it('should be nothing for a view with no filter that asks anything', () => {
+		expect(savableOf(undefined)).toEqual([]);
+		expect(savableOf(null)).toEqual([]);
+		expect(savableOf('  ')).toEqual([]);
+		expect(savableOf({ and: [] })).toEqual([]);
+		expect(savableOf(['not a filter'])).toEqual([]);
+	});
+});
+
+describe('saving one of the conditions a view requires as a quick filter', () => {
+	const base = {
+		views: [{ type: 'table', name: 'Everything', filters: { and: [tagged, high, 'status == "open"'] }, limit: 5 }],
+	};
+
+	it('should define the quick filter with that condition, and leave the other conditions on the view, where its filter was', () => {
+		const saved = withFilterSaved(base, { view: 'Everything', caption: 'High', filter: { and: [tagged, high, 'status == "open"'] }, condition: 1 });
+
+		expect(saved).toEqual({
+			caption: 'High',
+			base: {
+				quickFilters: [{ caption: 'High', criteria: high }],
+				views: [{ type: 'table', name: 'Everything', filters: { and: [tagged, 'status == "open"'] }, limit: 5, quickFilters: [{ caption: 'High', pinned: true }] }],
+			},
+		});
+		expect(Object.keys((saved as { base: { views: object[] } }).base.views[0] ?? {})).toEqual(['type', 'name', 'filters', 'limit', 'quickFilters']);
+	});
+
+	it('should leave a filter that requires all of the one condition left, as Bases writes a filter of one condition', () => {
+		const two = { views: [{ type: 'table', name: 'Everything', filters: { and: [tagged, high] } }] };
+
+		const saved = withFilterSaved(two, { view: 'Everything', caption: 'Project', filter: { and: [tagged, high] }, condition: 0 });
+
+		expect(saved).toMatchObject({ base: { quickFilters: [{ caption: 'Project', criteria: tagged }], views: [{ filters: { and: [high] } }] } });
+	});
+
+	it('should refuse when the filter of the view is no longer the one the condition was chosen from', () => {
+		const request = { view: 'Everything', caption: 'High', condition: 1 };
+
+		expect(withFilterSaved(base, { ...request, filter: { and: [tagged, high] } })).toEqual({ refused: 'filter-changed' });
+		expect(withFilterSaved(base, { ...request, filter: { and: [high, tagged, 'status == "open"'] } })).toEqual({ refused: 'filter-changed' });
+	});
+
+	it('should refuse a condition the filter does not have, or that asks nothing', () => {
+		const filter = { and: [tagged, high, 'status == "open"'] };
+		const blank = { views: [{ type: 'table', name: 'Everything', filters: { and: [tagged, ''] } }] };
+
+		expect(withFilterSaved(base, { view: 'Everything', caption: 'High', filter, condition: 3 })).toEqual({ refused: 'filter-changed' });
+		expect(withFilterSaved(base, { view: 'Everything', caption: 'High', filter, condition: -1 })).toEqual({ refused: 'filter-changed' });
+		expect(withFilterSaved(blank, { view: 'Everything', caption: 'High', filter: { and: [tagged, ''] }, condition: 1 })).toEqual({ refused: 'filter-changed' });
+		// A filter that does not require all of several conditions has no condition to save on its own.
+		expect(
+			withFilterSaved({ views: [{ type: 'table', name: 'Everything', filters: { or: [tagged, high] } }] }, { view: 'Everything', caption: 'High', filter: { or: [tagged, high] }, condition: 0 }),
+		).toEqual({ refused: 'filter-changed' });
+	});
+
+	it('should leave what it was given as it was', () => {
+		const before = structuredClone(base);
+
+		withFilterSaved(base, { view: 'Everything', caption: 'High', filter: { and: [tagged, high, 'status == "open"'] }, condition: 1 });
+
+		expect(base).toEqual(before);
+	});
+});
 
 describe('saving the filter of a view as a quick filter', () => {
 	it('should define the quick filter with what the filter held, have the view offer it pinned, and take the filter out of the view', () => {

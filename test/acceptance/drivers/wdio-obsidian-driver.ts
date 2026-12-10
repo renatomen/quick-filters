@@ -7,6 +7,7 @@ import { obsidianPage } from 'wdio-obsidian-service';
 import type {
 	BaseDescription,
 	CriteriaJudgement,
+	Filter,
 	Layout,
 	LiveView,
 	NoteMode,
@@ -52,14 +53,14 @@ interface BaseFile {
 	quickFilters?: QuickFilterDefinition[];
 	formulas?: Record<string, string>;
 	/** The base's own filter, which every view of it is held to. */
-	filters?: { and: string[] };
+	filters?: Filter;
 	views?: BaseFileView[];
 }
 
 interface BaseFileView {
 	type: string;
 	name: string;
-	filters?: { and: string[] };
+	filters?: Filter;
 	sort?: unknown[];
 	groupBy?: { property: string; direction: 'ASC' | 'DESC' };
 	limit?: number;
@@ -893,6 +894,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 				name: view.name,
 				layout: view.type,
 				sorted: (view.sort ?? []).length > 0,
+				filter: view.filters ?? null,
 				offers: (view.quickFilters ?? []).map(({ caption, pinned }) => ({ caption, pinned })),
 			})),
 		};
@@ -907,8 +909,8 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		}
 	}
 
-	async saveViewFilterAsQuickFilter(base: string, view: string, caption: string): Promise<void> {
-		await this.askToSaveViewFilter(base, view);
+	async saveViewFilterAsQuickFilter(base: string, view: string, caption: string, condition?: string): Promise<void> {
+		await this.askToSaveViewFilter(base, view, condition);
 		await this.typeCaptionAsked(caption);
 		await this.saveCaptionAsked();
 		await browser.waitUntil(async () => !(await browser.$(CAPTION_PROMPT).isExisting()), {
@@ -917,7 +919,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		});
 	}
 
-	async askToSaveViewFilter(base: string, view: string): Promise<void> {
+	async askToSaveViewFilter(base: string, view: string, condition?: string): Promise<void> {
 		const where = `the view "${view}" of the base "${base}"`;
 		await this.showView(base, view);
 		await click(ACTIONS_BUTTON, `The view "${view}" of the base "${base}" shows no button that opens the actions of quick filters.`);
@@ -928,11 +930,9 @@ export class WdioObsidianDriver implements ObsidianDriver {
 			timeoutMsg: `The button of the actions of quick filters of ${where} opened no menu.`,
 		});
 		await click(menuItem(SAVE_FILTER_ACTION), `The actions of quick filters of ${where} do not offer to save its filter.`);
-		// What asks for the caption opens with the keyboard in the box the caption is typed in.
-		await browser.waitUntil(async () => (await keyboardIsOn(CAPTION_BOX)) && (await atRest(CAPTION_PROMPT)), {
-			timeout: CONTROL_TIMEOUT_MS,
-			timeoutMsg: `Nothing asked for the caption of the quick filter to save the filter of ${where} as.`,
-		});
+		await answerWhatToSave(where, condition, (wanted, offered) =>
+			click(`${PART_CHOOSER} .suggestion-item:nth-child(${offered.indexOf(wanted) + 1})`, `What asks what to save of the filter of ${where} cannot be chosen from.`),
+		);
 	}
 
 	async typeCaptionAsked(text: string): Promise<void> {
@@ -965,7 +965,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		);
 	}
 
-	async saveViewFilterAsQuickFilterByKeyboard(base: string, view: string, caption: string): Promise<void> {
+	async saveViewFilterAsQuickFilterByKeyboard(base: string, view: string, caption: string, condition?: string): Promise<void> {
 		const where = `the view "${view}" of the base "${base}"`;
 		await this.showView(base, view);
 		if (!(await this.goBackThroughToolbarByKeyboard(base, () => keyboardIsOn(ACTIONS_BUTTON)))) {
@@ -991,9 +991,21 @@ export class WdioObsidianDriver implements ObsidianDriver {
 			throw new Error(`The action that saves the filter of ${where} was not reached with the keyboard in the menu of the actions of quick filters.`);
 		}
 		await browser.keys(ENTER_KEY);
-		await browser.waitUntil(async () => (await keyboardIsOn(CAPTION_BOX)) && (await atRest(CAPTION_PROMPT)), {
-			timeout: CONTROL_TIMEOUT_MS,
-			timeoutMsg: `Nothing asked for the caption of the quick filter to save the filter of ${where} as.`,
+		await answerWhatToSave(where, condition, async (wanted) => {
+			// A list of Obsidian to choose from has one of its rows picked out, the first to begin with, and the arrow keys move that.
+			const rowPickedOut = (): Promise<boolean> =>
+				browser.execute(
+					(selector, text) => document.querySelector<HTMLElement>(selector)?.innerText.trim() === text,
+					`${PART_CHOOSER} .suggestion-item.is-selected`,
+					wanted,
+				);
+			for (let presses = 0; presses < MOST_KEY_PRESSES && !(await rowPickedOut()); presses++) {
+				await browser.keys(DOWN_KEY);
+			}
+			if (!(await rowPickedOut())) {
+				throw new Error(`"${wanted}" was not reached with the keyboard where it is asked what to save of the filter of ${where}.`);
+			}
+			await browser.keys(ENTER_KEY);
 		});
 		for (const key of caption) {
 			await browser.keys(key);
@@ -1787,6 +1799,51 @@ const ACTIONS_MENU = 'body > .menu';
 /** What the action that saves the filter of a view is called in the actions of quick filters. */
 const SAVE_FILTER_ACTION = 'Save filter as quick filter';
 
+/** What asks what of the filter of a view to save, open over the window: one of Obsidian's own lists to choose from, which the plugin marks as its own. */
+const PART_CHOOSER = '.prompt.quick-filters-part-chooser';
+
+/** What the list that asks what of a filter to save offers right now, each thing as it is written there, in the order of the list. */
+function savablePartsOffered(): Promise<string[]> {
+	return browser.execute(
+		(rows) => Array.from(document.querySelectorAll<HTMLElement>(rows)).map((row) => row.innerText.trim()),
+		`${PART_CHOOSER} .suggestion-item`,
+	);
+}
+
+/**
+ * Once the action that saves the filter of a view was taken: where it is then asked what of the
+ * filter to save, has `choose` choose the whole filter, or the condition written there as
+ * `condition` when one is given, out of what is offered; fails when a condition is given and
+ * that is not asked, or not offered. Returns once the caption is asked for, with the keyboard in
+ * the box it is typed in.
+ */
+async function answerWhatToSave(where: string, condition: string | undefined, choose: (wanted: string, offered: string[]) => Promise<void>): Promise<void> {
+	// What asks for the caption opens with the keyboard in the box the caption is typed in.
+	const captionAsked = async (): Promise<boolean> => (await keyboardIsOn(CAPTION_BOX)) && (await atRest(CAPTION_PROMPT));
+	// A filter that can be saved in part has it asked first what of it to save, in a list that comes to rest like any other.
+	await browser.waitUntil(async () => (await atRest(PART_CHOOSER)) || (await captionAsked()), {
+		timeout: CONTROL_TIMEOUT_MS,
+		timeoutMsg: `Nothing asked what to save of the filter of ${where}, or for the caption to save it as.`,
+	});
+	if (await browser.$(PART_CHOOSER).isExisting()) {
+		const wanted = condition ?? WHOLE_FILTER;
+		const offered = await savablePartsOffered();
+		if (!offered.includes(wanted)) {
+			throw new Error(`Saving the filter of ${where} does not offer to save "${wanted}"; it offers ${offered.map((part) => `"${part}"`).join(', ')}.`);
+		}
+		await choose(wanted, offered);
+	} else if (condition !== undefined) {
+		throw new Error(`Saving the filter of ${where} did not ask what of the filter to save.`);
+	}
+	await browser.waitUntil(captionAsked, {
+		timeout: CONTROL_TIMEOUT_MS,
+		timeoutMsg: `Nothing asked for the caption of the quick filter to save the filter of ${where} as.`,
+	});
+}
+
+/** What the whole filter of a view is called where it is asked what of the filter to save. */
+const WHOLE_FILTER = 'The whole filter';
+
 /** What asks for the caption of a quick filter, open over the window: one of Obsidian's own dialogs, which the plugin marks as its own. */
 const CAPTION_PROMPT = '.modal.quick-filters-caption-prompt';
 
@@ -1982,7 +2039,7 @@ function baseFileOf(base: BaseDescription): BaseFile {
 		views: base.views.map(({ name, layout, filter, offers, countsNotes, groupedBy, limit }) => ({
 			type: layout ?? 'table',
 			name,
-			...(filter ? { filters: { and: [filter] } } : {}),
+			...(filter ? { filters: typeof filter === 'string' ? { and: [filter] } : filter } : {}),
 			...(limit ? { limit } : {}),
 			...(groupedBy ? { groupBy: { property: groupedBy, direction: 'ASC' as const } } : {}),
 			// Every note has a name, so the number of names that are filled in is the number of notes.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readDefinitions, readOffered, readViewFilter } from '../../src/definitions/reader';
+import { filterOnOneLine, readDefinitions, readOffered, readViewFilter } from '../../src/definitions/reader';
 
 describe('reading the quick filters a base defines', () => {
 	it('should return the caption and criteria of a well-formed definition', () => {
@@ -129,5 +129,30 @@ describe('reading the filter a view of a base has of its own', () => {
 		expect(readViewFilter(base, 'Plain')).toBeUndefined();
 		expect(readViewFilter(base, 'No such view')).toBeUndefined();
 		expect(readViewFilter(null, 'Projects')).toBeUndefined();
+	});
+});
+
+describe('writing a filter on one line, for whoever is to choose between filters', () => {
+	it('should give one expression as it is, without the blanks around it and with any run of blanks or lines as one blank', () => {
+		expect(filterOnOneLine('file.hasTag("project")')).toBe('file.hasTag("project")');
+		expect(filterOnOneLine('  priority ==\n\t"high"  ')).toBe('priority == "high"');
+	});
+
+	it('should join the conditions of a group with the word of the group, and put a group inside a group in brackets', () => {
+		expect(filterOnOneLine({ and: ['a', 'b'] })).toBe('a and b');
+		expect(filterOnOneLine({ or: ['a', 'b', 'c'] })).toBe('a or b or c');
+		expect(filterOnOneLine({ and: ['a', { or: ['b', 'c'] }] })).toBe('a and (b or c)');
+		expect(filterOnOneLine({ or: [{ and: ['a', 'b'] }] })).toBe('a and b');
+	});
+
+	it('should say of a group that none of its conditions may be met', () => {
+		expect(filterOnOneLine({ not: ['a'] })).toBe('not a');
+		expect(filterOnOneLine({ not: ['a', 'b'] })).toBe('not (a or b)');
+		expect(filterOnOneLine({ and: ['a', { not: ['b'] }] })).toBe('a and (not b)');
+	});
+
+	it('should write what it cannot read as a filter the way its file would, on one line', () => {
+		expect(filterOnOneLine({ and: ['a', 7] })).toBe('a and 7');
+		expect(filterOnOneLine({ and: ['a'], or: ['b', 'c'] })).toBe('{"and":["a"],"or":["b","c"]}');
 	});
 });

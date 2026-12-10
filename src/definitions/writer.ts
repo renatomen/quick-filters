@@ -47,6 +47,8 @@ export interface SaveRequest {
 	caption: string;
 	/** The filter of the view as whoever asks to save it saw it, as the file held it then. This is saved, or nothing is. */
 	filter: unknown;
+	/** Which of the conditions that filter requires is saved, counted from 0, as `savableOf` numbers them. Without one, the whole filter. */
+	condition?: number;
 }
 
 /** A base as it is to be written, and the caption its file then knows the saved quick filter by. */
@@ -61,7 +63,7 @@ export interface Saved {
  * - `no-caption`: the caption has nothing in it.
  * - `view-gone`: the base has no view of that name.
  * - `no-filter`: the view has no filter of its own that asks anything of a note.
- * - `filter-changed`: the filter of the view is not the one that was to be saved.
+ * - `filter-changed`: the filter of the view is not the one that was to be saved, or has no such condition to save.
  * - `caption-taken`: the base already defines a quick filter with that caption, whatever its capitals.
  * - `not-a-list`: where the base keeps its quick filters, or the view its choices, there is something else than a list.
  * - `unreadable`: what the file holds cannot be read as a base at all.
@@ -69,10 +71,11 @@ export interface Saved {
 export type Refusal = 'no-caption' | 'view-gone' | 'no-filter' | 'filter-changed' | 'caption-taken' | 'not-a-list' | 'unreadable';
 
 /**
- * A base with the filter of one of its views saved as a quick filter: the base defines the quick
- * filter, with what the filter of the view held as its criteria; the view offers it, pinned; and
- * the view no longer has that filter of its own. Everything else is as it was given, in the order
- * it was given. What was given is not changed.
+ * A base with the filter of one of its views saved as a quick filter, or one of the conditions
+ * that filter requires: the base defines the quick filter, with what was saved as its criteria;
+ * the view offers it, pinned; and the view no longer has of its own what was saved: no filter, or
+ * a filter that requires the conditions that are left. Everything else is as it was given, in the
+ * order it was given. What was given is not changed.
  */
 export function withFilterSaved(base: unknown, request: SaveRequest): Saved | { refused: Refusal } {
 	const caption = request.caption.trim();
@@ -86,13 +89,19 @@ export function withFilterSaved(base: unknown, request: SaveRequest): Saved | { 
 	if (!file || !view) {
 		return { refused: 'view-gone' };
 	}
-	const criteria = criteriaOf(view.filters);
-	if (criteria === undefined) {
+	if (criteriaOf(view.filters) === undefined) {
 		return { refused: 'no-filter' };
 	}
 	if (!same(view.filters, request.filter)) {
 		return { refused: 'filter-changed' };
 	}
+	const saved = savableOf(view.filters).find(({ condition }) => condition === (request.condition ?? null));
+	if (!saved) {
+		return { refused: 'filter-changed' };
+	}
+	const { condition, criteria } = saved;
+	// What the view keeps of its own: nothing, or a filter that requires the conditions that were not saved.
+	const kept = condition === null ? [] : [{ and: (requiredBy(view.filters) ?? []).filter((_, at) => at !== condition) }];
 	// A place that is there with nothing in it is an empty list.
 	const definitions = file.quickFilters == null ? [] : listOf(file.quickFilters);
 	const choices = view.quickFilters == null ? [] : listOf(view.quickFilters);
@@ -102,8 +111,8 @@ export function withFilterSaved(base: unknown, request: SaveRequest): Saved | { 
 	if (definitions.some((definition) => sameCaption(mapOf(definition)?.caption, caption))) {
 		return { refused: 'caption-taken' };
 	}
-	// The view keeps every key it had but its filter, in the order it had them. Its choices stay where they were, or come last.
-	const { filters: _saved, ...rest } = view;
+	// The view keeps every key it had, in the order it had them, with what is left of its filter where its filter was. Its choices stay where they were, or come last.
+	const rest = Object.fromEntries(Object.entries(view).flatMap(([key, value]) => (key === 'filters' ? kept.map((filter) => [key, filter]) : [[key, value]])));
 	const chosen = choices.findIndex((choice) => sameCaption(mapOf(choice)?.caption, caption));
 	const choice = { ...mapOf(choices[chosen]), caption, pinned: true };
 	const viewSaved = { ...rest, quickFilters: chosen < 0 ? [...choices, choice] : choices.map((other, at) => (at === chosen ? choice : other)) };
@@ -117,6 +126,39 @@ export function withFilterSaved(base: unknown, request: SaveRequest): Saved | { 
 			views: views.map((other, at) => (at === position ? viewSaved : other)),
 		},
 	};
+}
+
+/** Something of the filter of a view that can be saved as a quick filter. */
+export interface Savable {
+	/** Which of the conditions the filter requires this is, counted from 0 among all it lists; null for the whole filter. */
+	condition: number | null;
+	/** What it holds, as the criteria of a quick filter. */
+	criteria: Criteria;
+}
+
+/**
+ * What of the filter of a view can be saved as a quick filter: the whole filter first, and, when
+ * the filter requires all of several conditions and says nothing else, each of those conditions.
+ * A filter that allows any of its conditions, or none, is not taken apart: one of its conditions
+ * taken out would change what the view shows. Nothing for a filter that holds no condition at all.
+ */
+export function savableOf(filter: unknown): Savable[] {
+	const whole = criteriaOf(filter);
+	if (whole === undefined) {
+		return [];
+	}
+	const conditions = (requiredBy(filter) ?? []).flatMap((condition, at) => {
+		const criteria = criteriaOf(condition);
+		return criteria === undefined ? [] : [{ condition: at, criteria }];
+	});
+	return [{ condition: null, criteria: whole }, ...(conditions.length > 1 ? conditions : [])];
+}
+
+/** The conditions a filter requires all of, when that is all it says: the list of a group that has `and` and no other key. */
+function requiredBy(filter: unknown): unknown[] | undefined {
+	const group = mapOf(filter);
+	const keys = Object.keys(group ?? {});
+	return group && keys.length === 1 && keys[0] === 'and' ? listOf(group.and) : undefined;
 }
 
 /**
@@ -133,7 +175,7 @@ export function criteriaOf(filter: unknown): Criteria | undefined {
 		return undefined;
 	}
 	const keys = Object.keys(group);
-	const required = keys.length === 1 && keys[0] === 'and' ? listOf(group.and) : undefined;
+	const required = requiredBy(group);
 	if (required?.length === 1) {
 		return criteriaOf(required[0]);
 	}
