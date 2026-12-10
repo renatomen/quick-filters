@@ -1004,9 +1004,9 @@ export const quickFilters = {
 			/**
 			 * The toggle of the quick filter is drawn as one that cannot be switched, and not as on or as
 			 * applying, and says of itself, to a user who cannot see where it stands, that its quick filter
-			 * is invalid.
+			 * is invalid, and, when asked for, words that match `saying`.
 			 */
-			async shouldShowAsInvalid(caption: string): Promise<void> {
+			async shouldShowAsInvalid(caption: string, { saying }: { saying?: RegExp } = {}): Promise<void> {
 				await eventually(async () => {
 					const of = `The view "${view}" of the base "${base}"`;
 					assert.deepEqual(
@@ -1018,6 +1018,10 @@ export const quickFilters = {
 					assert.ok(
 						described !== null && /\binvalid\b/i.test(described),
 						`${of} does not show the quick filter "${caption}" as invalid; its toggle says ${described === null ? 'nothing' : `"${described}"`} of itself`,
+					);
+					assert.ok(
+						saying === undefined || saying.test(described),
+						`${of} does not say of the quick filter "${caption}" what was expected; its toggle says "${described}" of itself`,
 					);
 				});
 			},

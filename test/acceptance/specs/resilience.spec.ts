@@ -596,4 +596,18 @@ describe('A quick filter whose criteria Bases cannot understand', () => {
 		await quickFilters.inView('Invalid', 'Everything').shouldListAsInvalid('Broken');
 		await quickFilters.inView('Invalid', 'Everything').shouldNotSayTheyAreUnavailable();
 	});
+
+	it('should be marked invalid, with what Bases says of its criteria, when they call a function Bases does not have', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('Unknown function', {
+			quickFilters: [{ caption: 'Broken', criteria: 'file.noSuchFunction()' }],
+			views: [{ name: 'Everything', offers: [{ caption: 'Broken', pinned: true }] }],
+		});
+
+		await quickFilters.inView('Unknown function', 'Everything').shouldShowAsInvalid('Broken', { saying: /noSuchFunction/ });
+		await quickFilters.inView('Unknown function', 'Everything').clickToggleOf('Broken');
+		await bases.view('Unknown function', 'Everything').shouldGoOnShowing('Alpha', 'Beta');
+		await quickFilters.inView('Unknown function', 'Everything').shouldShowAsInvalid('Broken');
+	});
 });

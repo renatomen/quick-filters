@@ -3,7 +3,7 @@ import type { Criteria } from '../definitions/model';
 import type { Place } from '../state/place-key';
 import type { ViewState } from './capability';
 import { readCriteria, whyInvalid } from './evaluator';
-import type { BasesController, BasesTabView } from './internals';
+import type { BasesController, BasesEntry, BasesTabView } from './internals';
 import { narrow, release } from './overlay';
 import { removeToggleHost, toggleHostOf, type ToggleHost } from './toolbar-host';
 
@@ -102,7 +102,9 @@ export class ViewLocator extends Component {
 				holdsUnsavedChange: () => holdsUnsavedChange(this.app, controller),
 				whyInvalid: (criteria) => {
 					const { query } = controller;
-					return criteria.map((one) => (query ? whyInvalid(query, one) : null));
+					// Every entry of the results, past any step put where Bases takes them out, this plugin's included.
+					const entries = Array.from(Map.prototype.values.call(controller.results) as IterableIterator<BasesEntry>);
+					return criteria.map((one) => (query ? whyInvalid(query, one, entries) : null));
 				},
 			};
 			this.found.set(controller, {
