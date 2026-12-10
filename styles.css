@@ -1,1 +1,19 @@
-/* Styles for Bases Quick Filters. Empty until the plugin draws its first control. */
+/* Styles for Bases Quick Filters. Sizes and colours come from Obsidian's theme variables. */
+
+/* The row of toggles inside a view's toolbar. */
+.quick-filters-toggles {
+	display: flex;
+	align-items: center;
+	gap: var(--size-2-2);
+}
+
+.quick-filters-toggles:empty {
+	display: none;
+}
+
+.quick-filters-toggle {
+	height: auto;
+	padding: var(--size-2-1) var(--size-4-2);
+	font-size: var(--font-ui-small);
+	white-space: nowrap;
+}
