@@ -25,6 +25,9 @@ const PLUGIN_ID = 'quick-filters';
 /** The same id in the camelCase form wdio-obsidian-service lists plugins under. */
 const PLUGIN_KEY = 'quickFilters';
 
+/** The entry under which the plugin keeps, on a device, which quick filters are switched on in the vault. */
+const SWITCHES_KEY = 'quick-filters-switches';
+
 /** The Control and End keys, as the WebDriver protocol names them. */
 const CONTROL_KEY = '\uE009';
 const END_KEY = '\uE010';
@@ -138,6 +141,17 @@ export class WdioObsidianDriver implements ObsidianDriver {
 	async runsAsOnAPhone(): Promise<boolean> {
 		// What Obsidian itself goes by when it picks the interface to show.
 		return (await obsidianPage.getPlatform()).isPhone;
+	}
+
+	async restartObsidian(): Promise<void> {
+		// With no vault named, the harness quits the app and starts it again on the vault it has open,
+		// with no new copy of the vault and with the folder the app keeps its own data in.
+		await browser.reloadObsidian();
+	}
+
+	async forgetSwitches(): Promise<void> {
+		// Obsidian keeps things for a vault on a device entry by entry; a device new to the vault has no such entry.
+		await browser.executeObsidian(({ app }, key) => app.saveLocalStorage(key, null), SWITCHES_KEY);
 	}
 
 	async pluginLoadProblems(): Promise<string[]> {

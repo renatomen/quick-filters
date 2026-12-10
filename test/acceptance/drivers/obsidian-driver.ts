@@ -110,6 +110,15 @@ export interface ObsidianDriver {
 	/** Whether Obsidian runs as on a phone: its mobile interface, at the size of a phone. */
 	runsAsOnAPhone(): Promise<boolean>;
 
+	/**
+	 * Quits Obsidian and starts it again with the same vault, on the same device: the files of the
+	 * vault and what the device keeps for it stay as they are.
+	 */
+	restartObsidian(): Promise<void>;
+
+	/** Takes away what the device keeps about switched-on quick filters for the vault, leaving it as a device that never kept any. */
+	forgetSwitches(): Promise<void>;
+
 	/** Problems seen while the quick filters plugin loaded; empty when it loaded cleanly. */
 	pluginLoadProblems(): Promise<string[]>;
 

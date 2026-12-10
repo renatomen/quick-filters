@@ -5,6 +5,9 @@ import { placeKey, type Place } from './state/place-key';
 import { SwitchStore } from './state/switch-store';
 import { drawToggles } from './ui/toggles';
 
+/** The one key the switch document is kept under on a device. Obsidian keeps it apart for each vault. */
+const SWITCHES_KEY = 'quick-filters-switches';
+
 /** What a live view was last drawn for, and how to make it follow the switches of that place and view. */
 interface Drawn {
 	place: string;
@@ -13,8 +16,14 @@ interface Drawn {
 }
 
 export default class QuickFiltersPlugin extends Plugin {
-	/** Which quick filters are switched on in each view of each place. */
-	private readonly switches = new SwitchStore();
+	/**
+	 * Which quick filters are switched on in each view of each place. It is kept in what Obsidian
+	 * keeps for this vault on this device, which does not sync; the data file of the plugin does.
+	 */
+	private readonly switches = new SwitchStore({
+		read: (): unknown => this.app.loadLocalStorage(SWITCHES_KEY),
+		write: (document) => this.app.saveLocalStorage(SWITCHES_KEY, document),
+	});
 	private readonly locator = new ViewLocator(this.app, (view) => void this.showToggles(view));
 	/** The live views that show toggles. Kept by view handle only to find them again; no switch is kept here. */
 	private readonly drawn = new WeakMap<ViewHandle, Drawn>();

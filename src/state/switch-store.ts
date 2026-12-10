@@ -1,25 +1,87 @@
 import { placeKey, type Place } from './place-key';
 
+/** The version of the layout of the switch document, as written today. */
+const VERSION = 1;
+
+/**
+ * The switch document: everything a device keeps about which quick filters are switched on, in
+ * one piece, so that all of it can be reached at once. Its layout has a version of its own.
+ */
+export interface SwitchDocument {
+	version: typeof VERSION;
+	/** By the key of the place, then by the name of the view: the captions switched on there, in the order they were switched on. */
+	places: Record<string, Record<string, string[]>>;
+}
+
+/** Where a device keeps the switch document for a vault, between one run of Obsidian and the next. */
+export interface SwitchStorage {
+	/** What is kept right now: whatever was last written, by this version of the plugin or another, or nothing. */
+	read(): unknown;
+	write(document: SwitchDocument): void;
+}
+
+/** By the key of the place, then by the name of the view: the captions that are switched on. */
+type Switches = Map<string, Map<string, string[]>>;
+
 /**
  * Which quick filters are switched on: for each place, and each view by name in that place, the
- * captions. It is kept in memory, for as long as the plugin runs. Nothing here belongs to a pane:
- * every tab that shows the same view of the same place is answered alike.
+ * captions. It is kept on the device, so it is there again after Obsidian is restarted. Nothing is
+ * held here in between: every question is answered from what the device keeps right now. Nothing
+ * here belongs to a pane: every tab that shows the same view of the same place is answered alike.
  */
 export class SwitchStore {
-	/** By the key of the place, then by the name of the view: the captions that are switched on. */
-	private readonly places = new Map<string, Map<string, string[]>>();
+	constructor(private readonly storage: SwitchStorage) {}
 
 	/** The captions of the quick filters switched on in a view of a place, in the order they were switched on. */
 	switchedOn(place: Place, view: string): string[] {
-		return this.places.get(placeKey(place))?.get(view) ?? [];
+		return switchesIn(this.storage.read()).get(placeKey(place))?.get(view) ?? [];
 	}
 
 	/** Switches a quick filter on in a view of a place when it is off there, and off when it is on. */
 	flip(place: Place, view: string, caption: string): void {
+		const switches = switchesIn(this.storage.read());
 		const key = placeKey(place);
-		const views = this.places.get(key) ?? new Map<string, string[]>();
+		const views = switches.get(key) ?? new Map<string, string[]>();
 		const on = views.get(view) ?? [];
 		views.set(view, on.includes(caption) ? on.filter((other) => other !== caption) : [...on, caption]);
-		this.places.set(key, views);
+		switches.set(key, views);
+		this.storage.write(documentOf(switches));
 	}
+}
+
+/**
+ * The switches a device keeps, read from whatever it holds. Something that is not a switch
+ * document of this version counts as no switches, and so does every part of a document that is
+ * not what it should be: nothing a device holds can keep a view from being shown.
+ */
+function switchesIn(kept: unknown): Switches {
+	const switches: Switches = new Map();
+	const { version, places } = mapOf(kept);
+	if (version !== VERSION) {
+		return switches;
+	}
+	for (const [place, keptViews] of Object.entries(mapOf(places))) {
+		const views = new Map<string, string[]>();
+		for (const [view, captions] of Object.entries(mapOf(keptViews))) {
+			if (Array.isArray(captions)) {
+				views.set(
+					view,
+					captions.filter((caption): caption is string => typeof caption === 'string'),
+				);
+			}
+		}
+		switches.set(place, views);
+	}
+	return switches;
+}
+
+/** The switches as the document a device keeps. A view may have any name, so none is set as a property by assignment. */
+function documentOf(switches: Switches): SwitchDocument {
+	const places = Array.from(switches, ([place, views]) => [place, Object.fromEntries(views)] as const);
+	return { version: VERSION, places: Object.fromEntries(places) };
+}
+
+/** Something a device kept, as a map of keys to values; empty when it is not a map. */
+function mapOf(value: unknown): Record<string, unknown> {
+	return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
 }
