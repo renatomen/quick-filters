@@ -15,8 +15,12 @@ export interface ViewHandle {
 	/**
 	 * Narrows the view to the notes that meet every one of the criteria, each written in Bases'
 	 * filter language, without changing the base. With no criteria the view shows all its notes again.
+	 *
+	 * `whenNarrowed` is called once the view has been seen to draw its notes with none among them
+	 * that fails the criteria. It is not called when that is never seen, nor after the view has been
+	 * asked to narrow by something else.
 	 */
-	narrowBy(criteria: string[]): void;
+	narrowBy(criteria: string[], whenNarrowed?: () => void): void;
 }
 
 /**
@@ -64,9 +68,9 @@ export class ViewLocator extends Component {
 					return controller.viewName;
 				},
 				toggleHost: () => toggleHostOf(controller),
-				narrowBy: (criteria) => {
+				narrowBy: (criteria, whenNarrowed) => {
 					const { query } = controller;
-					narrow(controller, query ? criteria.map((one) => readCriteria(query, one)) : []);
+					narrow(controller, query ? criteria.map((one) => readCriteria(query, one)) : [], whenNarrowed);
 				},
 			};
 			this.found.set(

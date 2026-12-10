@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { obsidian } from '../drivers';
+import { eventually } from './eventually';
 
 export const quickFilters = {
 	async shouldHaveLoadedWithoutErrors(): Promise<void> {
@@ -18,6 +19,26 @@ export const quickFilters = {
 			/** Switches the quick filter on with its toggle in the view, the way a user does. */
 			async switchOn(caption: string): Promise<void> {
 				await obsidian.switchOnQuickFilter(base, view, caption);
+			},
+
+			/** The toggle of the quick filter is drawn as switched on. */
+			async shouldShowAsOn(caption: string): Promise<void> {
+				await eventually(async () => {
+					assert.ok(
+						await obsidian.quickFilterShownAsOn(base, view, caption),
+						`The view "${view}" of the base "${base}" does not show the quick filter "${caption}" as on`,
+					);
+				});
+			},
+
+			/** The toggle of the quick filter is there, and is not drawn as switched on. */
+			async shouldNotShowAsOn(caption: string): Promise<void> {
+				await eventually(async () => {
+					assert.ok(
+						!(await obsidian.quickFilterShownAsOn(base, view, caption)),
+						`The view "${view}" of the base "${base}" shows the quick filter "${caption}" as on`,
+					);
+				});
 			},
 		};
 	},

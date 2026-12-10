@@ -28,6 +28,19 @@ export interface BasesController {
 	applySearchQuery: (entries: BasesEntry[], order: unknown) => BasesEntry[];
 	/** Has the place work out what to show again, shortly. */
 	requestNotifyView: () => void;
+	/** The view on screen, replaced by a new object when its layout changes; null while there is none. */
+	view: BasesLiveView | null;
+}
+
+/** The view of a place: an object of Obsidian's view class for bases. */
+export interface BasesLiveView {
+	/**
+	 * What the view is to show. Its `data` is the entries the search step returned, sorted and cut
+	 * to the view's limit. Bases sets it each time it has worked out what to show.
+	 */
+	data: { data: BasesEntry[] };
+	/** Draws what `data` holds. Bases calls it right after setting `data`. It is a method of the class. */
+	onDataUpdated: (...rest: unknown[]) => unknown;
 }
 
 /** One file a base lists, with everything an expression is evaluated against. */

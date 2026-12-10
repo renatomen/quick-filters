@@ -176,4 +176,14 @@ export interface ObsidianDriver {
 
 	/** Switches a quick filter on in a view of a base, with the toggle the view shows for it. */
 	switchOnQuickFilter(base: string, view: string, caption: string): Promise<void>;
+
+	/** Whether the toggle a view of a base shows for a quick filter is drawn as switched on. */
+	quickFilterShownAsOn(base: string, view: string, caption: string): Promise<boolean>;
+
+	/**
+	 * Has something other than quick filters decide which notes the base on screen at a place shows,
+	 * as another plugin might: every note the base's and the view's own filters let through, whatever
+	 * narrowing asks for.
+	 */
+	keepEveryNoteAt(place: Place): Promise<void>;
 }

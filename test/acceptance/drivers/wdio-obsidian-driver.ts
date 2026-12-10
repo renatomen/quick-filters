@@ -58,8 +58,8 @@ interface BasesController {
 	currentFile: TFile | null;
 	/** The element the view is drawn in, below the toolbar. */
 	viewContainerEl: HTMLElement;
-	/** The step that applies the search box, before sorting. */
-	applySearchQuery: unknown;
+	/** The step that applies the search box, before sorting: it is given the entries to search and returns the ones to show. */
+	applySearchQuery: (entries: BasesEntry[], order: unknown) => BasesEntry[];
 	/** The toolbar of the place, with the button that lists the views. */
 	viewHeaderEl: HTMLElement;
 	/** Tells with "view-changed" that the place shows another view. */
@@ -606,16 +606,34 @@ export class WdioObsidianDriver implements ObsidianDriver {
 	}
 
 	async switchOnQuickFilter(base: string, view: string, caption: string): Promise<void> {
-		if (caption.includes('"')) {
-			throw new Error(`The driver cannot look up a quick filter whose caption holds a double quote: ${caption}`);
-		}
 		await this.showView(base, view);
-		// The toggle is a button of the plugin, named by the caption, in the toolbar of the base in front.
-		await click(
-			'//div[contains(@class,"workspace-leaf") and contains(@class,"mod-active")]//div[contains(@class,"bases-header")]' +
-				`//button[contains(@class,"quick-filters-toggle")][normalize-space()="${caption}"]`,
-			`The view "${view}" of the base "${base}" shows no toggle for the quick filter "${caption}".`,
-		);
+		await click(toggleOf(caption), `The view "${view}" of the base "${base}" shows no toggle for the quick filter "${caption}".`);
+	}
+
+	async quickFilterShownAsOn(base: string, view: string, caption: string): Promise<boolean> {
+		await this.showView(base, view);
+		// A toggle that is drawn as on says so to assistive technology too; its colour follows from that.
+		const toggle = browser.$(toggleOf(caption));
+		if (!(await toggle.isExisting())) {
+			throw new Error(`The view "${view}" of the base "${base}" shows no toggle for the quick filter "${caption}".`);
+		}
+		return (await toggle.getAttribute('aria-pressed')) === 'true';
+	}
+
+	async keepEveryNoteAt(place: Place): Promise<void> {
+		const found = await this.onScreenAt(place);
+		await browser.execute((position) => {
+			const controller = (window as unknown as PageMemory).basesFound?.[position];
+			if (!controller) {
+				return;
+			}
+			// What another plugin might do: put a step of its own in the place of the one that applies
+			// the search, and have it work on every note of the view whatever it is given.
+			const step = controller.applySearchQuery;
+			controller.applySearchQuery = function (this: BasesController, _entries: BasesEntry[], order: unknown) {
+				return step.call(this, Array.from(this.results.values()), order);
+			};
+		}, found);
 	}
 
 	async openBase(base: string): Promise<void> {
@@ -681,6 +699,17 @@ async function click(selector: string, problem: string): Promise<void> {
 	const control = browser.$(selector);
 	await control.waitForClickable({ timeout: CONTROL_TIMEOUT_MS, timeoutMsg: problem });
 	await control.click();
+}
+
+/** The toggle of a quick filter: a button of the plugin, named by the caption, in the toolbar of the base in front. */
+function toggleOf(caption: string): string {
+	if (caption.includes('"')) {
+		throw new Error(`The driver cannot look up a quick filter whose caption holds a double quote: ${caption}`);
+	}
+	return (
+		'//div[contains(@class,"workspace-leaf") and contains(@class,"mod-active")]//div[contains(@class,"bases-header")]' +
+		`//button[contains(@class,"quick-filters-toggle")][normalize-space()="${caption}"]`
+	);
 }
 
 /** The row of a view in the open list of views of a base. */

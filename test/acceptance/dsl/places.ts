@@ -32,6 +32,14 @@ function at(place: Place, description: string) {
 			await obsidian.watchSignals(place);
 		},
 
+		/**
+		 * From now on something other than quick filters decides which notes the base at the place shows,
+		 * as another plugin might: every note its own filters let through, whatever narrowing asks for.
+		 */
+		async keepEveryNoteWhateverNarrowsIt(): Promise<void> {
+			await obsidian.keepEveryNoteAt(place);
+		},
+
 		/** Changes the base at the place to another of its views, through the list of views of Bases. */
 		async switchTo(view: string): Promise<void> {
 			await obsidian.switchView(place, view);

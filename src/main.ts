@@ -22,8 +22,11 @@ export default class QuickFiltersPlugin extends Plugin {
 		}
 		const host = view.toggleHost();
 		if (host) {
-			drawToggles(host, readOffered(base, viewName), (switchedOn) => {
-				view.narrowBy(switchedOn.map(({ criteria }) => criteria));
+			drawToggles(host, readOffered(base, viewName), (switchedOn, showAsOn) => {
+				view.narrowBy(
+					switchedOn.map(({ criteria }) => criteria),
+					showAsOn,
+				);
 			});
 		}
 	}

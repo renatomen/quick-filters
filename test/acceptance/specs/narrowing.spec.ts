@@ -1,5 +1,6 @@
 import { bases } from '../dsl/bases';
 import { notes } from '../dsl/notes';
+import { places } from '../dsl/places';
 import { quickFilters } from '../dsl/quick-filters';
 
 describe('Narrowing a view with quick filters', () => {
@@ -16,5 +17,39 @@ describe('Narrowing a view with quick filters', () => {
 		await quickFilters.inView('Projects', 'Everything').switchOn('Project');
 
 		await bases.view('Projects', 'Everything').shouldShow('Alpha');
+	});
+
+	it('should show a quick filter as on once its view shows only the notes that meet it', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('Confirmed', {
+			quickFilters: [{ caption: 'Project', criteria: 'file.hasTag("project")' }],
+			views: [{ name: 'Everything', offers: [{ caption: 'Project', pinned: true }] }],
+		});
+		await bases.view('Confirmed', 'Everything').shouldShow('Alpha', 'Beta');
+		await quickFilters.inView('Confirmed', 'Everything').shouldNotShowAsOn('Project');
+
+		await quickFilters.inView('Confirmed', 'Everything').switchOn('Project');
+
+		await bases.view('Confirmed', 'Everything').shouldShow('Alpha');
+		await quickFilters.inView('Confirmed', 'Everything').shouldShowAsOn('Project');
+	});
+
+	it('should not show a quick filter as on when its view goes on showing notes that do not meet it', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('Overridden', {
+			quickFilters: [{ caption: 'Project', criteria: 'file.hasTag("project")' }],
+			views: [{ name: 'Everything', offers: [{ caption: 'Project', pinned: true }] }],
+		});
+		await bases.view('Overridden', 'Everything').shouldShow('Alpha', 'Beta');
+		await places.tab('Overridden').keepEveryNoteWhateverNarrowsIt();
+		await places.tab('Overridden').watchForSignals();
+
+		await quickFilters.inView('Overridden', 'Everything').switchOn('Project');
+
+		// The view has run again since the switch, and still shows both notes.
+		await places.tab('Overridden').shouldHaveDrawn('Everything', 'Alpha', 'Beta');
+		await quickFilters.inView('Overridden', 'Everything').shouldNotShowAsOn('Project');
 	});
 });

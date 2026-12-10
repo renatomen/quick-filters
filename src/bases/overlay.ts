@@ -1,9 +1,14 @@
 import type { EntryTest } from './evaluator';
-import type { BasesController } from './internals';
+import type { BasesController, BasesEntry } from './internals';
+import { stopWatchingDrawing, watchDrawing } from './render-signal';
 
 /** What narrows one place: the wrapper put on its controller, and the tests an entry must pass right now. */
 interface Overlay {
 	tests: EntryTest[];
+	/** The entries that passed, the last time the wrapper ran with the tests of now; absent until it has. */
+	kept?: Set<BasesEntry>;
+	/** To be called once the view is seen to hold no entry but ones that passed the tests of now. */
+	whenNarrowed?: () => void;
 	wrapper: BasesController['applySearchQuery'];
 	/** What the controller itself held in the wrapper's place, when it held anything: another plugin's wrapper. */
 	replaced?: BasesController['applySearchQuery'];
@@ -17,14 +22,34 @@ const overlays = new WeakMap<BasesController, Overlay>();
  *
  * The narrowing sits on the step where Bases applies its search box, which runs before Bases
  * sorts, limits, groups and summarises. A controller is wrapped the first time it is narrowed.
+ *
+ * That the wrapper ran does not show the view is narrowed: something else may sit on the same
+ * step, or between it and the view. So `whenNarrowed` is called only once the view has drawn,
+ * after the wrapper ran with these tests, and every entry it was given is one that passed them.
  */
-export function narrow(controller: BasesController, tests: EntryTest[]): void {
+export function narrow(controller: BasesController, tests: EntryTest[], whenNarrowed?: () => void): void {
 	const overlay = overlays.get(controller) ?? (tests.length > 0 ? wrap(controller) : undefined);
 	if (!overlay || (overlay.tests.length === 0 && tests.length === 0)) {
 		return;
 	}
 	overlay.tests = tests;
+	delete overlay.kept;
+	if (tests.length > 0 && whenNarrowed) {
+		overlay.whenNarrowed = whenNarrowed;
+		watchDrawing(controller, (shown) => confirm(overlay, shown));
+	} else {
+		delete overlay.whenNarrowed;
+	}
 	controller.requestNotifyView();
+}
+
+/** Called each time the view of a narrowed place has drawn: tells, once, when it is seen to be narrowed. */
+function confirm(overlay: Overlay, shown: BasesEntry[]): void {
+	const { kept, whenNarrowed } = overlay;
+	if (kept && whenNarrowed && shown.every((entry) => kept.has(entry))) {
+		delete overlay.whenNarrowed;
+		whenNarrowed();
+	}
 }
 
 /** Leaves a place as Bases made it: the view is no longer narrowed, and the wrapper is taken off. */
@@ -34,8 +59,11 @@ export function release(controller: BasesController): void {
 		return;
 	}
 	overlays.delete(controller);
+	stopWatchingDrawing(controller);
 	// Under a wrapper another plugin put on top, this one stays, and passes every entry through.
 	overlay.tests = [];
+	delete overlay.kept;
+	delete overlay.whenNarrowed;
 	if (controller.applySearchQuery === overlay.wrapper) {
 		if (overlay.replaced) {
 			controller.applySearchQuery = overlay.replaced;
@@ -52,7 +80,11 @@ function wrap(controller: BasesController): Overlay {
 		tests: [],
 		wrapper(this: BasesController, entries, order) {
 			const { tests } = overlay;
-			const kept = tests.length > 0 ? entries.filter((entry) => tests.every((test) => test(entry))) : entries;
+			if (tests.length === 0) {
+				return original.call(this, entries, order);
+			}
+			const kept = entries.filter((entry) => tests.every((test) => test(entry)));
+			overlay.kept = new Set(kept);
 			return original.call(this, kept, order);
 		},
 	};
