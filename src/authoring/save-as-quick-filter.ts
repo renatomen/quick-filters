@@ -6,6 +6,9 @@ import { askCaption } from '../ui/prompts';
 /** What the action is called, in the menu of a view and on the dialog that asks for the caption. */
 export const SAVE_FILTER = 'Save filter as quick filter';
 
+/** What the dialog says of a caption with nothing in it. */
+const NO_CAPTION = 'A quick filter needs a caption.';
+
 /** What is said when nothing was saved, for each reason the file of the base was left as it is. */
 const REFUSALS: Record<Refusal, string> = {
 	'no-caption': 'Nothing was saved: a quick filter needs a caption.',
@@ -35,7 +38,7 @@ export async function saveFilterAsQuickFilter(app: App, baseFile: TFile, viewNam
 		new Notice(REFUSALS.unreadable);
 		return null;
 	}
-	const caption = await askCaption(app, SAVE_FILTER);
+	const caption = await askCaption(app, SAVE_FILTER, (typed) => (typed.trim() === '' ? NO_CAPTION : null));
 	if (caption === null) {
 		return null;
 	}

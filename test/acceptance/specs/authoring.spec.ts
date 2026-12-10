@@ -47,6 +47,30 @@ describe('Making a quick filter from the filter of a view', () => {
 		await bases.view('Pinned', 'Everything').shouldOffer({ caption: 'Project', pinned: true });
 	});
 
+	it('should refuse to save a quick filter with no caption, say so where the caption is asked for, and leave the base as it was', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('No caption', { views: [{ name: 'Everything', filter: 'file.hasTag("project")' }] });
+		await bases.view('No caption', 'Everything').shouldShow('Alpha');
+		const base = await bases.base('No caption').rememberedAsItIs();
+		await quickFilters.inView('No caption', 'Everything').askToSaveFilter();
+
+		await quickFilters.captionQuestion.save();
+		await quickFilters.captionQuestion.shouldStillAskAndSay(/needs a caption/i);
+		// A caption of blanks is no caption.
+		await quickFilters.captionQuestion.type('   ');
+		await quickFilters.captionQuestion.save();
+		await quickFilters.captionQuestion.shouldStillAskAndSay(/needs a caption/i);
+		await base.shouldBeExactlyAsItWas();
+
+		// The refusal is not the end of it: with a caption, the same question saves.
+		await quickFilters.captionQuestion.type('Project');
+		await quickFilters.captionQuestion.shouldAskAndSayNothing();
+		await quickFilters.captionQuestion.save();
+		await quickFilters.inView('No caption', 'Everything').shouldShowAsOn('Project');
+		await bases.base('No caption').shouldDefineQuickFilters({ caption: 'Project', criteria: 'file.hasTag("project")' });
+	});
+
 	it('should make a quick filter from the filter of a view with the keyboard alone, and leave the keyboard where it was', async () => {
 		await notes.createTagged('Alpha', 'project');
 		await notes.create('Beta');

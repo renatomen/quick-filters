@@ -908,6 +908,16 @@ export class WdioObsidianDriver implements ObsidianDriver {
 	}
 
 	async saveViewFilterAsQuickFilter(base: string, view: string, caption: string): Promise<void> {
+		await this.askToSaveViewFilter(base, view);
+		await this.typeCaptionAsked(caption);
+		await this.saveCaptionAsked();
+		await browser.waitUntil(async () => !(await browser.$(CAPTION_PROMPT).isExisting()), {
+			timeout: CONTROL_TIMEOUT_MS,
+			timeoutMsg: 'What asked for the caption of a quick filter stayed open after the button that saves.',
+		});
+	}
+
+	async askToSaveViewFilter(base: string, view: string): Promise<void> {
 		const where = `the view "${view}" of the base "${base}"`;
 		await this.showView(base, view);
 		await click(ACTIONS_BUTTON, `The view "${view}" of the base "${base}" shows no button that opens the actions of quick filters.`);
@@ -923,14 +933,36 @@ export class WdioObsidianDriver implements ObsidianDriver {
 			timeout: CONTROL_TIMEOUT_MS,
 			timeoutMsg: `Nothing asked for the caption of the quick filter to save the filter of ${where} as.`,
 		});
-		for (const key of caption) {
+	}
+
+	async typeCaptionAsked(text: string): Promise<void> {
+		if (!(await keyboardIsOn(CAPTION_BOX))) {
+			throw new Error('Nothing asks for the caption of a quick filter with the keyboard in its box.');
+		}
+		for (const key of text) {
 			await browser.keys(key);
 		}
-		await click(`${CAPTION_PROMPT} button.mod-cta`, 'What asks for the caption of a quick filter has no button that saves.');
-		await browser.waitUntil(async () => !(await browser.$(CAPTION_PROMPT).isExisting()), {
-			timeout: CONTROL_TIMEOUT_MS,
-			timeoutMsg: 'What asked for the caption of a quick filter stayed open after the button that saves.',
-		});
+	}
+
+	async saveCaptionAsked(): Promise<void> {
+		await click(`${CAPTION_PROMPT} button.mod-cta`, 'Nothing asks for the caption of a quick filter with a button that saves.');
+	}
+
+	async captionAsked(): Promise<{ says: string | null } | null> {
+		return browser.execute(
+			(prompt, problem) => {
+				const asking = document.querySelector(prompt);
+				if (asking === null) {
+					return null;
+				}
+				// What is said is what is drawn: words that are there and hidden are not said.
+				const said = asking.querySelector<HTMLElement>(problem);
+				const words = said?.isShown() ? said.innerText.trim() : '';
+				return { says: words === '' ? null : words };
+			},
+			CAPTION_PROMPT,
+			CAPTION_PROBLEM,
+		);
 	}
 
 	async saveViewFilterAsQuickFilterByKeyboard(base: string, view: string, caption: string): Promise<void> {
@@ -1757,6 +1789,9 @@ const SAVE_FILTER_ACTION = 'Save filter as quick filter';
 
 /** What asks for the caption of a quick filter, open over the window: one of Obsidian's own dialogs, which the plugin marks as its own. */
 const CAPTION_PROMPT = '.modal.quick-filters-caption-prompt';
+
+/** Where what asks for a caption says what is wrong with the caption in its box. */
+const CAPTION_PROBLEM = '.quick-filters-prompt-problem';
 
 /** The box of what asks for a caption that the caption is typed in. */
 const CAPTION_BOX = `${CAPTION_PROMPT} input[type="text"]`;

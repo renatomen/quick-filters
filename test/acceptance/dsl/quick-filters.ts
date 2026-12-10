@@ -2,6 +2,13 @@ import assert from 'node:assert/strict';
 import { obsidian } from '../drivers';
 import type { ToggleDrawing } from '../drivers/obsidian-driver';
 import { eventually } from './eventually';
+import { steadily } from './steadily';
+
+/**
+ * How long what asks for a caption is watched after a save it is to refuse. It closes within a
+ * tenth of a second of a save it takes, so one still open after this time stays open.
+ */
+const QUESTION_WINDOW_MS = 500;
 
 /** The open list of quick filters says this, and nothing else, of each of the quick filters. */
 async function shouldBeListedAs(expected: ToggleDrawing, inWords: string, captions: string[]): Promise<void> {
@@ -73,6 +80,40 @@ export const quickFilters = {
 		await obsidian.dismissQuickFilterActions();
 	},
 
+	/** What asks for the caption of a quick filter, open over the window. */
+	captionQuestion: {
+		/** Types into the box the caption is asked for in, key by key, after whatever the box holds. */
+		async type(text: string): Promise<void> {
+			await obsidian.typeCaptionAsked(text);
+		},
+
+		/** Presses the button that saves, the way a user does, whatever the box holds. */
+		async save(): Promise<void> {
+			await obsidian.saveCaptionAsked();
+		},
+
+		/**
+		 * The caption is still asked for, and what asks says, in words, something that matches: why
+		 * it did not save. Watched for a moment, since a question that is about to go is still there at first.
+		 */
+		async shouldStillAskAndSay(words: RegExp): Promise<void> {
+			await steadily(async () => {
+				const asked = await obsidian.captionAsked();
+				assert.ok(asked, 'Nothing asks for the caption of a quick filter any more');
+				assert.match(asked.says ?? '', words, 'What asks for the caption of a quick filter does not say why it did not save');
+			}, QUESTION_WINDOW_MS);
+		},
+
+		/** The caption is asked for, and what asks says nothing against what the box holds. */
+		async shouldAskAndSayNothing(): Promise<void> {
+			await eventually(async () => {
+				const asked = await obsidian.captionAsked();
+				assert.ok(asked, 'Nothing asks for the caption of a quick filter');
+				assert.equal(asked.says, null, 'What asks for the caption of a quick filter says something against the caption');
+			});
+		},
+	},
+
 	/** No list of quick filters is open over the window. */
 	async shouldShowNoList(): Promise<void> {
 		await eventually(async () => {
@@ -112,6 +153,15 @@ export const quickFilters = {
 			 */
 			async saveFilterAs(caption: string): Promise<void> {
 				await obsidian.saveViewFilterAsQuickFilter(base, view, caption);
+			},
+
+			/**
+			 * Asks to save the filter of the view as a quick filter, the way a user does, as far as the
+			 * question for the caption: opens the actions of quick filters in the toolbar of the view and
+			 * chooses to save the filter of the view. The caption is then asked for, with nothing typed.
+			 */
+			async askToSaveFilter(): Promise<void> {
+				await obsidian.askToSaveViewFilter(base, view);
 			},
 
 			/**

@@ -107,3 +107,15 @@
 .quick-filters-list-count:empty {
 	display: none;
 }
+
+/* What a dialog that asks for a caption says is wrong with the caption, under the box it is typed in. */
+.quick-filters-prompt-problem {
+	padding-bottom: var(--size-4-2);
+	color: var(--text-error);
+	font-size: var(--font-ui-small);
+	text-align: end;
+}
+
+.quick-filters-prompt-problem:empty {
+	display: none;
+}

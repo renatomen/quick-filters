@@ -318,6 +318,26 @@ export interface ObsidianDriver {
 	saveViewFilterAsQuickFilter(base: string, view: string, caption: string): Promise<void>;
 
 	/**
+	 * Asks to save the filter of a view of a base as a quick filter, the way a user does, as far as
+	 * the question for the caption: opens the actions of quick filters with their button in the
+	 * toolbar of the view and chooses to save the filter of the view. Returns once the caption is
+	 * asked for, with the keyboard in the box it is typed in.
+	 */
+	askToSaveViewFilter(base: string, view: string): Promise<void>;
+
+	/** Types into the box of what asks for the caption of a quick filter, key by key. Fails when nothing asks with the keyboard in its box. */
+	typeCaptionAsked(text: string): Promise<void>;
+
+	/** Presses the button that saves of what asks for the caption of a quick filter, and returns at once. Fails when nothing asks. */
+	saveCaptionAsked(): Promise<void>;
+
+	/**
+	 * What asks for the caption of a quick filter right now: what it says against the caption in
+	 * its box, in the words it shows, or null when it says nothing. Null when nothing asks.
+	 */
+	captionAsked(): Promise<{ says: string | null } | null>;
+
+	/**
 	 * Saves the filter of a view of a base as a quick filter with the keyboard alone: goes to the
 	 * button of the actions of quick filters key by key and presses it, goes down the menu to the
 	 * action that saves the filter of the view and takes it, types the caption where it is asked
