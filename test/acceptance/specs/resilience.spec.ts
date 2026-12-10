@@ -680,3 +680,28 @@ describe('A quick filter whose criteria Bases cannot understand', () => {
 		await quickFilters.inView('Became invalid', 'Everything').shouldShowAsOn('Project');
 	});
 });
+
+
+describe('A quick filter whose criteria name a property no note has', () => {
+	beforeEach(async () => {
+		await quickFilters.switchBackOn();
+		await vault.empty();
+		await devices.rememberNoSwitches();
+	});
+
+	it('should not be marked invalid, and leave the view with no notes when it is switched on', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		// Bases reads these criteria, and no note has the property, so no note meets them.
+		await bases.create('Unknown property', {
+			quickFilters: [{ caption: 'Nowhere', criteria: 'nosuchprop == 1' }],
+			views: [{ name: 'Everything', offers: [{ caption: 'Nowhere', pinned: true }] }],
+		});
+		await quickFilters.inView('Unknown property', 'Everything').shouldShowAsOff('Nowhere');
+
+		await quickFilters.inView('Unknown property', 'Everything').switchOn('Nowhere');
+
+		await bases.view('Unknown property', 'Everything').shouldShowNoNotesAndNoProblem();
+		await quickFilters.inView('Unknown property', 'Everything').shouldShowAsOn('Nowhere');
+	});
+});
