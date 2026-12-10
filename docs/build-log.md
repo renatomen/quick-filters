@@ -28,6 +28,7 @@ These apply to every increment.
 - Add only the one domain-language step and the one driver step the scenario needs. Pre-build nothing for later increments.
 - Acceptance layers: `specs/` and `dsl/` use domain language only. Selectors, Obsidian internals and WebdriverIO calls live only in `test/acceptance/drivers/wdio-obsidian-driver.ts`, behind `obsidian-driver.ts`. Names start with "should". Wait with `dsl/eventually.ts`, never a fixed sleep. Outcomes are read from the screen, never from plugin state. The driver acts as a user would.
 - Product code: every Bases internal stays under `src/bases/`. Switching never writes a base or note. No `innerHTML`, no inline styles, no default hotkeys.
+- Narrowing entry point, since U8.1 (`3891cbc`): the plugin narrows what Bases takes out of a controller's results (an own `values` on that Map), not the search step. This supersedes the wording of KTD1 in the plan, as U8's Approach allows; `src/bases/overlay.ts` explains why.
 - Gates before every commit: `npm run lint`, `npm run test:unit`, `npm run test:acceptance`. Never skip or deselect; an unfinished specification uses `specs/expected-failure.ts` and is named in the commit message.
 - One increment per commit, straight to `main`, explicit paths only, subject like `feat(U3.4): ...`, trailer as above. The same commit adds the ledger row and any dated finding here.
 - Never stop `Obsidian.exe` by name. Do not touch `.compound-engineering/`, the plan or the dated research notes. Add no npm dependency without need.
@@ -104,7 +105,13 @@ U4 to U7 verified by a second run on 2026-12-11 at `4c7955a`: lint exit 0; 6 uni
 | U10.1 AE7: "Project" on in the first view leaves the second view normal | done | `41ecc62` | one specification, the first of `switch-state.spec.ts`; no product change: a change of view still forgets every switch |
 | U10.2 returning to the first view shows it still narrowed | done | `bd4ee92` | the first state model: `src/state/switch-store.ts` keeps, in memory, the captions switched on for each place and view; `src/state/place-key.ts` names a place; the toggles no longer keep what is on |
 | U10.3 the same base in two panes shows the same switches for the same view | done | `4c11b81` | a switch is followed by every live view of the same place and view; the locator lists the live view handles |
-| U10.4 keys for a tab, an embed and a written base are distinct | done | see git log | four unit tests of `placeKey` in `test/unit/place-key.test.ts`; `Place` gains the kinds embed and written, which nothing in the product makes yet |
+| U10.4 keys for a tab, an embed and a written base are distinct | done | `7b7378d` | four unit tests of `placeKey` in `test/unit/place-key.test.ts`; `Place` gains the kinds embed and written, which nothing in the product makes yet |
+
+U8 to U10 verified by a second run on 2026-12-11 at `7b7378d`: lint exit 0; 10 unit tests; 51 specifications pass on Obsidian 1.15.1 (2 smoke, 23 characterization, 20 narrowing, 2 responsiveness, 3 switch state, 1 at phone size under emulation); no Bases internal outside `src/bases/`; `src/` writes no file and stores nothing. The lint command now also type-checks `src/`.
+
+| Increment | Status | Commit | Note |
+|---|---|---|---|
+| U11.1 to U11.6 switches remembered on this device | in progress | | build session started 2026-12-11; persists the switch store of U10 device-locally |
 
 U8.1 to U10.4 landed on 2026-12-11, nine commits: lint exits 0; 10 unit tests pass; 51 specifications pass on Obsidian 1.15.1 on Windows (2 smoke, 23 characterization with the plugin off, 20 narrowing, 2 responsiveness, 3 switch state, 1 at phone size under emulation); the acceptance run takes about 30 seconds. Under `src/` nothing writes a file and no Bases internal is named outside `src/bases/`. Next is U11.
 

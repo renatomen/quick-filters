@@ -9,7 +9,7 @@
 	"scripts": {
 		"dev": "node esbuild.config.mjs",
 		"build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
-		"lint": "eslint . --max-warnings 0 && tsc -noEmit -p test",
+		"lint": "eslint . --max-warnings 0 && tsc -noEmit -skipLibCheck && tsc -noEmit -p test",
 		"test:unit": "vitest run",
 		"pretest:acceptance": "npm run build",
 		"test:acceptance": "wdio run ./wdio.conf.mts"
