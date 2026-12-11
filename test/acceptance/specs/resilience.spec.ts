@@ -874,6 +874,37 @@ describe('A view where its quick filters cannot be shown', () => {
 		await quickFilters.inView('Out of sight', 'Everything').shouldShowTogglesFor();
 	});
 
+	it('should show its normal results, and no toggle, once the toolbar of the base is hidden while it is on screen', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('Hidden in front', offeringProject);
+		await quickFilters.inView('Hidden in front', 'Everything').switchOn('Project');
+		await bases.view('Hidden in front', 'Everything').shouldShow('Alpha');
+
+		await vault.hideTheToolbarOfEveryBase();
+
+		await bases.view('Hidden in front', 'Everything').shouldShow('Alpha', 'Beta');
+		await quickFilters.inView('Hidden in front', 'Everything').shouldShowTogglesFor();
+	});
+
+	it('should show its normal results where it is embedded in a note, once the toolbar of the base is hidden', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('Hidden in a note', {
+			quickFilters: offeringProject.quickFilters,
+			views: [{ name: 'Everything', filter: 'file.basename != "Home"', offers: [{ caption: 'Project', pinned: true }] }],
+		});
+		await notes.createHolding('Home', { text: 'The base, embedded:' }, { embed: 'Hidden in a note' });
+		await notes.open('Home', 'reading');
+		await places.embed('Hidden in a note', { in: 'Home' }).switchOn('Project');
+		await places.embed('Hidden in a note', { in: 'Home' }).shouldShow('Alpha');
+
+		await vault.hideTheToolbarOfEveryBase();
+
+		await places.embed('Hidden in a note', { in: 'Home' }).shouldShow('Alpha', 'Beta');
+		await places.embed('Hidden in a note', { in: 'Home' }).shouldShowTogglesFor();
+	});
+
 	it('should keep "Project" switched on, and narrow by it again, once the toolbar of the base is shown again', async () => {
 		await notes.createTagged('Alpha', 'project');
 		await notes.create('Beta');
