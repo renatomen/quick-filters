@@ -6,4 +6,17 @@ export const vault = {
 	async empty(): Promise<void> {
 		await obsidian.emptyVault();
 	},
+
+	/**
+	 * Turns on a CSS snippet of the vault that hides the toolbar of every base: the bar at the top of
+	 * a base where its views show their quick filters. Everything else is drawn as before.
+	 */
+	async hideTheToolbarOfEveryBase(): Promise<void> {
+		await obsidian.hideToolbarsOfBases();
+	},
+
+	/** Turns that snippet off, when it is on: the toolbar of every base is drawn as Obsidian draws it. */
+	async showTheToolbarOfEveryBaseAgain(): Promise<void> {
+		await obsidian.showToolbarsOfBasesAgain();
+	},
 };

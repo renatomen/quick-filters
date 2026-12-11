@@ -177,6 +177,16 @@ export interface ObsidianDriver {
 	/** Takes every file out of the vault, so that it holds no note and no base. A tab that showed one of them no longer does. */
 	emptyVault(): Promise<void>;
 
+	/**
+	 * Has a CSS snippet of the vault hide the toolbar of every base, as a user can with a snippet of
+	 * their own: written to the folder of snippets of the vault and turned on, as in the settings of
+	 * Obsidian's appearance. Done once Obsidian draws with it.
+	 */
+	hideToolbarsOfBases(): Promise<void>;
+
+	/** Turns the snippet of `hideToolbarsOfBases` off, when it is on. Done once Obsidian draws without it. */
+	showToolbarsOfBasesAgain(): Promise<void>;
+
 	/** Creates a note with the given properties, holding the given parts in order. */
 	createNote(name: string, properties?: NoteProperties, parts?: NotePart[]): Promise<void>;
 

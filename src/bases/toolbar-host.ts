@@ -21,11 +21,15 @@ export interface ToggleHost {
 	words: HTMLElement;
 }
 
-/** The host of a place, made on first use. Null when the place has no toolbar. */
+/**
+ * The host of a place, made on first use. Null when the place has no toolbar, and when the place
+ * hides its host: nothing of quick filters is left in it then, since nobody could see it there.
+ */
 export function toggleHostOf(controller: BasesController): ToggleHost | null {
 	const header = controller.viewHeaderEl;
-	const toolbar = header.querySelector('.bases-toolbar');
-	if (!toolbar) {
+	const toolbar = header.querySelector(TOOLBAR);
+	if (!toolbar || hidesHost(controller)) {
+		removeToggleHost(controller);
 		return null;
 	}
 	let toggles = toolbar.querySelector<HTMLElement>(`.${TOGGLES_CLASS}`);
@@ -46,6 +50,24 @@ export function toggleHostOf(controller: BasesController): ToggleHost | null {
 	}
 	return { controls, toggles, words };
 }
+
+/**
+ * Whether the place is drawn while its toolbar, where its quick filters would be shown, is not:
+ * something, such as a CSS snippet, hides the toolbar there. A place that is not drawn at all, such
+ * as a tab behind another, hides nothing: its toolbar is drawn with it once it is shown.
+ */
+function hidesHost(controller: BasesController): boolean {
+	const toolbar = controller.viewHeaderEl.querySelector(TOOLBAR);
+	return isDrawn(controller.viewContainerEl) && !(toolbar && isDrawn(toolbar));
+}
+
+/** Whether an element is drawn: it has a box on the page, so neither it nor anything it sits in is left out of the drawing. */
+function isDrawn(element: Element): boolean {
+	return element.getClientRects().length > 0;
+}
+
+/** What Bases marks the toolbar of a place with, in the header of the place. */
+const TOOLBAR = '.bases-toolbar';
 
 /** Takes the controls and toggles of a place away, and what it says about its quick filters, with the elements that held them. */
 export function removeToggleHost(controller: BasesController): void {

@@ -126,6 +126,17 @@ interface PageMemory {
  */
 type FoundView = LiveView & { found: number; top: number };
 
+/** What Obsidian 1.15.1 keeps of the CSS snippets of a vault, as far as the driver uses it. */
+interface Snippets {
+	enabledSnippets: Set<string>;
+	readSnippets(): Promise<void>;
+	setCssEnabledStatus(name: string, enabled: boolean): void;
+}
+
+/** The name of the CSS snippet the driver hides the toolbars of bases with, and what it holds. */
+const TOOLBAR_HIDING_SNIPPET = 'hide-toolbars-of-bases';
+const TOOLBAR_HIDING_CSS = '.bases-toolbar { display: none; }\n';
+
 /** The undocumented parts of a note's tab used to tell where in the note a base sits. */
 interface NoteViewInternals {
 	previewMode: { containerEl: HTMLElement; renderer: { sections: { el: HTMLElement; start: { line: number } }[] } };
@@ -250,6 +261,51 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		// Back to the files the run started with, which are none: the vault of the suite holds only Obsidian's settings.
 		// The files are deleted through Obsidian, which stays open and keeps its settings and plugins.
 		await obsidianPage.resetVault();
+	}
+
+	async hideToolbarsOfBases(): Promise<void> {
+		await browser.executeObsidian(
+			async ({ app }, name, css) => {
+				const { customCss } = app as unknown as { customCss: Snippets };
+				const folder = `${app.vault.configDir}/snippets`;
+				if (!(await app.vault.adapter.exists(folder))) {
+					await app.vault.adapter.mkdir(folder);
+				}
+				await app.vault.adapter.write(`${folder}/${name}.css`, css);
+				// Obsidian applies the snippets it has listed: the folder is listed again, as the settings of appearance do.
+				await customCss.readSnippets();
+				customCss.setCssEnabledStatus(name, true);
+			},
+			TOOLBAR_HIDING_SNIPPET,
+			TOOLBAR_HIDING_CSS,
+		);
+		await this.untilSnippetApplied(true);
+	}
+
+	async showToolbarsOfBasesAgain(): Promise<void> {
+		await browser.executeObsidian(({ app }, name) => {
+			const { customCss } = app as unknown as { customCss: Snippets };
+			if (customCss.enabledSnippets.has(name)) {
+				customCss.setCssEnabledStatus(name, false);
+			}
+		}, TOOLBAR_HIDING_SNIPPET);
+		await this.untilSnippetApplied(false);
+	}
+
+	/** Waits until Obsidian draws with the snippet that hides toolbars, or without it: Obsidian applies a change of its snippets a moment later. */
+	private async untilSnippetApplied(applied: boolean): Promise<void> {
+		await browser.waitUntil(
+			() =>
+				browser.execute(
+					(css, wanted) => Array.from(document.querySelectorAll('style')).some((style) => style.textContent === css) === wanted,
+					TOOLBAR_HIDING_CSS,
+					applied,
+				),
+			{
+				timeout: CONTROL_TIMEOUT_MS,
+				timeoutMsg: applied ? 'Obsidian does not draw with the snippet that hides the toolbars of bases.' : 'Obsidian still draws with the snippet that hides the toolbars of bases.',
+			},
+		);
 	}
 
 	async createNote(name: string, properties: NoteProperties = {}, parts: NotePart[] = []): Promise<void> {

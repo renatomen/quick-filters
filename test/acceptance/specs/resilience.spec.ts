@@ -840,3 +840,37 @@ describe('A quick filter whose criteria name a property no note has', () => {
 		await quickFilters.inView('Unknown property', 'Everything').shouldShowAsOn('Nowhere');
 	});
 });
+
+describe('A view where its quick filters cannot be shown', () => {
+	beforeEach(async () => {
+		await quickFilters.switchBackOn();
+		await vault.empty();
+		await devices.rememberNoSwitches();
+	});
+
+	// The toolbars a specification hid would hide the toggles of the next.
+	afterEach(async () => {
+		await vault.showTheToolbarOfEveryBaseAgain();
+	});
+
+	const offeringProject = {
+		quickFilters: [{ caption: 'Project', criteria: 'file.hasTag("project")' }],
+		views: [{ name: 'Everything', offers: [{ caption: 'Project', pinned: true }] }],
+	};
+
+	// AE27
+	it('should show its normal results, with "Project" remembered as on, where the toolbar of the base is hidden', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('Out of sight', offeringProject);
+		await quickFilters.inView('Out of sight', 'Everything').switchOn('Project');
+		await bases.view('Out of sight', 'Everything').shouldShow('Alpha');
+		await bases.close('Out of sight');
+		await vault.hideTheToolbarOfEveryBase();
+
+		await bases.open('Out of sight');
+
+		await bases.view('Out of sight', 'Everything').shouldGoOnShowing('Alpha', 'Beta');
+		await quickFilters.inView('Out of sight', 'Everything').shouldShowTogglesFor();
+	});
+});
