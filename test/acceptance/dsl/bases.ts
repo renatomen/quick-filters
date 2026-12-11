@@ -110,19 +110,6 @@ export const bases = {
 				});
 			},
 
-			/**
-			 * The file of the base holds exactly the content given: every section and key with what it
-			 * holds, nothing more, and the keys of every map in the order given.
-			 */
-			async shouldHoldInThisOrder(content: Record<string, unknown>): Promise<void> {
-				await eventually(async () => {
-					const held = await obsidian.contentOfBase(name);
-					assert.deepEqual(held, content, `The file of the base "${name}" does not hold what is expected`);
-					// Equality of maps does not look at the order of their keys; their text does.
-					assert.equal(JSON.stringify(held, null, 2), JSON.stringify(content, null, 2), `The file of the base "${name}" does not hold its keys in the expected order`);
-				});
-			},
-
 			/** Remembers the file of the base as it is on disk right now, byte for byte. */
 			async rememberedAsItIs() {
 				const before = Buffer.from(await obsidian.bytesOfBase(name));

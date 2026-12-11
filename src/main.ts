@@ -38,6 +38,7 @@ export default class QuickFiltersPlugin extends Plugin {
 		switches: this.switches,
 		liveViews: () => this.locator.liveViews(),
 		handOut: (view) => this.showToggles(view),
+		baseInMemory: (file) => this.locator.baseInMemory(file),
 	});
 	/** What is said in passing, once for each reason for as long as the plugin runs. */
 	private readonly notices = new Notices();

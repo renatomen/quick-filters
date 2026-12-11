@@ -1,8 +1,8 @@
-import { Notice, parseYaml, type App, type TFile } from 'obsidian';
+import { Notice } from 'obsidian';
 import { filterOnOneLine, readViewFilter } from '../definitions/reader';
 import { captionTaken, savableOf, withFilterSaved, type Refusal } from '../definitions/writer';
 import { askCaption, askWhether, askWhich } from '../ui/prompts';
-import { change, read, WHY_NOT_CHANGED, type BaseToChange, type NotChanged } from './change';
+import { changeInMemory, readInMemory, WHY_NOT_CHANGED, type BaseToChange, type NotChangedInMemory } from './change';
 
 /** What the action is called, in the menu of a view and on the dialog that asks for the caption. */
 export const SAVE_FILTER = 'Save filter as quick filter';
@@ -20,7 +20,7 @@ const WHAT_TO_SAVE = 'Save which part of the filter?';
 export const NO_CAPTION = 'A quick filter needs a caption.';
 
 /** What is said when nothing was saved, for each reason the file of the base was left as it is. */
-const REFUSALS: Record<Refusal | NotChanged, string> = {
+const REFUSALS: Record<Refusal | NotChangedInMemory, string> = {
 	'no-caption': 'Nothing was saved: a quick filter needs a caption.',
 	'view-gone': 'Nothing was saved: the base no longer has this view.',
 	'no-filter': 'Nothing was saved: this view has no filter of its own.',
@@ -28,7 +28,8 @@ const REFUSALS: Record<Refusal | NotChanged, string> = {
 	'caption-taken': 'Nothing was saved: the base already has a quick filter with this caption.',
 	'not-a-list': 'Nothing was saved: the quick filters in the file of this base are not written as a list.',
 	unreadable: `Nothing was saved: ${WHY_NOT_CHANGED.unreadable}`,
-	unsaved: `Nothing was saved: ${WHY_NOT_CHANGED.unsaved}`,
+	'not-open': `Nothing was saved: ${WHY_NOT_CHANGED['not-open']}`,
+	'not-saved': `Nothing was saved: ${WHY_NOT_CHANGED['not-saved']}`,
 };
 
 /** Why nothing is saved in a view where quick filters are unavailable: the quick filter made of its filter could not narrow it. */
@@ -52,22 +53,22 @@ export interface SavedAs {
 
 /**
  * Why the filter of a view of a base cannot be saved as a quick filter right now, in words, as far
- * as the file of the base tells: the view has no filter of its own that asks anything. The filter
- * of the base itself is not the filter of a view. Nothing when there is something to save.
+ * as the base Bases holds in memory tells: the view has no filter of its own that asks anything. The
+ * filter of the base itself is not the filter of a view. Nothing when there is something to save.
  */
-export async function whyNothingToSave(app: App, baseFile: TFile, viewName: string): Promise<string | null> {
-	try {
-		const filter = readViewFilter(parseYaml(await app.vault.cachedRead(baseFile)), viewName);
-		return savableOf(filter).length === 0 ? 'This view has no filter of its own.' : null;
-	} catch {
-		return 'The file of this base cannot be read.';
+export function whyNothingToSave(target: BaseToChange, viewName: string): string | null {
+	const held = readInMemory(target);
+	if ('refused' in held) {
+		return 'This base is no longer open.';
 	}
+	return savableOf(readViewFilter(held.base, viewName)).length === 0 ? 'This view has no filter of its own.' : null;
 }
 
 /**
  * Saves the filter a view of a base has of its own as a quick filter: reads the filter from the
- * file of the base, asks for a caption, and has the file written, once. What is saved is what the
- * file holds for the view, not what the view shows, which quick filters may be narrowing.
+ * base Bases holds in memory, asks for a caption, and changes the base there, in every place that
+ * shows it, for Bases to save, once. What is saved is what the base holds for the view, not what the
+ * view shows, which quick filters may be narrowing: narrowing never reaches the base in memory.
  *
  * A filter that requires all of several conditions can be saved whole or one condition at a time,
  * the others staying on the view: then it is asked first which, each condition written on one
@@ -83,12 +84,13 @@ export async function whyNothingToSave(app: App, baseFile: TFile, viewName: stri
  *
  * Answers with the caption the file then knows the quick filter by, and with what of the filter
  * was saved; with nothing when nothing was saved, because what asked was dismissed, or because the
- * base is no longer as it was read. Then the file is as it was, and why is said in a notice.
+ * base is no longer as it was read, or because Bases did not save the change. Then why is said in a
+ * notice.
  */
 export async function saveFilterAsQuickFilter(target: BaseToChange, viewName: string, over?: Over): Promise<SavedAs | null> {
 	const { app } = target;
-	// What is asked about is what the file holds once Bases has written what its own editor changed.
-	const held = await read(target);
+	// What is asked about is the base as Bases holds it in memory, with what its own editor changed.
+	const held = readInMemory(target);
 	if ('refused' in held) {
 		new Notice(REFUSALS[held.refused]);
 		return null;
@@ -140,7 +142,7 @@ export async function saveFilterAsQuickFilter(target: BaseToChange, viewName: st
 		return null;
 	}
 	const request = { view: viewName, caption, filter, ...(condition === null ? {} : { condition }), ...(replace ? { replace } : {}) };
-	const outcome = await change(target, (now) => withFilterSaved(now, request));
+	const outcome = await changeInMemory(target, (now) => withFilterSaved(now, request));
 	if ('refused' in outcome) {
 		new Notice(REFUSALS[outcome.refused]);
 		return null;

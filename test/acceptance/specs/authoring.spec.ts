@@ -215,13 +215,14 @@ describe('Making a quick filter from the filter of a view', () => {
 		const projects = {
 			type: 'table',
 			name: 'Projects',
-			order: ['file.name', 'note.priority', 'formula.letters'],
+			// A property of notes by its name alone, as Bases writes it in the order of a view.
+			order: ['file.name', 'priority', 'formula.letters'],
 			limit: 20,
 			columnSize: { 'file.name': 240 },
 			somethingOfAnotherPlugin: { kept: true },
 		};
 
-		it('should leave everything else the file holds as it was, in the order it was', async () => {
+		it('should leave everything else the file holds with the same data, as Bases itself saves it', async () => {
 			await notes.create('Alpha', { tags: ['project'], priority: 'high' });
 			await notes.create('Beta', { tags: ['idea'] });
 			await bases.createHolding('Sections', {
@@ -235,8 +236,8 @@ describe('Making a quick filter from the filter of a view', () => {
 			await quickFilters.inView('Sections', 'Projects').saveFilterAs('High');
 
 			await quickFilters.inView('Sections', 'Projects').shouldShowAsOn('High');
-			// The quick filters of a base that had none go in front; the view loses its filter and gains its choice, last.
-			await bases.base('Sections').shouldHoldInThisOrder({
+			// Bases saves the base: the view loses its filter and gains its choice, and everything else holds what it held.
+			await bases.base('Sections').shouldHold({
 				quickFilters: [{ caption: 'High', criteria: 'priority == "high"' }],
 				...sections,
 				views: [cards, { ...projects, quickFilters: [{ caption: 'High', pinned: true }] }, plain],

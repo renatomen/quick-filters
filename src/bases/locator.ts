@@ -2,9 +2,10 @@ import { Component, type App, type EventRef, type TFile } from 'obsidian';
 import type { Criteria } from '../definitions/model';
 import type { Place } from '../state/place-key';
 import { readBaseInMemory, stopWatchingBaseInMemory, watchBaseInMemory } from './base-in-memory';
+import { changeInEveryPlace, tabOf, wholeBaseOf, type Changed, type NotChanged } from './change-in-memory';
 import type { ViewState } from './capability';
 import { canEvaluate, readCriteria, whyInvalid } from './evaluator';
-import type { BasesController, BasesEntry, BasesTabView } from './internals';
+import type { BasesController, BasesEntry } from './internals';
 import { narrow, release } from './overlay';
 import { drawingOfHost, hidesHost, removeToggleHost, settleHost, toggleHostOf, type ToggleHost } from './toolbar-host';
 
@@ -56,6 +57,28 @@ export interface ViewHandle {
 }
 
 /**
+ * A base, as the authoring actions read and change it: through the base Bases holds in memory in
+ * every live place that shows it, which Bases alone saves to the file (KTD8).
+ */
+export interface BaseInMemory {
+	/**
+	 * The whole base as the plain data its file holds, as Bases holds it in memory at the place that
+	 * shows it in a tab of its own, or at another place when none does; null when no live place shows it.
+	 */
+	read(): unknown;
+	/**
+	 * Changes the base as `how` says of the base `read` gives, in every live place that shows it, has
+	 * Bases save it, and reads the file back. Answers with what `how` made once the file holds the
+	 * change; with why not otherwise: `how` refused, no place shows the base (`not-open`), or the file
+	 * did not come to hold the change (`not-saved`).
+	 *
+	 * Meanwhile no view of the base is handed out; once the change is settled, each is, a moment after
+	 * the answer: what is done in the same turn as the answer, such as setting switches, comes first.
+	 */
+	change<Made extends Changed, Reason extends string>(how: (base: unknown) => Made | { refused: Reason }): Promise<Made | { refused: Reason | NotChanged }>;
+}
+
+/**
  * Finds the bases shown in tabs of their own and embedded in notes, and hands out one view handle
  * for each: when the base is found, again each time its place shows another view, another base, or
  * none, and again each time what quick filters read of the base it holds in memory changes.
@@ -74,6 +97,8 @@ export class ViewLocator extends Component {
 	private readonly sizes = new ResizeObserver(() => window.setTimeout(() => this.lookAtHosts()));
 	/** The elements `sizes` watches. One is never watched twice: watched again, it would be reported again, and so on for ever. */
 	private watched = new WeakSet<Element>();
+	/** The places whose base is being changed: their views are not handed out until the change is settled. */
+	private readonly held = new Set<BasesController>();
 
 	constructor(
 		private readonly app: App,
@@ -102,6 +127,41 @@ export class ViewLocator extends Component {
 	/** The view handles of the places that are live right now; one that was closed is no longer among them. */
 	liveViews(): ViewHandle[] {
 		return placeControllers(this.app).flatMap((controller) => this.found.get(controller)?.view ?? []);
+	}
+
+	/** A base file, as the authoring actions read and change it. */
+	baseInMemory(file: TFile): BaseInMemory {
+		// The live places of the base, the one that shows it in a tab of its own first: a tab can be had to save at once.
+		const places = (): BasesController[] => {
+			const showing = placeControllers(this.app).filter((controller) => controller.query?.file === file);
+			return [...showing.filter((controller) => tabOf(this.app, controller)), ...showing.filter((controller) => !tabOf(this.app, controller))];
+		};
+		return {
+			read: () => {
+				const [first] = places();
+				return first ? wholeBaseOf(first) : null;
+			},
+			change: async (how) => {
+				const changing = places();
+				for (const controller of changing) {
+					this.held.add(controller);
+				}
+				try {
+					return await changeInEveryPlace(this.app, file, changing, how);
+				} finally {
+					// Out of this turn: the action that asked settles its switches first, in the turn of the answer.
+					window.setTimeout(() => {
+						for (const controller of changing) {
+							this.held.delete(controller);
+							const view = this.found.get(controller)?.view;
+							if (view) {
+								this.handOut(controller, view);
+							}
+						}
+					});
+				}
+			},
+		};
 	}
 
 	onunload(): void {
@@ -178,7 +238,7 @@ export class ViewLocator extends Component {
 					const judgeAgain = (): void => {
 						window.setTimeout(() => {
 							if (this.found.get(controller)?.view === view) {
-								this.onView(view);
+								this.handOut(controller, view);
 							}
 						});
 					};
@@ -197,14 +257,21 @@ export class ViewLocator extends Component {
 			};
 			this.found.set(controller, {
 				view,
-				subscription: controller.events.on('view-changed', () => this.onView(view)),
+				subscription: controller.events.on('view-changed', () => this.handOut(controller, view)),
 				hidden: hidesHost(controller),
 			});
 			watchBaseInMemory(controller, () => {
 				if (this.found.get(controller)?.view === view) {
-					this.onView(view);
+					this.handOut(controller, view);
 				}
 			});
+			this.handOut(controller, view);
+		}
+	}
+
+	/** Hands a view out, unless the base of its place is being changed: it is handed out once that is settled. */
+	private handOut(controller: BasesController, view: ViewHandle): void {
+		if (!this.held.has(controller)) {
 			this.onView(view);
 		}
 	}
@@ -234,7 +301,7 @@ export class ViewLocator extends Component {
 			const hidden = hidesHost(controller);
 			if (found && found.hidden !== hidden) {
 				found.hidden = hidden;
-				this.onView(found.view);
+				this.handOut(controller, found.view);
 			}
 		}
 	}
@@ -291,16 +358,11 @@ function entriesOf(controller: BasesController): BasesEntry[] {
 
 /** Whether the tab a controller runs holds a change of its base that it has not written to the file yet. */
 function holdsUnsavedChange(app: App, controller: BasesController): boolean {
-	return app.workspace.getLeavesOfType(BASE_TAB).some((leaf) => {
-		// A tab that has not been shown yet has no view of a base, and holds no change.
-		const view = leaf.view as BasesTabView;
-		// The view stops saying it has a change when it starts to write it: the file has it only once the writing is over.
-		return view.controller === controller && (view.dirty === true || (view.savePromise ?? null) !== null);
-	});
+	// A tab that has not been shown yet has no view of a base, and holds no change.
+	const view = tabOf(app, controller);
+	// The view stops saying it has a change when it starts to write it: the file has it only once the writing is over.
+	return !!view && (view.dirty === true || (view.savePromise ?? null) !== null);
 }
-
-/** What Obsidian calls the kind of tab that shows a base. */
-const BASE_TAB = 'bases';
 
 function isController(candidate: unknown): candidate is BasesController {
 	const controller = candidate as Partial<BasesController> | null | undefined;

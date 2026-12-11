@@ -1,6 +1,6 @@
 import { Notice, type App, type TFile } from 'obsidian';
 import type { ViewState } from '../bases/capability';
-import type { ViewHandle } from '../bases/locator';
+import type { BaseInMemory, ViewHandle } from '../bases/locator';
 import type { OfferedQuickFilter } from '../definitions/model';
 import type { SwitchStore } from '../state/switch-store';
 import type { Editing } from '../ui/editing';
@@ -20,6 +20,8 @@ export interface Surroundings {
 	liveViews(): ViewHandle[];
 	/** Hands a view out again: its toggles, its list and what it says are drawn anew from what its place holds of its base. */
 	handOut(view: ViewHandle): void;
+	/** A base file, as Bases holds it in memory in every live place that shows it. */
+	baseInMemory(file: TFile): BaseInMemory;
 }
 
 /** Why the file of a base is not changed from an embed of it, where an action that would is offered all the same. */
@@ -66,13 +68,7 @@ export class Authoring {
 				title: SAVE_FILTER,
 				icon: 'filter',
 				// A filter saved where quick filters cannot narrow would stop narrowing the view at all.
-				withheld: async () => {
-					if (offering.standing() === 'unavailable') {
-						return NOT_WHILE_UNAVAILABLE;
-					}
-					// While Bases holds a change it has not written, the file does not say what the view has to save: saving waits for it, and says then.
-					return this.unsavedIn(baseFile) ? null : whyNothingToSave(this.around.app, baseFile, viewName);
-				},
+				withheld: () => Promise.resolve(offering.standing() === 'unavailable' ? NOT_WHILE_UNAVAILABLE : whyNothingToSave(this.toChange(baseFile), viewName)),
 				take: () => void this.saveFilter(offering),
 			},
 			{
@@ -141,9 +137,9 @@ export class Authoring {
 	 * Saves the filter a view has of its own as a quick filter, and switches that quick filter on
 	 * in the view, in its place, on this device: the view goes on showing the notes it showed.
 	 *
-	 * The order matters. A switch for a quick filter that the base does not offer is dropped at a
-	 * hand-out. So the quick filter is switched on once the file is written, in the same turn, before
-	 * any place of the base has read it anew and handed its views out again.
+	 * The order matters. The base in memory offers the quick filter at once, and the views of the base
+	 * are handed out once the change is settled, a moment after Bases saved it. So the quick filter is
+	 * switched on in the same turn as the answer, before that hand-out; on no answer, nothing is.
 	 *
 	 * With `overEdited`, what is saved is offered to go over the quick filter that is being edited
 	 * in the view. Either way, an edit whose copy has left the view with what was saved is over.
@@ -281,6 +277,7 @@ export class Authoring {
 			app: this.around.app,
 			file,
 			settled: () => settle(() => this.unsavedIn(file)),
+			inMemory: this.around.baseInMemory(file),
 		};
 	}
 

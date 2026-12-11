@@ -16,6 +16,8 @@ declare module '@obsidian-typings/obsidian-public-1.15.1' {
 	interface BasesQuery {
 		/** The file of the base; a base written in a note has none. The package does not have it. */
 		file?: TFile;
+		/** The text Bases saves of the base: what it holds, written as YAML. The package does not name it. */
+		toString(): string;
 	}
 }
 
@@ -77,6 +79,17 @@ export type BasesQuery = NonNullable<BasesController['query']>;
  * types them otherwise, as its `BasesSubView`.
  */
 export type BasesViewEntries = Pick<BasesViewConfig, 'name' | 'get'>[];
+
+/**
+ * A view of a parsed base, as the plugin changes it in place: its name; its filter of its own,
+ * parsed, absent when it has none; and the keys of its entry Bases does not know, the view's choices
+ * of quick filters among them, absent while there are none. Bases writes each back with the view.
+ */
+export interface BasesViewEntry {
+	name: string;
+	filters?: BasesFilter;
+	data?: Record<string, unknown>;
+}
 
 /**
  * How Bases gives a place its parsed base: when the place is made, after each change made there
