@@ -208,6 +208,11 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		return (await obsidianPage.getPlatform()).isPhone;
 	}
 
+	async runsAsOnATablet(): Promise<boolean> {
+		// What Obsidian itself goes by when it picks the interface to show.
+		return (await obsidianPage.getPlatform()).isTablet;
+	}
+
 	async restartObsidian(): Promise<void> {
 		// With no vault named, the harness quits the app and starts it again on the vault it has open,
 		// with no new copy of the vault and with the folder the app keeps its own data in.

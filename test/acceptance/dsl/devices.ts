@@ -53,4 +53,9 @@ export const devices = {
 	async shouldBeAPhone(): Promise<void> {
 		assert.ok(await obsidian.runsAsOnAPhone(), 'Obsidian does not run as on a phone here');
 	},
+
+	/** Obsidian runs as on a tablet: its mobile interface, at the size of a tablet. */
+	async shouldBeATablet(): Promise<void> {
+		assert.ok(await obsidian.runsAsOnATablet(), 'Obsidian does not run as on a tablet here');
+	},
 };

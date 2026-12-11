@@ -147,6 +147,9 @@ export interface ObsidianDriver {
 	/** Whether Obsidian runs as on a phone: its mobile interface, at the size of a phone. */
 	runsAsOnAPhone(): Promise<boolean>;
 
+	/** Whether Obsidian runs as on a tablet: its mobile interface, at the size of a tablet. */
+	runsAsOnATablet(): Promise<boolean>;
+
 	/**
 	 * Quits Obsidian and starts it again with the same vault, on the same device: the files of the
 	 * vault and what the device keeps for it stay as they are.
