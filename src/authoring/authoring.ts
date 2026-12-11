@@ -20,9 +20,6 @@ export interface Surroundings {
 	baseInMemory(base: ShownBase): BaseInMemory;
 }
 
-/** Why a base is not changed from an embed of it, where an action that would is offered all the same. */
-export const NOT_FROM_AN_EMBED = 'Open the base in a tab of its own to change its quick filters.';
-
 /** A view of a base as it was handed out: what the actions offered in it are about. */
 export interface Offering {
 	view: ViewHandle;
@@ -61,7 +58,7 @@ export class Authoring {
 	/** What can be done about the quick filters of a view as a whole, for the menu beside the control of its list. */
 	actionsOfView(offering: Offering): ViewAction[] {
 		const { base, viewName } = offering;
-		return this.fromHere(offering, [
+		return [
 			{
 				title: SAVE_FILTER,
 				icon: 'filter',
@@ -75,12 +72,12 @@ export class Authoring {
 				withheld: () => Promise.resolve(whyNothingToAdd(this.toChange(base), viewName)),
 				take: () => void this.addToView(offering),
 			},
-		]);
+		];
 	}
 
 	/** What can be done about one quick filter a view offers, for the menu in its row of the list. */
 	actionsOfQuickFilter(offering: Offering, { caption, pinned }: OfferedQuickFilter): ViewAction[] {
-		return this.fromHere(offering, [
+		return [
 			{
 				title: EDIT,
 				icon: 'pencil',
@@ -94,15 +91,7 @@ export class Authoring {
 				: { title: PIN, icon: 'pin', take: () => void this.pin(offering, caption, true) },
 			{ title: REMOVE_FROM_VIEW, icon: 'list-minus', take: () => void this.removeFromView(offering, caption) },
 			{ title: DELETE, icon: 'trash-2', warning: true, take: () => void this.delete(offering, caption) },
-		]);
-	}
-
-	/**
-	 * The actions as they are offered in a view: each one withheld, with why, where a base file is
-	 * embedded in a note (U24.1). They are offered in a tab of the base's own and in a base written in a note.
-	 */
-	private fromHere({ view }: Offering, actions: ViewAction[]): ViewAction[] {
-		return view.embedded ? actions.map((action) => ({ ...action, withheld: () => Promise.resolve(NOT_FROM_AN_EMBED) })) : actions;
+		];
 	}
 
 	/** Why no quick filter can be edited in a view right now, in words; nothing when one can. */
@@ -121,10 +110,6 @@ export class Authoring {
 	 * done about it from where the view says so; nothing when none is being edited there.
 	 */
 	editingIn(offering: Offering): Editing | null {
-		// Where the actions are withheld, so is what ends an edit: both change the base.
-		if (offering.view.embedded) {
-			return null;
-		}
 		const edit = this.edits.of(offering.base.key, offering.viewName);
 		return edit ? { caption: edit.caption, actions: { saveOver: () => void this.saveFilter(offering, true), discard: () => void this.discard(offering) } } : null;
 	}

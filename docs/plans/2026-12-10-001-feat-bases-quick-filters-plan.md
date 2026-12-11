@@ -481,7 +481,7 @@ All are deferred to implementation; none blocks starting.
 - Whether Obsidian's suggest component can stay open after a choice, or the list must reopen with its search kept. Settled in U15.
 - How Discard copy finds the copied condition after the user has changed it. Settled in U19.
 - Which community view type stands in for "another plugin" in AE22. Settled in U27.
-- Whether an authoring action in a base written in a note also writes an id into its block, so that its switches follow the block when blocks are reordered. Settled in U28.
+- Whether an authoring action in a base written in a note also writes an id into its block, so that its switches follow the block when blocks are reordered. Left to the owner (build log, open items).
 
 ### Sources & Research
 

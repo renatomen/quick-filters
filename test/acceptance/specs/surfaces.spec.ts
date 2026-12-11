@@ -174,8 +174,8 @@ describe('A base embedded in a note', () => {
 		await places.embed('Back again', { in: 'Home' }).shouldGoOnShowing('Alpha', 'Beta');
 	});
 
-	// Bases writes a change made in an embed a second later, and tells nobody that it is waiting: a quick filter
-	// saved or changed from there meanwhile would be written over. So only switching is offered there.
+	// Bases writes a change made in an embed a second later, and tells nobody that it is waiting: an action taken
+	// meanwhile is made in the base the embed holds as well, so that the embed's own save carries it.
 	it('should lose neither change when a quick filter is unpinned in the tab of a base right after the base was sorted where it is embedded', async () => {
 		await notes.createTagged('Alpha', 'project');
 		await notes.create('Beta');
@@ -198,20 +198,40 @@ describe('A base embedded in a note', () => {
 		await bases.view('Changed twice', 'Everything').shouldOffer({ caption: 'Project', pinned: false });
 	});
 
-	it('should not offer to change the quick filters of the base where it is embedded, and say to open the base in a tab of its own', async () => {
+	// R24: the same authoring actions as the base itself (owner decision of 2026-12-12).
+	it('should offer to change the quick filters of the base where it is embedded', async () => {
 		await notes.createTagged('Alpha', 'project');
-		await bases.create('Not from here', {
+		await bases.create('From here too', {
 			quickFilters: [project, high],
 			views: [{ name: 'Projects', filter: 'file.hasTag("project")', offers: [{ caption: 'Project', pinned: false }] }],
 		});
-		await notes.createHolding('Home', { text: 'The base, embedded:' }, { embed: 'Not from here' });
+		await notes.createHolding('Home', { text: 'The base, embedded:' }, { embed: 'From here too' });
 		await notes.open('Home', 'reading');
 
-		await places.embed('Not from here', { in: 'Home' }).openActions();
+		await places.embed('From here too', { in: 'Home' }).openActions();
 
-		await quickFilters.actions.shouldWithhold('Save filter as quick filter', /open the base in a tab of its own/i);
-		await quickFilters.actions.shouldWithhold('Add quick filter to this view', /open the base in a tab of its own/i);
+		await quickFilters.actions.shouldOffer('Save filter as quick filter', 'Add quick filter to this view');
 		await quickFilters.actions.dismiss();
+	});
+
+	it('should save the filter of a view as a quick filter to the file of the base where it is embedded, and keep a sort made there just before', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('Saved from an embed', { views: [{ name: 'Projects', filter: 'file.hasTag("project")' }] });
+		await notes.createHolding('Home', { text: 'The base, embedded:' }, { embed: 'Saved from an embed' });
+		await notes.open('Home', 'reading');
+		await places.embed('Saved from an embed', { in: 'Home' }).shouldShow('Alpha');
+
+		// Bases writes a change made in an embed a second after it is made.
+		await places.embed('Saved from an embed', { in: 'Home' }).sortByNoteNameAndGoStraightOn();
+		await places.embed('Saved from an embed', { in: 'Home' }).saveFilterAs('Project');
+
+		await places.embed('Saved from an embed', { in: 'Home' }).shouldShowAsOn('Project');
+		await places.embed('Saved from an embed', { in: 'Home' }).shouldGoOnShowing('Alpha');
+		await bases.base('Saved from an embed').shouldDefineQuickFilters(project);
+		await bases.view('Saved from an embed', 'Projects').shouldOffer({ caption: 'Project', pinned: true });
+		await bases.view('Saved from an embed', 'Projects').shouldHaveNoFilterOfItsOwn();
+		await bases.view('Saved from an embed', 'Projects').shouldHaveASortOrder();
 	});
 });
 

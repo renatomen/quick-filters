@@ -44,11 +44,6 @@ export interface ViewHandle {
 	 * Bases has no evaluator to judge criteria with: that says nothing of the criteria themselves.
 	 */
 	whyInvalid(criteria: Criteria[]): (string | null)[];
-	/**
-	 * Whether the place is a base file embedded in a note. The authoring actions are withheld there
-	 * (U24.1); they are offered in a tab of the base's own and in a base written in a note.
-	 */
-	readonly embedded: boolean;
 }
 
 /** A base on screen, as the authoring actions know it: a base file, or a base written in a note. */
@@ -200,8 +195,6 @@ export class ViewLocator extends Component {
 			if (this.found.has(controller)) {
 				continue;
 			}
-			// A controller stays where it was made: in a tab of its own, or in a note, embedded or written there.
-			const embedded = isEmbedded(controller) && !isWritten(controller);
 			const app = this.app;
 			const view: ViewHandle = {
 				get place(): Place | null {
@@ -247,7 +240,6 @@ export class ViewLocator extends Component {
 					};
 					narrow(controller, query ? criteria.map((one) => readCriteria(query, one)) : [], tell, judgeAgain);
 				},
-				embedded,
 				whyInvalid: (criteria) => {
 					const { query } = controller;
 					const entries = entriesOf(controller);
