@@ -115,8 +115,8 @@ flowchart TB
 **Surfaces**
 
 - R23. Quick filters work on base files opened on desktop, phones and tablets.
-- R24. A base file embedded in a note offers the same quick filters as the file itself.
-- R25. A base written inside a note can use quick filters written by hand within its own text; create, edit, rename, pin, unpin, delete, add to view and remove from view are not offered there.
+- R24. A base file embedded in a note offers the same quick filters as the file itself, and the same authoring and management actions.
+- R25. A base written inside a note offers the quick filters defined within its own text, and create, edit, rename, pin, unpin, delete, add to view and remove from view through the interface, as a base file does. Most users cannot write a quick filter by hand, so authoring through the interface is what makes quick filters usable there. Quick filters written by hand in its text are honoured too.
 - R26. Quick filters narrow Obsidian's built-in view types and view types added by other plugins.
 
 **Distribution and delivery**
@@ -302,7 +302,6 @@ Unless an example says otherwise, the view offers the quick filters it names.
 - A convert button inside Obsidian's own filter editor.
 - Syncing switch state across devices as an option.
 - A setting that applies quick filters by writing the file, as an alternative to the in-memory overlay.
-- Authoring and management actions (create, edit, rename, pin, unpin, delete, add to view, remove from view) for quick filters inside a base written in a note.
 - Keeping a switch on other devices when a quick filter is renamed.
 
 **Outside this product's identity**
@@ -329,7 +328,7 @@ Unless an example says otherwise, the view offers the quick filters it names.
 
 ## Planning Contract
 
-**Product Contract preservation.** Changed with the owner's confirmation on 2026-12-10: R4, R6, R7, R10, R16, R17, R20, R21 and R25 were refined; R30 was added; AE1, AE13, AE14 and AE15 were reworded; AE25, AE26 and AE27 were added; build order moved from AE order to unit order. Changed again by the owner's decisions in the plan review of 2026-12-10: R10, R14, R17 and R25 were refined; the outcomes of F2 and F3 were qualified; the key decisions on file-free switching, editing and a narrowed view gained a stated cost or rule. All other IDs and text are unchanged.
+**Product Contract preservation.** Changed with the owner's confirmation on 2026-12-10: R4, R6, R7, R10, R16, R17, R20, R21 and R25 were refined; R30 was added; AE1, AE13, AE14 and AE15 were reworded; AE25, AE26 and AE27 were added; build order moved from AE order to unit order. Changed again by the owner's decisions in the plan review of 2026-12-10: R10, R14, R17 and R25 were refined; the outcomes of F2 and F3 were qualified; the key decisions on file-free switching, editing and a narrowed view gained a stated cost or rule. Changed again by the owner on 2026-12-12: R24 and R25 now offer authoring and management in an embedded base and in a base written in a note, since most users cannot write quick filters by hand; the deferred item for that authoring was removed; KTD8, the table of states and U28 follow. All other IDs and text are unchanged.
 
 ### Key Technical Decisions
 
@@ -340,7 +339,7 @@ Unless an example says otherwise, the view offers the quick filters it names.
 - KTD5. **Definitions live in one custom top-level section of the base; per-view choices live inside the view's own entry.** Storing choices in the view entry lets them follow a view that is renamed, duplicated or reordered, with no write outside authoring. Keeping choices in the top-level section keyed by view name was rejected as the default because a rename through Bases would orphan them, against R11. If U2 shows Bases discards data inside view entries, the stop condition for view entries applies and the owner decides whether that cost is acceptable.
 - KTD6. **Switch state is one versioned document in Obsidian's vault-scoped device-local storage.** The plugin's own data file syncs, so it holds settings only. The document maps place, then view name, to the switched-on captions, folded for case. One document under one key is needed because the storage cannot list keys, and rename, delete and pruning must reach every stored set. A place is the base path for a tab, the host note path plus base path for an embed, and the host note path plus block ordinal for a base written in a note. Two embeds of one base in one note are the same place. Every live view of the same place and view is notified when its set changes. Paths are updated when a base or host note is renamed or moved, and removed when it is deleted. On read, a stored set is intersected with what the view currently offers.
 - KTD7. **A quick filter is identified by its caption.** Captions are unique per base, compared without regard to case. Renaming migrates device-local state on that device in the same action.
-- KTD8. **The base is written only by authoring actions, through Obsidian's atomic file processing.** A write changes the quick-filter section, the affected view's filter and that view's choices, and leaves everything else as parsed. Authoring reads a view's filter from the file's text, never from the live query, so a narrowed view cannot leak quick-filter criteria into the file. Saving through Bases' own internal save was rejected because it adds a second undocumented dependency to the one path that must be safe.
+- KTD8. **The base is written only by authoring actions, in one write, with one writer of the text per place.** A write changes the quick-filter section, the affected view's filter and that view's choices, and leaves everything else as parsed. In a base tab the write is Obsidian's atomic file processing of the base file. In an embedded base and in a base written in a note, Bases holds the base in memory and rewrites it itself about a second after any change made there, and nothing tells that such a save is waiting, so a file write there would race Bases' save and one of the two changes would be lost. There an action changes Bases' base in memory and lets Bases' own save write it, so Bases stays the only writer of that text; this is the route a view plugin takes with the public `BasesViewConfig.set`. The quick-filter section sits outside any view entry, so this route reaches Bases internals, inside `src/bases/` only. After Bases saves, the plugin reads the text back and says the action failed when it does not hold exactly the intended change. Authoring reads a view's filter as saved, never from the narrowed results, so narrowing cannot leak into what is written. The in-memory route was rejected on 2026-12-10 as a second undocumented dependency on the one path that must be safe; on 2026-12-12 the owner accepted it for the places where no file write can be safe, subject to U28.0's probe. If the probe fails, authoring there is withheld with the reason, as U24.1 does. Whether base tabs move to the same route, which would also end the race between a tab and an embed of one base, is settled by U28.0.
 - KTD9. **Acceptance tests use four layers, with the test tool confined to the driver.** Specifications are named for capabilities and written with a domain language of bases, views, notes, places and quick filters. A protocol driver interface hides Obsidian; one implementation drives a real, sandboxed Obsidian through WebdriverIO. Assertions wait by polling with a timeout, never by sleeping. "Unchanged" is asserted by comparing file bytes.
 - KTD10. **A fast unit suite covers pure logic only.** Definition parsing, state keys, intersection, caption rules and filter composition run under Vitest. Nothing that depends on Bases is mocked.
 - KTD11. **The version matrix is the earliest supported and the latest public release, plus a daily canary.** Both are 1.15.1 at the start. The canary also runs the U2 characterization scenarios. Against public releases it reports internals drift within a day of a release becoming public. Warning ahead of users comes only from a run against early access.
@@ -410,7 +409,7 @@ sequenceDiagram
 
 A view leaves Unavailable or Hidden when the next capability check passes.
 A toggle is drawn as off, applying or on; applying is announced as busy.
-A base written in a note offers switching only, in every state (R25).
+An embedded base and a base written in a note offer the actions of a base tab in each state, once U28.0's probe confirms the write route of KTD8; until then their actions are withheld with the reason (R24, R25).
 
 **Acceptance test layers.**
 
@@ -482,6 +481,7 @@ All are deferred to implementation; none blocks starting.
 - Whether Obsidian's suggest component can stay open after a choice, or the list must reopen with its search kept. Settled in U15.
 - How Discard copy finds the copied condition after the user has changed it. Settled in U19.
 - Which community view type stands in for "another plugin" in AE22. Settled in U27.
+- Whether an authoring action in a base written in a note also writes an id into its block, so that its switches follow the block when blocks are reordered. Settled in U28.
 
 ### Sources & Research
 
@@ -523,7 +523,7 @@ Units are groups, not deliverables. The numbered test scenarios of a unit are it
 | U25 | AE26: embed switches separate | `src/state/place-key.ts` | U24 |
 | U26 | AE27: no narrowing without toggles | `src/bases/toolbar-host.ts` | U12, U24 |
 | U27 | AE22: third-party view | `src/bases/locator.ts` | U14 |
-| U28 | AE23: base written in a note | `src/definitions/reader.ts` | U25 |
+| U28 | AE23: base written in a note, and authoring outside base tabs | `src/definitions/reader.ts`, `src/bases/` | U25 |
 | U29 | AE24: phones | `src/bases/toolbar-host.ts`, `styles.css` | U26 |
 | U30 | Release readiness | `README.md`, `.github/workflows/canary.yml` | U5, U7, U8, U9, U12, U19, U21, U22, U23, U27, U28, U29 |
 
@@ -919,18 +919,23 @@ Units are groups, not deliverables. The numbered test scenarios of a unit are it
   - U27.2 Built-in table, cards and list views narrow the same way.
 - **Verification:** AE22 passes with no code path naming a specific view type.
 
-### U28. AE23: base written in a note
+### U28. AE23: base written in a note, and authoring outside base tabs
 
-- **Goal:** A base written inside a note uses hand-written quick filters, and the note never changes.
-- **Requirements:** R5, R25; AE23
+- **Goal:** A base written inside a note uses its quick filters, switching never changes the note, and quick filters can be authored through the interface there and in an embedded base.
+- **Requirements:** R5, R19, R24, R25; AE23
 - **Dependencies:** U25
-- **Files:** `src/definitions/reader.ts`, `src/bases/locator.ts`, `src/ui/menu.ts`, `test/acceptance/specs/surfaces.spec.ts`
-- **Approach:** Read definitions and choices from the block's own text. Use the block form of the place key. Offer no authoring or management action there: create, edit, rename, pin, unpin, delete, add to view and remove from view (R25).
+- **Files:** `src/definitions/reader.ts`, `src/bases/locator.ts`, `src/bases/` (the write route through Bases' base in memory), `src/authoring/`, `test/acceptance/specs/surfaces.spec.ts`, `test/acceptance/specs/authoring.spec.ts`
+- **Approach:** Start with the probe U28.0. Read definitions and choices from the block's own text. Use the block form of the place key. Authoring in an embedded base and in a base written in a note goes through Bases' base in memory and Bases' own save (KTD8); the text outside the parts an action changes stays as it was.
+- **Execution note:** U28.0 is a probe, not a feature: throwaway specifications or instrumentation on 1.15.1, its findings recorded, and a go or no-go recorded in the build log before any authoring code is written. On no-go, authoring in those places stays withheld with the reason, U28.3 to U28.6 are replaced by a specification of that withholding, and the owner is told.
 - **Test scenarios:**
+  - U28.0 Probe. A change made to Bases' base in memory (the quick-filter section, a view's filter and its choices) is saved by Bases in a base tab, an embedded base and a base written in a note. The saved text holds exactly that change and nothing of the narrowing. A change made in Bases' own interface just before is kept, not lost. In a note, the text outside the block is byte-identical. Also settles whether base tabs move to the same route.
   - U28.1 Covers AE23. "Project" defined in the block narrows its view, and the note is unchanged.
-  - U28.2 The plugin's menu offers no action that writes in that place.
-  - U28.3 Two base blocks in one note keep separate switches.
-- **Verification:** AE23 passes; the note is byte-identical after switching.
+  - U28.2 Two base blocks in one note keep separate switches.
+  - U28.3 Saving a view's filter as a quick filter in a base written in a note writes it into that block only; the rest of the note is byte-identical.
+  - U28.4 Rename, pin, unpin, delete, add to view and remove from view work in a base written in a note, each changing only its block.
+  - U28.5 Saving a view's filter as a quick filter in an embedded base writes it to the base file, and a sort changed in the embed just before is kept.
+  - U28.6 An action in a base tab right after a change made in an embed of the same base loses neither change; or, if base tabs keep the file route, this is recorded as a known limit.
+- **Verification:** AE23 passes; the note is byte-identical after switching; after each authoring action in a note, the note differs only inside the block and only as intended; the only file write in `src/` is still the one in `src/definitions/writer.ts`; each place has one writer of its text.
 
 ### U29. AE24: phones
 
