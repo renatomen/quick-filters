@@ -74,8 +74,7 @@ export class Authoring {
 			{
 				title: ADD_TO_VIEW,
 				icon: 'list-plus',
-				// While Bases holds a change it has not written, the file does not say what the view offers: adding waits for it, and says then.
-				withheld: () => (this.unsavedIn(baseFile) ? Promise.resolve(null) : whyNothingToAdd(this.around.app, baseFile, viewName)),
+				withheld: () => Promise.resolve(whyNothingToAdd(this.toChange(baseFile), viewName)),
 				take: () => void this.addToView(offering),
 			},
 		]);
@@ -242,8 +241,8 @@ export class Authoring {
 	}
 
 	/**
-	 * Has a view of a base offer one more of the quick filters its base defines, not pinned. Once its
-	 * place has read the file anew, the view lists it, switched off.
+	 * Has a view of a base offer one more of the quick filters its base defines, not pinned. Once the
+	 * base has answered, the view lists it, switched off.
 	 */
 	private async addToView({ baseFile, viewName }: Offering): Promise<void> {
 		await addQuickFilterToView(this.toChange(baseFile), viewName);
