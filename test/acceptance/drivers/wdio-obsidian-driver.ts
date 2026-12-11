@@ -1703,6 +1703,19 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		return keyboardIsOnToggle(caption);
 	}
 
+	async whatToggleSaysWhenKeyboardReachesIt(base: string, view: string, caption: string): Promise<string | null> {
+		await this.showView(base, view);
+		if (!(await this.goBackThroughToolbarByKeyboard(base, () => keyboardIsOnToggle(caption)))) {
+			throw new Error(`The toggle of the quick filter "${caption}" in the view "${view}" of the base "${base}" was not reached with the keyboard.`);
+		}
+		// What has the keyboard is read out with its description: the text of the elements it names, in order.
+		return browser.execute(() => {
+			const describedBy = (document.activeElement?.getAttribute('aria-describedby') ?? '').split(/\s+/).filter((id) => id !== '');
+			const described = describedBy.map((id) => document.getElementById(id)?.innerText.trim() ?? '').filter((text) => text !== '');
+			return described.length > 0 ? described.join(' ') : null;
+		});
+	}
+
 	async switchQuickFilterByKeyboard(base: string, view: string, caption: string): Promise<void> {
 		await this.showView(base, view);
 		if (!(await this.goBackThroughToolbarByKeyboard(base, () => keyboardIsOnToggle(caption)))) {

@@ -1026,6 +1026,17 @@ export const quickFilters = {
 				});
 			},
 
+			/**
+			 * A user on the keyboard alone, gone to the toggle of the quick filter, is told that it is
+			 * invalid, and why, in words that match `why`.
+			 */
+			async shouldLetKeyboardReadWhyInvalid(caption: string, why: RegExp): Promise<void> {
+				const said = await obsidian.whatToggleSaysWhenKeyboardReachesIt(base, view, caption);
+				const of = `The toggle of the quick filter "${caption}" in the view "${view}" of the base "${base}", reached with the keyboard,`;
+				assert.ok(said !== null && /\binvalid\b/i.test(said), `${of} does not say it is invalid; it says ${said === null ? 'nothing' : `"${said}"`}`);
+				assert.ok(why.test(said), `${of} does not say why it is invalid; it says "${said}"`);
+			},
+
 			/** The toggle of the quick filter is there, and is not drawn as switched on. */
 			async shouldNotShowAsOn(caption: string): Promise<void> {
 				await eventually(async () => {

@@ -679,6 +679,18 @@ describe('A quick filter whose criteria Bases cannot understand', () => {
 		await bases.view('Became invalid', 'Everything').shouldShow('Alpha');
 		await quickFilters.inView('Became invalid', 'Everything').shouldShowAsOn('Project');
 	});
+
+	it('should let a user on the keyboard alone read on its toggle why it is invalid', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('Read by keyboard', {
+			quickFilters: [broken],
+			views: [{ name: 'Everything', offers: [{ caption: 'Broken', pinned: true }] }],
+		});
+		await quickFilters.inView('Read by keyboard', 'Everything').shouldShowAsInvalid('Broken');
+
+		await quickFilters.inView('Read by keyboard', 'Everything').shouldLetKeyboardReadWhyInvalid('Broken', /cannot read its criteria/);
+	});
 });
 
 

@@ -640,6 +640,14 @@ export interface ObsidianDriver {
 	reachToggleByKeyboard(base: string, view: string, caption: string): Promise<boolean>;
 
 	/**
+	 * Goes to the toggle a view of a base shows for a quick filter with the keyboard alone, key by
+	 * key, through the toolbar of the base, and tells what the toggle says of itself once the keyboard
+	 * is on it, as it is read out to a user who cannot see it; null when it says nothing. Fails when
+	 * the keyboard does not get to it.
+	 */
+	whatToggleSaysWhenKeyboardReachesIt(base: string, view: string, caption: string): Promise<string | null>;
+
+	/**
 	 * What the toggle a view of a base shows for a quick filter says of itself to assistive
 	 * technology, beyond its caption: its description. Null when it has none.
 	 */
