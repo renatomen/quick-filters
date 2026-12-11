@@ -204,15 +204,15 @@ export class Authoring {
 	 * wherever it was on, on this device.
 	 *
 	 * The order matters, as it does for saving. A switch for a caption the base does not offer is
-	 * dropped at a hand-out. So the switches follow the caption once the file is written, in the same
-	 * turn, before any place of the base has read it anew and handed its views out again.
+	 * dropped at a hand-out. So the switches follow the caption in the turn the base answers, before
+	 * its views are handed out with the new caption.
 	 */
 	private async rename({ baseFile }: Offering, caption: string): Promise<void> {
 		const renamed = await renameQuickFilter(this.toChange(baseFile), caption);
 		if (renamed === null) {
 			return;
 		}
-		// By the path the base has now: it may have been renamed while its file was written.
+		// By the path the base has now: it may have been renamed while the change was saved.
 		this.around.switches.renamed(baseFile.path, renamed.from, renamed.to);
 		// A copy of it that is being edited is saved over it under its new caption.
 		this.edits.renamed(baseFile.path, renamed.from, renamed.to);

@@ -2,7 +2,7 @@ import { Notice, parseYaml, type App, type TFile } from 'obsidian';
 import { countViewsOffering, readNotOffered } from '../definitions/reader';
 import { captionOfAnother, captionTaken, withChoiceAdded, withChoicePinned, withChoiceRemoved, withQuickFilterDeleted, withQuickFilterRenamed } from '../definitions/writer';
 import { askCaption, askWhether, askWhich } from '../ui/prompts';
-import { change, read, WHY_NOT_CHANGED, type BaseToChange } from './change';
+import { change, changeInMemory, read, readInMemory, WHY_NOT_CHANGED, type BaseToChange } from './change';
 import { NO_CAPTION } from './save-as-quick-filter';
 
 /** What the action that has a view offer one more of the quick filters of its base is called, in the menu of the view. */
@@ -88,8 +88,8 @@ const NOT_RENAMED = {
 	'not-defined': 'Nothing was renamed: the base no longer defines this quick filter.',
 	'same-caption': 'Nothing was renamed: the quick filter has this caption already.',
 	'caption-taken': 'Nothing was renamed: the base has another quick filter with this caption.',
-	unreadable: `Nothing was renamed: ${WHY_NOT_CHANGED.unreadable}`,
-	unsaved: `Nothing was renamed: ${WHY_NOT_CHANGED.unsaved}`,
+	'not-open': `Nothing was renamed: ${WHY_NOT_CHANGED['not-open']}`,
+	'not-saved': `Nothing was renamed: ${WHY_NOT_CHANGED['not-saved']}`,
 };
 
 /** A quick filter as it was renamed: the caption the file of its base knew it by, and the one it knows it by now. */
@@ -99,9 +99,9 @@ export interface RenamedTo {
 }
 
 /**
- * Renames a quick filter of a base: asks for the caption, with the present one filled in, and has
- * the file of the base written, once, with the quick filter under the new caption where the base
- * defines it and in every view that offers it.
+ * Renames a quick filter of a base: asks for the caption, with the present one filled in, and
+ * changes the base Bases holds in memory, for Bases to save, with the quick filter under the new
+ * caption where the base defines it and in every view that offers it.
  *
  * No caption, and the caption of another quick filter of the base, whatever its capitals, are
  * refused as they are typed, with why said under the box; its own caption with other capitals is
@@ -111,8 +111,8 @@ export interface RenamedTo {
  * not be changed so, which is said in a notice.
  */
 export async function renameQuickFilter(base: BaseToChange, caption: string): Promise<RenamedTo | null> {
-	// What is said about a caption is said of what the file holds once Bases has written what its own editor changed.
-	const held = await read(base);
+	// What is said about a caption is said of the base as Bases holds it in memory.
+	const held = readInMemory(base);
 	if ('refused' in held) {
 		new Notice(NOT_RENAMED[held.refused]);
 		return null;
@@ -132,7 +132,7 @@ export async function renameQuickFilter(base: BaseToChange, caption: string): Pr
 	if (to === null) {
 		return null;
 	}
-	const outcome = await change(base, (held) => withQuickFilterRenamed(held, { caption, to }));
+	const outcome = await changeInMemory(base, (held) => withQuickFilterRenamed(held, { caption, to }));
 	if ('refused' in outcome) {
 		new Notice(NOT_RENAMED[outcome.refused]);
 		return null;
