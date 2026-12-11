@@ -166,8 +166,9 @@ export default class QuickFiltersPlugin extends Plugin {
 					state,
 					Array.from(invalid.keys()),
 				);
-				toggles.show(looks);
+				// The count of the list first: it takes room from the toggles, which keep the one last pressed in sight.
 				list.show();
+				toggles.show(looks);
 			};
 			// Asked to narrow, the view is pending until it is told how it stands.
 			show('pending');

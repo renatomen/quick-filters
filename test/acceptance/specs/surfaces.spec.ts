@@ -271,4 +271,23 @@ describe('A view with many pinned quick filters, in a pane beside another', () =
 		await bases.view('Many beside', 'Everything').shouldShow('Alpha');
 		await bases.view('Many beside', 'Everything').shouldHaveItsOwnControlsInSight();
 	});
+
+	it('should go on showing how many quick filters are on, once the last of them is switched on where they have scrolled to it', async () => {
+		await notes.create('Alpha', { tags: captions.map(tagOf) });
+		await notes.create('Beta');
+		await bases.create('Counted beside', {
+			quickFilters: captions.map((caption) => ({ caption, criteria: `file.hasTag("${tagOf(caption)}")` })),
+			views: [{ name: 'Everything', offers: captions.map((caption) => ({ caption, pinned: true })) }],
+		});
+		await notes.open('Beta', 'reading');
+		await bases.openBeside('Counted beside');
+		await bases.view('Counted beside', 'Everything').shouldShow('Alpha', 'Beta');
+		await quickFilters.inView('Counted beside', 'Everything').shouldHaveOutOfSight('Needs review');
+
+		await quickFilters.inView('Counted beside', 'Everything').switchOn('Needs review');
+
+		await bases.view('Counted beside', 'Everything').shouldShow('Alpha');
+		await quickFilters.inView('Counted beside', 'Everything').shouldShowOnTheListControlThatThisManyAreOn(1);
+		await quickFilters.inView('Counted beside', 'Everything').shouldHaveInSight('Needs review');
+	});
 });

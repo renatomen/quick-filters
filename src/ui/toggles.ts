@@ -64,6 +64,8 @@ export function drawToggles(
 	host.words.querySelector(`.${UNAVAILABLE_CLASS}`)?.remove();
 	host.words.querySelectorAll(`.${INVALID_CLASS}`).forEach((said) => said.remove());
 	const toggles = new Map<OfferedQuickFilter, HTMLElement>();
+	// The quick filter whose toggle was last pressed, until it is drawn as on or off: kept in sight meanwhile.
+	let pressed: OfferedQuickFilter | null = null;
 	const draw = (quickFilter: OfferedQuickFilter, before: HTMLElement | null): void => {
 		const toggle = createEl('button', {
 			cls: 'quick-filters-toggle',
@@ -75,6 +77,7 @@ export function drawToggles(
 		toggle.appendText(quickFilter.caption);
 		toggle.addEventListener('click', () => {
 			if (toggle.getAttribute('aria-disabled') !== 'true') {
+				pressed = quickFilter;
 				onClick(quickFilter);
 			}
 		});
@@ -152,6 +155,12 @@ export function drawToggles(
 				}
 				// A toggle that cannot be switched is described by the reason the view gives: whoever gets to it is told why.
 				say(toggle, 'aria-describedby', look === 'invalid' ? invalid.get(caption)?.id : unavailable?.id);
+			}
+			// A toggle grows by its mark once it is on: one pressed at the edge of toggles that scroll would be cut there.
+			const pressedToggle = pressed && toggles.get(pressed);
+			pressedToggle?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+			if (!pressed || !pressedToggle || looks.get(pressed.caption) !== 'applying') {
+				pressed = null;
 			}
 		},
 	};
