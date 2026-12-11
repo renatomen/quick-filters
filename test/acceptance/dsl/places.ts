@@ -102,6 +102,15 @@ function at(place: Place, description: string, which?: number) {
 			});
 		},
 
+		/** The place, on screen once, shows the toggle of the quick filter as switched on. */
+		async shouldShowAsOn(caption: string): Promise<void> {
+			await eventually(async () => {
+				const on = await obsidian.quickFilterShownAsOnInEachAt(place, caption);
+				assert.equal(on.length, 1, `${description} is on screen ${on.length} times, not once`);
+				assert.ok(on[0], `${description} does not show the quick filter "${caption}" as on`);
+			});
+		},
+
 		/** Each time the place is on screen, it shows the toggle of the quick filter as switched on. */
 		async shouldShowAsOnInEach(caption: string): Promise<void> {
 			await eventually(async () => {

@@ -327,6 +327,20 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		}
 	}
 
+	async closeNote(note: string): Promise<void> {
+		const closed = await browser.executeObsidian(({ app }, path) => {
+			const tabs = app.workspace.getLeavesOfType('markdown').filter((leaf) => leaf.getViewState().state?.file === path);
+			for (const tab of tabs) {
+				// What the close button of a tab does.
+				tab.detach();
+			}
+			return tabs.length;
+		}, notePath(note));
+		if (closed === 0) {
+			throw new Error(`The note "${note}" is not open in any tab to be closed.`);
+		}
+	}
+
 	async openNoteBeside(note: string): Promise<void> {
 		const opened = await browser.executeObsidian(async ({ app }, path) => {
 			if (!app.vault.getFileByPath(path)) {

@@ -189,6 +189,9 @@ export interface ObsidianDriver {
 	/** Opens a note in a tab of its own, for reading or for editing. */
 	openNote(note: string, mode: NoteMode): Promise<void>;
 
+	/** Closes every tab that shows a note. */
+	closeNote(note: string): Promise<void>;
+
 	/** Opens a note for editing in a pane of its own, beside what is on screen, which stays on screen. */
 	openNoteBeside(note: string): Promise<void>;
 

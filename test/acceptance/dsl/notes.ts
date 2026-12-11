@@ -21,6 +21,11 @@ export const notes = {
 		await obsidian.createNotes(count, name);
 	},
 
+	/** Closes the note: every tab that shows it. */
+	async close(name: string): Promise<void> {
+		await obsidian.closeNote(name);
+	},
+
 	/** Opens the note for editing in a pane beside what is on screen, which stays on screen. */
 	async openBeside(name: string): Promise<void> {
 		await obsidian.openNoteBeside(name);
