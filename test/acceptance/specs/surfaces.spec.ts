@@ -95,6 +95,25 @@ describe('A base embedded in a note', () => {
 		await places.embed('Twice', { in: 'Home' }).shouldShowAsOnInEach('Project');
 	});
 
+	// AE26
+	it("should keep an embedded view's switches separate from the base's own tab", async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('Apart', {
+			quickFilters: [project],
+			views: [{ name: 'Everything', filter: 'file.basename != "Home"', offers: offeringProject }],
+		});
+		await notes.createHolding('Home', { text: 'The base, embedded:' }, { embed: 'Apart' });
+		await notes.open('Home', 'reading');
+
+		await places.embed('Apart', { in: 'Home' }).switchOn('Project');
+		await places.embed('Apart', { in: 'Home' }).shouldShow('Alpha');
+
+		await bases.open('Apart');
+		await bases.view('Apart', 'Everything').shouldGoOnShowing('Alpha', 'Beta');
+		await quickFilters.inView('Apart', 'Everything').shouldShowAsOff('Project');
+	});
+
 	// Bases writes a change made in an embed a second later, and tells nobody that it is waiting: a quick filter
 	// saved or changed from there meanwhile would be written over. So only switching is offered there.
 	it('should not offer to change the quick filters of the base where it is embedded, and say to open the base in a tab of its own', async () => {
