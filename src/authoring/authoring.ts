@@ -260,8 +260,8 @@ export class Authoring {
 	/**
 	 * Has a view of a base stop offering a quick filter. Its switch is forgotten in that view of every
 	 * place that shows the base, shown right now or not, so that it is not on again when the view
-	 * offers the quick filter once more. Once each place of the base has read the file anew its views
-	 * are handed out again, and the other views go on as they were.
+	 * offers the quick filter once more. Once the base has answered its views are handed out again,
+	 * and the other views go on as they were.
 	 */
 	private async removeFromView({ baseFile, viewName }: Offering, caption: string): Promise<void> {
 		if (await removeQuickFilterFromView(this.toChange(baseFile), viewName, caption)) {

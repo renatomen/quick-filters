@@ -2,7 +2,7 @@ import { Notice } from 'obsidian';
 import { countViewsOffering, readNotOffered } from '../definitions/reader';
 import { captionOfAnother, captionTaken, withChoiceAdded, withChoicePinned, withChoiceRemoved, withQuickFilterDeleted, withQuickFilterRenamed } from '../definitions/writer';
 import { askCaption, askWhether, askWhich } from '../ui/prompts';
-import { change, changeInMemory, readInMemory, WHY_NOT_CHANGED, type BaseToChange } from './change';
+import { changeInMemory, readInMemory, WHY_NOT_CHANGED, type BaseToChange } from './change';
 import { NO_CAPTION } from './save-as-quick-filter';
 
 /** What the action that has a view offer one more of the quick filters of its base is called, in the menu of the view. */
@@ -168,18 +168,18 @@ export async function pinQuickFilter(base: BaseToChange, viewName: string, capti
 const NOT_REMOVED = {
 	'view-gone': 'Nothing was removed: the base no longer has this view.',
 	'not-offered': 'Nothing was removed: this view no longer offers this quick filter.',
-	unreadable: `Nothing was removed: ${WHY_NOT_CHANGED.unreadable}`,
-	unsaved: `Nothing was removed: ${WHY_NOT_CHANGED.unsaved}`,
+	'not-open': `Nothing was removed: ${WHY_NOT_CHANGED['not-open']}`,
+	'not-saved': `Nothing was removed: ${WHY_NOT_CHANGED['not-saved']}`,
 };
 
 /**
- * Removes a quick filter from a view of a base: has the file of the base written, once, with the
- * view no longer offering it. Nothing is asked: the quick filter stays defined, and offered by
- * the other views, and can be added to the view again. Answers whether the file was written; when
- * it was not, why is said in a notice.
+ * Removes a quick filter from a view of a base: changes the base Bases holds in memory, for Bases to
+ * save, with the view no longer offering it. Nothing is asked: the quick filter stays defined, and
+ * offered by the other views, and can be added to the view again. Answers whether the base was
+ * changed; when it was not, why is said in a notice.
  */
 export async function removeQuickFilterFromView(base: BaseToChange, viewName: string, caption: string): Promise<boolean> {
-	const outcome = await change(base, (held) => withChoiceRemoved(held, { view: viewName, caption }));
+	const outcome = await changeInMemory(base, (held) => withChoiceRemoved(held, { view: viewName, caption }));
 	if ('refused' in outcome) {
 		new Notice(NOT_REMOVED[outcome.refused]);
 		return false;
