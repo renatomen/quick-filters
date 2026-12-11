@@ -193,7 +193,7 @@ describe('A base embedded in a note', () => {
 	});
 });
 
-describe('A view of a type another plugin adds to Bases', () => {
+describe("A view of a type another plugin adds to Bases, and of each of Bases' own", () => {
 	beforeEach(async () => {
 		await vault.empty();
 		await devices.rememberNoSwitches();
@@ -215,6 +215,27 @@ describe('A view of a type another plugin adds to Bases', () => {
 
 		await bases.view('Rolled', 'Everything').shouldShow('Alpha');
 	});
+
+	// Bases' own layouts, beside it: a quick filter narrows each of them the same way.
+	for (const [layout, laidOut] of [
+		['table', 'a table'],
+		['cards', 'cards'],
+		['list', 'a list'],
+	] as const) {
+		it(`should show only the project notes in a view Bases lays out as ${laidOut}, with "Project" switched on`, async () => {
+			await notes.createTagged('Alpha', 'project');
+			await notes.create('Beta');
+			await bases.create(`Laid out as ${layout}`, {
+				quickFilters: [project],
+				views: [{ name: 'Everything', layout, offers: [{ caption: 'Project', pinned: true }] }],
+			});
+			await bases.view(`Laid out as ${layout}`, 'Everything').shouldShow('Alpha', 'Beta');
+
+			await quickFilters.inView(`Laid out as ${layout}`, 'Everything').switchOn('Project');
+
+			await bases.view(`Laid out as ${layout}`, 'Everything').shouldShow('Alpha');
+		});
+	}
 });
 
 /** Text that takes many screens, in paragraphs of a line each. */
