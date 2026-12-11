@@ -93,8 +93,9 @@ export class SwitchStore {
 	}
 
 	/**
-	 * Has the switches of a quick filter go with it when it is renamed in the file of its base: in
-	 * every view of every place that shows that base, in a tab or embedded in a note, the switch is
+	 * Has the switches of a quick filter go with it when it is renamed in its base, known by its key
+	 * (`baseKeyOf`): in every view of every place that shows that base, in a tab or embedded in a
+	 * note, or the one place of a base written in a note, the switch is
 	 * kept under the new caption, in the place the old one had among the ones that are on.
 	 */
 	renamed(base: string, from: string, to: string): void {
@@ -102,7 +103,7 @@ export class SwitchStore {
 	}
 
 	/**
-	 * Forgets the switches of a quick filter that is deleted from the file of its base: in every
+	 * Forgets the switches of a quick filter that is deleted from its base, known by its key: in every
 	 * view of every place that shows that base, in a tab or embedded in a note. A quick filter the
 	 * base defines later with the same caption starts switched off.
 	 */
@@ -120,7 +121,7 @@ export class SwitchStore {
 		this.changeIn(base, (on, inView) => (inView === view && on.includes(caption) ? on.filter((other) => other !== caption) : on));
 	}
 
-	/** Changes what is kept as on in every view of every place that shows the base of a file, and writes the document when that changed anything. */
+	/** Changes what is kept as on in every view of every place that shows the base of a key, and writes the document when that changed anything. */
 	private changeIn(base: string, change: (on: string[], view: string) => string[]): void {
 		const switches = switchesIn(this.storage.read());
 		let changed = false;

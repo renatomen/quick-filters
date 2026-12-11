@@ -1,5 +1,6 @@
 import { parseYaml, type App, type TFile } from 'obsidian';
 import type { BasesController, BasesQueryClass, BasesTabView, BasesViewEntry } from './internals';
+import { textOfWrittenBase } from './written-blocks';
 
 /**
  * Changing a base through the base Bases holds in memory in each place that shows it, and letting
@@ -22,7 +23,17 @@ export interface Changed {
 	base: unknown;
 }
 
-/** How long the file is watched for the change, after the place that saves was asked to: an embed saves after 1 s, a note in live preview after about 2 s. */
+/** Where Bases saves a base: its file, or, for a base written in a note, the block of the note it is written in (counted from 0). */
+export interface SavedTo {
+	file: TFile;
+	block: number | null;
+}
+
+/**
+ * How long the file is watched for the change, after the place that saves was asked to: an embed saves
+ * after 1 s; a base written in a note 0.1 s after in reading view, and in live preview with the note,
+ * which its editor saves about 2 s after.
+ */
 const SAVED_WITHIN_MS = 4000;
 
 /** How often the file is read meanwhile. */
@@ -65,7 +76,7 @@ const BASE_TAB = 'bases';
  */
 export async function changeInEveryPlace<Made extends Changed, Reason extends string>(
 	app: App,
-	file: TFile,
+	savedTo: SavedTo,
 	places: BasesController[],
 	how: (base: unknown) => Made | { refused: Reason },
 ): Promise<Made | { refused: Reason | NotChanged }> {
@@ -97,14 +108,19 @@ export async function changeInEveryPlace<Made extends Changed, Reason extends st
 	// the base would also leave the tab's write of two seconds later armed, even once flushed, and that
 	// write puts the file in Bases' own form again if anything else writes it meanwhile.
 	await tab?.save();
-	return (await savedWithin(app, file, before, after)) ? made : { refused: 'not-saved' };
+	return (await savedWithin(app, savedTo, before, after)) ? made : { refused: 'not-saved' };
 }
 
-/** Whether the file of a base comes to hold the change from `before` to `after`, read back for a bounded time. */
-async function savedWithin(app: App, file: TFile, before: unknown, after: unknown): Promise<boolean> {
+/**
+ * Whether the file of a base comes to hold the change from `before` to `after`, read back for a bounded
+ * time: for a base written in a note, the block it is written in, and nothing else of the note.
+ */
+async function savedWithin(app: App, { file, block }: SavedTo, before: unknown, after: unknown): Promise<boolean> {
 	for (let waited = 0; ; waited += LOOK_AGAIN_MS) {
 		try {
-			if (holdsChange(parseYaml(await app.vault.read(file)), before, after)) {
+			const text = await app.vault.read(file);
+			const saved = block === null ? text : textOfWrittenBase(text, block);
+			if (saved !== null && holdsChange(parseYaml(saved), before, after)) {
 				return true;
 			}
 		} catch {

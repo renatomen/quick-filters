@@ -1,11 +1,10 @@
-import type { App, TFile } from 'obsidian';
+import type { App } from 'obsidian';
 import type { BaseInMemory } from '../bases/locator';
 import type { Changed } from '../definitions/changes';
 
 /** A base, as an authoring action gets at it. */
 export interface BaseToChange {
 	app: App;
-	file: TFile;
 	/** The base as Bases holds it in memory in every live place that shows it, which Bases alone saves to the file. */
 	inMemory: BaseInMemory;
 }

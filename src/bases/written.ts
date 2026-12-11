@@ -1,5 +1,6 @@
 import { MarkdownView, type App, type TFile } from 'obsidian';
 import type { BasesController } from './internals';
+import { writtenBasesAbove } from './written-blocks';
 
 /**
  * Bases written in notes: a ```base code block in the text of a note, which Bases draws where the
@@ -15,9 +16,6 @@ export interface WrittenBase {
 
 /** What Bases puts around a base written in a note: the element of its code block. */
 const WRITTEN = '.block-language-base';
-
-/** The first line of a base written in a note, also inside a quote or a list item. */
-const START_OF_WRITTEN_BASE = /^[\s>]*(?:[-*+]\s+|\d+[.)]\s+)?(?:`{3,}|~{3,})\s*base\s*$/;
 
 /** Whether a controller runs a base written in a note. */
 export function isWritten(controller: BasesController): boolean {
@@ -46,7 +44,7 @@ export function writtenBaseOf(app: App, controller: BasesController): WrittenBas
 		}
 		const where = lineIn(view, blockEl);
 		if (where) {
-			const above = where.text.split('\n').slice(0, where.line).filter((line) => START_OF_WRITTEN_BASE.test(line)).length;
+			const above = writtenBasesAbove(where.text, where.line);
 			// A quote or a list item can hold more than one base, all drawn in the one element the line is that of.
 			const before = Array.from(where.el.querySelectorAll(WRITTEN)).indexOf(blockEl);
 			return { note, block: above + Math.max(before, 0) };

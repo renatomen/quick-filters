@@ -78,7 +78,16 @@ export function names(place: Place, path: string): boolean {
 	}
 }
 
-/** Whether a place shows the base a file holds: in a tab of its own, or embedded in a note. A base written in a note is no file. */
+/**
+ * The key of the base a place shows, the same for every place that shows it: the path of its file,
+ * for a base in a tab of its own or embedded in a note; for a base written in a note, which has no
+ * file and no other place, the key of its place.
+ */
+export function baseKeyOf(place: Place): string {
+	return place.kind === 'written' ? placeKey(place) : place.base;
+}
+
+/** Whether a place shows the base of a key: a base file, in a tab of its own or embedded in a note, or a base written in a note. */
 export function shows(place: Place, base: string): boolean {
-	return place.kind !== 'written' && place.base === base;
+	return baseKeyOf(place) === base;
 }

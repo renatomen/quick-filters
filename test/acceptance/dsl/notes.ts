@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { obsidian } from '../drivers';
 import type { NoteMode, NotePart, NoteProperties } from '../drivers/obsidian-driver';
+import { eventually } from './eventually';
 import { steadily } from './steadily';
 
 /**
@@ -75,6 +76,41 @@ export const notes = {
 									`It was, in ${before.length} bytes:\n${before.toString()}\nIt is, in ${now.length} bytes:\n${now.toString()}`,
 							);
 						}, SAVE_WINDOW_MS);
+					},
+				};
+			},
+
+			/** A base written in the note, by its position among the bases written there, counted from 1, as the file of the note holds it. */
+			writtenBase(position: number) {
+				const description = `base ${position} written in the note "${name}"`;
+				return {
+					/**
+					 * The block of the base holds exactly the content given, as data: every key with what it
+					 * holds, and nothing more, whatever the order of the keys and however the block is laid out.
+					 */
+					async shouldHold(content: Record<string, unknown>): Promise<void> {
+						await eventually(async () => {
+							const { content: held } = await obsidian.writtenBaseOnDisk(name, position);
+							assert.deepEqual(held, content, `The ${description} does not hold what is expected`);
+						});
+					},
+
+					/** Remembers the text of the note around the block of the base, before it and after it, as it is on disk right now. */
+					async rememberedWithWhatSurroundsIt() {
+						const { before, after } = await obsidian.writtenBaseOnDisk(name, position);
+						return {
+							/**
+							 * The note holds, before and after the block of the base, the very text it held there when it was
+							 * remembered, and goes on holding it for as long as Bases or the note's editor could still be about to save it.
+							 */
+							async shouldBeSurroundedExactlyAsItWas(): Promise<void> {
+								await steadily(async () => {
+									const now = await obsidian.writtenBaseOnDisk(name, position);
+									assert.equal(now.before, before, `The note "${name}" is not exactly as it was before the ${description}`);
+									assert.equal(now.after, after, `The note "${name}" is not exactly as it was after the ${description}`);
+								}, SAVE_WINDOW_MS);
+							},
+						};
 					},
 				};
 			},

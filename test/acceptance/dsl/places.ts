@@ -64,6 +64,15 @@ function at(place: Place, description: string, which?: number) {
 			await obsidian.clickQuickFilterToggleAt(place, caption, which);
 		},
 
+		/**
+		 * Saves the filter of the view on screen at the place as a quick filter with the caption, the way a
+		 * user does: opens the actions of quick filters with their button there, chooses to save the filter
+		 * of the view, the whole of it where it is asked what of it to save, types the caption and saves.
+		 */
+		async saveFilterAs(caption: string): Promise<void> {
+			await obsidian.saveViewFilterAsQuickFilterAt(place, caption);
+		},
+
 		/** Opens the actions of the quick filters of the view on screen at the place, with their button there, and leaves them open. */
 		async openActions(): Promise<void> {
 			await obsidian.openActionsOfViewAt(place);

@@ -1334,8 +1334,49 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		}
 	}
 
+	async writtenBaseOnDisk(note: string, position: number): Promise<{ content: unknown; before: string; after: string }> {
+		const text = Buffer.from(await this.bytesOfNote(note)).toString('utf8');
+		const lines = text.split('\n');
+		const starts = lines.flatMap((line, at) => (START_OF_WRITTEN_BASE.test(line) ? [at] : []));
+		const start = starts[position - 1];
+		if (start === undefined) {
+			throw new Error(`The note "${note}" holds ${starts.length} bases written in it, not ${position}.`);
+		}
+		// The block ends at the first line after its start that closes a fence.
+		const end = lines.findIndex((line, at) => at > start && /^[\s>]*(?:`{3,}|~{3,})\s*$/.test(line));
+		if (end === -1) {
+			throw new Error(`Base ${position} written in the note "${note}" is not closed.`);
+		}
+		// Read as Bases reads it: leading tabs as four spaces each. As text: a map handed back as a map arrives with its keys sorted.
+		const yaml = lines
+			.slice(start + 1, end)
+			.map((line) => line.replace(/^\t+/, (tabs) => '    '.repeat(tabs.length)))
+			.join('\n');
+		const content = await browser.executeObsidian(({ obsidian }, source) => JSON.stringify(obsidian.parseYaml(source) ?? null), yaml);
+		return {
+			content: JSON.parse(content) as unknown,
+			before: lines.slice(0, start).join('\n'),
+			after: lines.slice(end + 1).join('\n'),
+		};
+	}
+
 	async saveViewFilterAsQuickFilter(base: string, view: string, caption: string, condition?: string): Promise<void> {
 		await this.askToSaveViewFilter(base, view, condition);
+		await this.saveAsCaptionAsked(caption);
+	}
+
+	async saveViewFilterAsQuickFilterAt(place: Place, caption: string): Promise<void> {
+		const where = lowerFirst(describePlace(place));
+		await this.openActionsOfViewAt(place);
+		await click(menuItem(SAVE_FILTER_ACTION), `The actions of quick filters of ${where} do not offer to save its filter.`);
+		await answerWhatToSave(where, undefined, (wanted, offered) =>
+			click(`${CHOOSER} .suggestion-item:nth-child(${offered.indexOf(wanted) + 1})`, `What asks what to save of the filter of ${where} cannot be chosen from.`),
+		);
+		await this.saveAsCaptionAsked(caption);
+	}
+
+	/** Types the caption where it is asked for and saves, and returns once what asked has gone. */
+	private async saveAsCaptionAsked(caption: string): Promise<void> {
 		await this.typeCaptionAsked(caption);
 		await this.saveCaptionAsked();
 		await browser.waitUntil(async () => !(await browser.$(CAPTION_PROMPT).isExisting()), {
@@ -3131,6 +3172,14 @@ function rowOfView(view: string): string {
 		'//div[contains(@class,"bases-toolbar-views-menu")]//div[contains(@class,"suggestion-item")]' +
 		`[.//div[contains(@class,"bases-toolbar-menu-item-name")][normalize-space()="${view}"]]`
 	);
+}
+
+/** The first line of a base written in a note, also inside a quote or a list item. */
+const START_OF_WRITTEN_BASE = /^[\s>]*(?:[-*+]\s+|\d+[.)]\s+)?(?:`{3,}|~{3,})\s*base\s*$/;
+
+/** A description of a place, to go inside a sentence. */
+function lowerFirst(description: string): string {
+	return description.charAt(0).toLowerCase() + description.slice(1);
 }
 
 /** A place in the words used for a problem. */

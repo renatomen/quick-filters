@@ -13,11 +13,12 @@ export interface Edit {
 }
 
 /**
- * The edits in progress, each by the path of its base and the name of its view. They are kept
+ * The edits in progress, each by the key of its base (the path of a base file; for a base written in
+ * a note, the key of its place) and the name of its view. They are kept
  * here and nowhere else: not in the base, not on the device. They are gone when the plugin is.
  */
 export class Edits {
-	/** By the path of the base, and then by the name of the view. */
+	/** By the key of the base, and then by the name of the view. */
 	private readonly inProgress = new Map<string, Map<string, Edit>>();
 
 	/** The edit in progress in a view of a base, when there is one. */

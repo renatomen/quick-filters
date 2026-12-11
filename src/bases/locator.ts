@@ -1,6 +1,6 @@
 import { Component, type App, type EventRef, type TFile } from 'obsidian';
 import type { Criteria } from '../definitions/model';
-import type { Place } from '../state/place-key';
+import { baseKeyOf, type Place } from '../state/place-key';
 import { readBaseInMemory, stopWatchingBaseInMemory, watchBaseInMemory } from './base-in-memory';
 import { changeInEveryPlace, tabOf, wholeBaseOf, type Changed, type NotChanged } from './change-in-memory';
 import type { ViewState } from './capability';
@@ -14,8 +14,8 @@ import { isWritten, writtenBaseOf } from './written';
 export interface ViewHandle {
 	/** Where the base on screen is shown; null while the place shows no base. */
 	readonly place: Place | null;
-	/** The file of the base on screen; null while the place shows no base. */
-	readonly baseFile: TFile | null;
+	/** The base on screen: a base file, or a base written in a note; null while the place shows no base. */
+	readonly base: ShownBase | null;
 	/** The name of the view on screen; empty while the place shows no view. */
 	readonly viewName: string;
 	/**
@@ -45,10 +45,23 @@ export interface ViewHandle {
 	 */
 	whyInvalid(criteria: Criteria[]): (string | null)[];
 	/**
-	 * Whether the place is a tab of the base's own, not a base embedded in a note. The authoring
-	 * actions are offered only there (U24.1).
+	 * Whether the place is a base file embedded in a note. The authoring actions are withheld there
+	 * (U24.1); they are offered in a tab of the base's own and in a base written in a note.
 	 */
-	readonly inATabOfItsOwn: boolean;
+	readonly embedded: boolean;
+}
+
+/** A base on screen, as the authoring actions know it: a base file, or a base written in a note. */
+export interface ShownBase {
+	/** The file Bases saves the base to: the base file, or the note the base is written in. */
+	readonly file: TFile;
+	/** For a base written in a note, which of the bases written there it is, counted from 0; null for a base file. */
+	readonly block: number | null;
+	/**
+	 * The same for every place that shows the base, now: the path of its file, or for a base written
+	 * in a note the key of its place. A file renamed meanwhile is known by its new path.
+	 */
+	readonly key: string;
 }
 
 /**
@@ -124,12 +137,15 @@ export class ViewLocator extends Component {
 		return placeControllers(this.app).flatMap((controller) => this.found.get(controller)?.view ?? []);
 	}
 
-	/** A base file, as the authoring actions read and change it. */
-	baseInMemory(file: TFile): BaseInMemory {
+	/** A base on screen, as the authoring actions read and change it. */
+	baseInMemory(base: ShownBase): BaseInMemory {
 		// The live places of the base, the one that shows it in a tab of its own first: a tab can be had to save at once.
+		// Then the ones drawn: of a base written in a note shown for reading, the one drawn saves the note at once,
+		// and the one of the editor hidden behind it would have the editor save it later.
 		const places = (): BasesController[] => {
-			const showing = placeControllers(this.app).filter((controller) => controller.query?.file === file);
-			return [...showing.filter((controller) => tabOf(this.app, controller)), ...showing.filter((controller) => !tabOf(this.app, controller))];
+			const showing = placeControllers(this.app).filter((controller) => baseOf(this.app, controller)?.key === base.key);
+			const rank = (controller: BasesController): number => (tabOf(this.app, controller) ? 0 : controller.viewContainerEl.isShown() ? 1 : 2);
+			return showing.sort((one, other) => rank(one) - rank(other));
 		};
 		return {
 			read: () => {
@@ -142,7 +158,7 @@ export class ViewLocator extends Component {
 					this.held.add(controller);
 				}
 				try {
-					return await changeInEveryPlace(this.app, file, changing, how);
+					return await changeInEveryPlace(this.app, base, changing, how);
 				} finally {
 					// Out of this turn: the action that asked settles its switches first, in the turn of the answer.
 					window.setTimeout(() => {
@@ -185,29 +201,14 @@ export class ViewLocator extends Component {
 				continue;
 			}
 			// A controller stays where it was made: in a tab of its own, or in a note, embedded or written there.
-			const embedded = isEmbedded(controller);
-			const written = isWritten(controller);
+			const embedded = isEmbedded(controller) && !isWritten(controller);
 			const app = this.app;
 			const view: ViewHandle = {
 				get place(): Place | null {
-					if (written) {
-						// Which of the bases written in the note it is is asked each time: the note may have changed above it.
-						const shown = writtenBaseOf(app, controller);
-						return shown && { kind: 'written', note: shown.note.path, block: shown.block };
-					}
-					const base = controller.query?.file?.path;
-					if (base === undefined) {
-						return null;
-					}
-					if (!embedded) {
-						return { kind: 'tab', base };
-					}
-					// Bases makes the controller of an embed with the note that holds it as its current file.
-					const note = controller.currentFile?.path;
-					return note === undefined ? null : { kind: 'embed', note, base };
+					return placeOf(app, controller);
 				},
-				get baseFile() {
-					return controller.query?.file ?? null;
+				get base() {
+					return baseOf(app, controller);
 				},
 				get viewName() {
 					return controller.viewName;
@@ -246,7 +247,7 @@ export class ViewLocator extends Component {
 					};
 					narrow(controller, query ? criteria.map((one) => readCriteria(query, one)) : [], tell, judgeAgain);
 				},
-				inATabOfItsOwn: !embedded,
+				embedded,
 				whyInvalid: (criteria) => {
 					const { query } = controller;
 					const entries = entriesOf(controller);
@@ -317,6 +318,47 @@ function placeControllers(app: App): BasesController[] {
 	// The registry may be missing in another release, whatever the types of 1.15.1 say.
 	const listeners = (app.vault as Partial<typeof app.vault>)._?.['config-changed'] ?? [];
 	return listeners.map((listener) => listener.ctx).filter(isController);
+}
+
+/**
+ * The base a controller runs: its file, or, for a base written in a note, the note and which of the
+ * bases written there it is, asked each time, as the note may have changed above it. Null while it runs none.
+ */
+function baseOf(app: App, controller: BasesController): ShownBase | null {
+	if (isWritten(controller)) {
+		const written = writtenBaseOf(app, controller);
+		return written && shownBase(written.note, written.block);
+	}
+	const file = controller.query?.file;
+	return file ? shownBase(file, null) : null;
+}
+
+/** A base on screen, by the file Bases saves it to and, for a base written in a note, which of the bases written there it is. */
+function shownBase(file: TFile, block: number | null): ShownBase {
+	return {
+		file,
+		block,
+		get key() {
+			return block === null ? file.path : baseKeyOf({ kind: 'written', note: file.path, block });
+		},
+	};
+}
+
+/** Where a controller shows its base; null while it shows none. */
+function placeOf(app: App, controller: BasesController): Place | null {
+	const base = baseOf(app, controller);
+	if (!base) {
+		return null;
+	}
+	if (base.block !== null) {
+		return { kind: 'written', note: base.file.path, block: base.block };
+	}
+	if (!isEmbedded(controller)) {
+		return { kind: 'tab', base: base.file.path };
+	}
+	// Bases makes the controller of an embed with the note that holds it as its current file.
+	const note = controller.currentFile?.path;
+	return note === undefined ? null : { kind: 'embed', note, base: base.file.path };
 }
 
 /** Whether a controller runs a base shown inside a note, embedded or written there: Bases marks the element it sits in as an embed. */

@@ -1,6 +1,6 @@
-import { Notice, type App, type TFile } from 'obsidian';
+import { Notice, type App } from 'obsidian';
 import type { ViewState } from '../bases/capability';
-import type { BaseInMemory, ViewHandle } from '../bases/locator';
+import type { BaseInMemory, ShownBase, ViewHandle } from '../bases/locator';
 import type { OfferedQuickFilter } from '../definitions/model';
 import type { SwitchStore } from '../state/switch-store';
 import type { Editing } from '../ui/editing';
@@ -16,8 +16,8 @@ export interface Surroundings {
 	app: App;
 	/** Which quick filters are switched on, on this device. */
 	switches: SwitchStore;
-	/** A base file, as Bases holds it in memory in every live place that shows it. */
-	baseInMemory(file: TFile): BaseInMemory;
+	/** A base, as Bases holds it in memory in every live place that shows it. */
+	baseInMemory(base: ShownBase): BaseInMemory;
 }
 
 /** Why a base is not changed from an embed of it, where an action that would is offered all the same. */
@@ -26,7 +26,8 @@ export const NOT_FROM_AN_EMBED = 'Open the base in a tab of its own to change it
 /** A view of a base as it was handed out: what the actions offered in it are about. */
 export interface Offering {
 	view: ViewHandle;
-	baseFile: TFile;
+	/** The base the view showed: a base file, or a base written in a note. */
+	base: ShownBase;
 	viewName: string;
 	/** How the view stands with narrowing right now. */
 	standing: () => ViewState;
@@ -59,19 +60,19 @@ export class Authoring {
 
 	/** What can be done about the quick filters of a view as a whole, for the menu beside the control of its list. */
 	actionsOfView(offering: Offering): ViewAction[] {
-		const { baseFile, viewName } = offering;
+		const { base, viewName } = offering;
 		return this.fromHere(offering, [
 			{
 				title: SAVE_FILTER,
 				icon: 'filter',
 				// A filter saved where quick filters cannot narrow would stop narrowing the view at all.
-				withheld: () => Promise.resolve(offering.standing() === 'unavailable' ? NOT_WHILE_UNAVAILABLE : whyNothingToSave(this.toChange(baseFile), viewName)),
+				withheld: () => Promise.resolve(offering.standing() === 'unavailable' ? NOT_WHILE_UNAVAILABLE : whyNothingToSave(this.toChange(base), viewName)),
 				take: () => void this.saveFilter(offering),
 			},
 			{
 				title: ADD_TO_VIEW,
 				icon: 'list-plus',
-				withheld: () => Promise.resolve(whyNothingToAdd(this.toChange(baseFile), viewName)),
+				withheld: () => Promise.resolve(whyNothingToAdd(this.toChange(base), viewName)),
 				take: () => void this.addToView(offering),
 			},
 		]);
@@ -97,21 +98,21 @@ export class Authoring {
 	}
 
 	/**
-	 * The actions as they are offered in a view: each one withheld, with why, where the base is
-	 * embedded in a note. They are offered in a tab of the base's own only (U24.1).
+	 * The actions as they are offered in a view: each one withheld, with why, where a base file is
+	 * embedded in a note (U24.1). They are offered in a tab of the base's own and in a base written in a note.
 	 */
 	private fromHere({ view }: Offering, actions: ViewAction[]): ViewAction[] {
-		return view.inATabOfItsOwn ? actions : actions.map((action) => ({ ...action, withheld: () => Promise.resolve(NOT_FROM_AN_EMBED) }));
+		return view.embedded ? actions.map((action) => ({ ...action, withheld: () => Promise.resolve(NOT_FROM_AN_EMBED) })) : actions;
 	}
 
 	/** Why no quick filter can be edited in a view right now, in words; nothing when one can. */
-	private whyNotEdit({ baseFile, viewName, standing }: Offering): string | null {
+	private whyNotEdit({ base, viewName, standing }: Offering): string | null {
 		// A copy in the filter of a view that cannot be narrowed could not be saved from there: saving is withheld in such a view.
 		if (standing() === 'unavailable') {
 			return NOT_WHILE_UNAVAILABLE;
 		}
 		// One copy at a time in the filter of a view: which condition is the copy is remembered for one.
-		const edit = this.edits.of(baseFile.path, viewName);
+		const edit = this.edits.of(base.key, viewName);
 		return edit ? `"${edit.caption}" is already being edited in this view.` : null;
 	}
 
@@ -121,10 +122,10 @@ export class Authoring {
 	 */
 	editingIn(offering: Offering): Editing | null {
 		// Where the actions are withheld, so is what ends an edit: both change the base.
-		if (!offering.view.inATabOfItsOwn) {
+		if (offering.view.embedded) {
 			return null;
 		}
-		const edit = this.edits.of(offering.baseFile.path, offering.viewName);
+		const edit = this.edits.of(offering.base.key, offering.viewName);
 		return edit ? { caption: edit.caption, actions: { saveOver: () => void this.saveFilter(offering, true), discard: () => void this.discard(offering) } } : null;
 	}
 
@@ -139,8 +140,8 @@ export class Authoring {
 	 * With `overEdited`, what is saved is offered to go over the quick filter that is being edited
 	 * in the view. Either way, an edit whose copy has left the view with what was saved is over.
 	 */
-	private async saveFilter({ view, baseFile, viewName, standing }: Offering, overEdited = false): Promise<void> {
-		const edit = overEdited ? this.edits.of(baseFile.path, viewName) : undefined;
+	private async saveFilter({ view, base, viewName, standing }: Offering, overEdited = false): Promise<void> {
+		const edit = overEdited ? this.edits.of(base.key, viewName) : undefined;
 		if (overEdited && !edit) {
 			return;
 		}
@@ -149,14 +150,14 @@ export class Authoring {
 			new Notice('Nothing was saved: quick filters are unavailable in this view.');
 			return;
 		}
-		const saved = await saveFilterAsQuickFilter(this.toChange(baseFile), viewName, edit);
+		const saved = await saveFilterAsQuickFilter(this.toChange(base), viewName, edit);
 		if (saved === null) {
 			return;
 		}
-		this.edits.saved(baseFile.path, viewName, saved.condition);
+		this.edits.saved(base.key, viewName, saved.condition);
 		// The place is asked for now: a base renamed in the meantime is known by its new path.
 		const place = view.place;
-		if (place && view.baseFile === baseFile && view.viewName === viewName) {
+		if (place && view.base?.key === base.key && view.viewName === viewName) {
 			this.around.switches.switchOn(place, viewName, saved.caption);
 		}
 	}
@@ -167,17 +168,17 @@ export class Authoring {
 	 * in the turn the base answers, before the views of the base are handed out with the copy.
 	 */
 	private async edit(offering: Offering, caption: string): Promise<void> {
-		const { baseFile, viewName } = offering;
+		const { base, viewName } = offering;
 		// Asked again: the menu may have been open for a while.
 		if (this.whyNotEdit(offering) !== null) {
 			return;
 		}
-		const edit = await editByCopy(this.toChange(baseFile), viewName, caption);
+		const edit = await editByCopy(this.toChange(base), viewName, caption);
 		if (edit === null) {
 			return;
 		}
 		// By the path the base has now: it may have been renamed while its file was written.
-		this.edits.begin(baseFile.path, viewName, edit);
+		this.edits.begin(base.key, viewName, edit);
 	}
 
 	/**
@@ -186,12 +187,12 @@ export class Authoring {
 	 * changed, and why is said. The views of the base are handed out once the base has answered,
 	 * whether or not it was changed, and draw no edit then.
 	 */
-	private async discard({ baseFile, viewName }: Offering): Promise<void> {
-		const edit = this.edits.of(baseFile.path, viewName);
-		if (!edit || !(await discardCopy(this.toChange(baseFile), viewName, edit))) {
+	private async discard({ base, viewName }: Offering): Promise<void> {
+		const edit = this.edits.of(base.key, viewName);
+		if (!edit || !(await discardCopy(this.toChange(base), viewName, edit))) {
 			return;
 		}
-		this.edits.end(baseFile.path, viewName);
+		this.edits.end(base.key, viewName);
 	}
 
 	/**
@@ -202,15 +203,15 @@ export class Authoring {
 	 * dropped at a hand-out. So the switches follow the caption in the turn the base answers, before
 	 * its views are handed out with the new caption.
 	 */
-	private async rename({ baseFile }: Offering, caption: string): Promise<void> {
-		const renamed = await renameQuickFilter(this.toChange(baseFile), caption);
+	private async rename({ base }: Offering, caption: string): Promise<void> {
+		const renamed = await renameQuickFilter(this.toChange(base), caption);
 		if (renamed === null) {
 			return;
 		}
 		// By the path the base has now: it may have been renamed while the change was saved.
-		this.around.switches.renamed(baseFile.path, renamed.from, renamed.to);
+		this.around.switches.renamed(base.key, renamed.from, renamed.to);
 		// A copy of it that is being edited is saved over it under its new caption.
-		this.edits.renamed(baseFile.path, renamed.from, renamed.to);
+		this.edits.renamed(base.key, renamed.from, renamed.to);
 	}
 
 	/**
@@ -226,22 +227,22 @@ export class Authoring {
 	 * An edit of it in progress, in whichever view of the base, is over: there is nothing left to
 	 * save its copy over. The copy stays in the filter of its view, as a filter like any other.
 	 */
-	private async delete({ baseFile }: Offering, caption: string): Promise<void> {
-		const deleted = await deleteQuickFilter(this.toChange(baseFile), caption);
+	private async delete({ base }: Offering, caption: string): Promise<void> {
+		const deleted = await deleteQuickFilter(this.toChange(base), caption);
 		if (deleted === null) {
 			return;
 		}
 		// By the path the base has now: it may have been renamed while the change was saved.
-		this.around.switches.forgotten(baseFile.path, deleted);
-		this.edits.forgotten(baseFile.path, deleted);
+		this.around.switches.forgotten(base.key, deleted);
+		this.edits.forgotten(base.key, deleted);
 	}
 
 	/**
 	 * Has a view of a base offer one more of the quick filters its base defines, not pinned. Once the
 	 * base has answered, the view lists it, switched off.
 	 */
-	private async addToView({ baseFile, viewName }: Offering): Promise<void> {
-		await addQuickFilterToView(this.toChange(baseFile), viewName);
+	private async addToView({ base, viewName }: Offering): Promise<void> {
+		await addQuickFilterToView(this.toChange(base), viewName);
 	}
 
 	/**
@@ -249,8 +250,8 @@ export class Authoring {
 	 * answered, the view draws a toggle for it, or none while it is off. Nothing is switched: the
 	 * switches of the view go on as they were.
 	 */
-	private async pin({ baseFile, viewName }: Offering, caption: string, pinned: boolean): Promise<void> {
-		await pinQuickFilter(this.toChange(baseFile), viewName, caption, pinned);
+	private async pin({ base, viewName }: Offering, caption: string, pinned: boolean): Promise<void> {
+		await pinQuickFilter(this.toChange(base), viewName, caption, pinned);
 	}
 
 	/**
@@ -259,14 +260,14 @@ export class Authoring {
 	 * offers the quick filter once more. Once the base has answered its views are handed out again,
 	 * and the other views go on as they were.
 	 */
-	private async removeFromView({ baseFile, viewName }: Offering, caption: string): Promise<void> {
-		if (await removeQuickFilterFromView(this.toChange(baseFile), viewName, caption)) {
-			this.around.switches.removedFromView(baseFile.path, viewName, caption);
+	private async removeFromView({ base, viewName }: Offering, caption: string): Promise<void> {
+		if (await removeQuickFilterFromView(this.toChange(base), viewName, caption)) {
+			this.around.switches.removedFromView(base.key, viewName, caption);
 		}
 	}
 
 	/** A base, as an action gets at it: through the base Bases holds in memory wherever it is shown. */
-	private toChange(file: TFile): BaseToChange {
-		return { app: this.around.app, file, inMemory: this.around.baseInMemory(file) };
+	private toChange(base: ShownBase): BaseToChange {
+		return { app: this.around.app, inMemory: this.around.baseInMemory(base) };
 	}
 }

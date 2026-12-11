@@ -36,7 +36,7 @@ export default class QuickFiltersPlugin extends Plugin {
 	private readonly authoring = new Authoring({
 		app: this.app,
 		switches: this.switches,
-		baseInMemory: (file) => this.locator.baseInMemory(file),
+		baseInMemory: (base) => this.locator.baseInMemory(base),
 	});
 	/** What is said in passing, once for each reason for as long as the plugin runs. */
 	private readonly notices = new Notices();
@@ -74,7 +74,7 @@ export default class QuickFiltersPlugin extends Plugin {
 		// What the place showed before may have been narrowed; the view it shows now is not, until its own switches are known.
 		this.drawn.delete(view);
 		view.narrowBy([]);
-		const { baseFile, place, viewName } = view;
+		const { base: shown, place, viewName } = view;
 		// What Bases holds in memory is what the place shows: a change made there, a view renamed say, is in it at
 		// once, while the file has it only once Bases has saved it, a moment later.
 		const base = view.baseInMemory();
@@ -84,8 +84,8 @@ export default class QuickFiltersPlugin extends Plugin {
 		}
 		// How the view last said it stands with narrowing.
 		let standing: ViewState = 'pending';
-		// What the authoring actions offered in the view are about; none are offered where no file of a base is shown.
-		const offering: Offering | null = baseFile && { view, baseFile, viewName, standing: () => standing };
+		// What the authoring actions offered in the view are about: the base it shows, a base file or a base written in a note.
+		const offering: Offering | null = shown && { view, base: shown, viewName, standing: () => standing };
 		// While a quick filter is being edited in the view, the view says so, with what ends the edit.
 		drawEditing(host, offering && this.authoring.editingIn(offering));
 		const offered = readOffered(base, viewName);

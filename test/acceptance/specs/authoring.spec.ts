@@ -1286,3 +1286,50 @@ describe('Renaming a quick filter, deleting it, and choosing which views offer i
 		await quickFilters.actions.dismiss();
 	});
 });
+
+describe('Authoring the quick filters of a base written in a note', () => {
+	// As above: one vault and one device for all, each specification starting with neither notes nor switches.
+	beforeEach(async () => {
+		await vault.empty();
+		await devices.rememberNoSwitches();
+	});
+
+	afterEach(async () => {
+		await quickFilters.dismissSaving();
+		await quickFilters.dismissList();
+		await quickFilters.dismissNotices();
+	});
+
+	// R25, in each of the two ways a note shows the bases written in it.
+	for (const [mode, shown] of [
+		['reading', 'shown for reading'],
+		['editing', 'shown for editing, with its bases live'],
+	] as const) {
+		it(`should save the filter of its view as a quick filter into its own block alone, in a note ${shown}`, async () => {
+			await notes.createTagged('Alpha', 'project');
+			await notes.create('Beta');
+			await notes.createHolding(
+				'Home',
+				{ text: 'Before the bases.' },
+				{ base: { views: [{ name: 'Projects', filter: 'file.hasTag("project")' }] } },
+				{ text: 'Between them.' },
+				{ base: { views: [{ name: 'Ideas', filter: 'file.hasTag("idea")' }] } },
+				{ text: 'After them.' },
+			);
+			await notes.open('Home', mode);
+			await places.writtenBase(1, { in: 'Home' }).shouldShow('Alpha');
+			const around = await notes.note('Home').writtenBase(1).rememberedWithWhatSurroundsIt();
+
+			await places.writtenBase(1, { in: 'Home' }).saveFilterAs('Project');
+
+			await places.writtenBase(1, { in: 'Home' }).shouldShowAsOn('Project');
+			await places.writtenBase(1, { in: 'Home' }).shouldGoOnShowing('Alpha');
+			// As Bases itself saves it: the view loses its filter and gains its choice.
+			await notes.note('Home').writtenBase(1).shouldHold({
+				quickFilters: [{ caption: 'Project', criteria: 'file.hasTag("project")' }],
+				views: [{ type: 'table', name: 'Projects', quickFilters: [{ caption: 'Project', pinned: true }] }],
+			});
+			await around.shouldBeSurroundedExactlyAsItWas();
+		});
+	}
+});

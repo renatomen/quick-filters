@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Place } from '../../src/state/place-key';
+import { baseKeyOf, type Place } from '../../src/state/place-key';
 import { SwitchStore, type SwitchStorage } from '../../src/state/switch-store';
 
 /** A device as the store sees it: it keeps the one thing it was last given, and nothing else. */
@@ -312,6 +312,20 @@ describe('the switches of a quick filter that is renamed in its base', () => {
 		expect(store.switchedOn(tasks, 'Everything')).toEqual(['Project']);
 		// A base written in a note is no file of its own: the note of that path is another thing.
 		expect(store.switchedOn(written, 'Everything')).toEqual(['Project']);
+	});
+
+	it('should follow in a base written in a note, known by its place, and not in another base written there', () => {
+		const other: Place = { kind: 'written', note: 'Projects.base', block: 1 };
+		const store = new SwitchStore(device());
+		for (const place of [projects, written, other]) {
+			store.flip(place, 'Everything', 'Project');
+		}
+
+		store.renamed(baseKeyOf(written), 'Project', 'Projects');
+
+		expect(store.switchedOn(written, 'Everything')).toEqual(['Projects']);
+		expect(store.switchedOn(other, 'Everything')).toEqual(['Project']);
+		expect(store.switchedOn(projects, 'Everything')).toEqual(['Project']);
 	});
 
 	it('should be one switch where the new caption was kept as on already', () => {

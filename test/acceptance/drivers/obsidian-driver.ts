@@ -400,12 +400,28 @@ export interface ObsidianDriver {
 	bytesOfNote(note: string): Promise<Uint8Array>;
 
 	/**
+	 * A base written in a note, by its position among the bases written there, counted from 1, as the
+	 * file of the note holds it on disk right now: what its block holds, read as Obsidian reads YAML
+	 * (maps with their keys in the order the block has them, lists, plain values); and the text of the
+	 * note before the block's first line and after its last line, as it is. Fails when the note has no
+	 * such base.
+	 */
+	writtenBaseOnDisk(note: string, position: number): Promise<{ content: unknown; before: string; after: string }>;
+
+	/**
 	 * Saves the filter of a view of a base as a quick filter, the way a user does: opens the actions
 	 * of quick filters with their button in the toolbar of the view, chooses to save the filter of the
 	 * view, types the caption where it is asked for, and presses the button that saves. Returns once
 	 * what asked for the caption has gone. What of the filter is saved is chosen as `askToSaveViewFilter` chooses it.
 	 */
 	saveViewFilterAsQuickFilter(base: string, view: string, caption: string, condition?: string): Promise<void>;
+
+	/**
+	 * Saves the filter of the view of the base on screen at a place as a quick filter, the way a user
+	 * does, as `saveViewFilterAsQuickFilter` does in a tab: with the button of the actions of quick
+	 * filters in the header of the place.
+	 */
+	saveViewFilterAsQuickFilterAt(place: Place, caption: string): Promise<void>;
 
 	/**
 	 * Asks to save the filter of a view of a base as a quick filter, the way a user does, as far as
