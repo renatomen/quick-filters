@@ -17,6 +17,11 @@ describe('Quick filters on a phone', () => {
 		await devices.rememberNoSwitches();
 	});
 
+	// A list of quick filters that a specification left open would lie over everything the next one does.
+	afterEach(async () => {
+		await quickFilters.dismissList();
+	});
+
 	// AE24
 	it('should show only project notes once "Project" is switched on with a tap on its toggle, which is large enough for a finger', async () => {
 		await notes.createTagged('Alpha', 'project');
@@ -32,5 +37,37 @@ describe('Quick filters on a phone', () => {
 
 		await bases.view('In hand', 'Everything').shouldShow('Alpha');
 		await quickFilters.inView('In hand', 'Everything').shouldShowAsOn('Project');
+	});
+
+	it('should switch on, from the searchable list, a quick filter the view offers without pinning it', async () => {
+		await notes.create('Alpha', { tags: ['project'], priority: 'high' });
+		await notes.createTagged('Beta', 'project');
+		await notes.create('Gamma');
+		await bases.create('Searched on a phone', {
+			quickFilters: [
+				{ caption: 'Project', criteria: 'file.hasTag("project")' },
+				{ caption: 'High', criteria: 'priority == "high"' },
+			],
+			views: [
+				{
+					name: 'Everything',
+					offers: [
+						{ caption: 'Project', pinned: true },
+						{ caption: 'High', pinned: false },
+					],
+				},
+			],
+		});
+		await bases.view('Searched on a phone', 'Everything').shouldShow('Alpha', 'Beta', 'Gamma');
+
+		await quickFilters.inView('Searched on a phone', 'Everything').openList();
+		await quickFilters.inView('Searched on a phone', 'Everything').searchListFor('hi');
+		await quickFilters.inView('Searched on a phone', 'Everything').shouldFindInList('High');
+		await quickFilters.inView('Searched on a phone', 'Everything').chooseFromList('High');
+		await quickFilters.dismissList();
+
+		await bases.view('Searched on a phone', 'Everything').shouldShow('Alpha');
+		await quickFilters.inView('Searched on a phone', 'Everything').shouldShowAsOn('High');
+		await quickFilters.inView('Searched on a phone', 'Everything').shouldShowOnTheListControlThatThisManyAreOn(1);
 	});
 });
