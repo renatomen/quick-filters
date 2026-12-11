@@ -29,4 +29,24 @@ export default defineConfig(
 		},
 	},
 	...obsidianmd.configs.recommended,
+	// Bases internals stay in src/bases/ (KTD2). The types of `@obsidian-typings` augment the module
+	// `obsidian` for every file, so the compiler no longer keeps them out of the rest of `src/`: this does.
+	{
+		files: ['src/**/*.ts'],
+		ignores: ['src/bases/**'],
+		rules: {
+			'no-restricted-syntax': [
+				'error',
+				{
+					selector: ':matches(ImportDeclaration, ExportNamedDeclaration, ExportAllDeclaration)[source.value=/^@obsidian-typings\\//]',
+					message: 'Types of Obsidian internals are named in src/bases/ only (KTD2).',
+				},
+				{
+					selector:
+						'MemberExpression[property.name=/^(_|controller|query|results|currentFile|viewHeaderEl|viewContainerEl|requestNotifyView|unrecognizedData|getViewConfig|saveFn|setQuery|dirty|savePromise|internalPlugins)$/]',
+					message: 'Bases internals are used in src/bases/ only (KTD2): reach them through a view handle.',
+				},
+			],
+		},
+	},
 );

@@ -1,5 +1,3 @@
-import type { BasesEntry, BasesResults } from './internals';
-
 /**
  * How a view stands with narrowing, as the rest of the plugin knows it. Nothing else about
  * Bases leaves this folder with it.
@@ -23,7 +21,7 @@ export type ViewState = 'pending' | 'available' | 'unavailable';
  * is there afterwards. Results that keep the step they have, or hand out another than the one
  * they were given, cannot be narrowed: that is evidence, found without waiting for anything.
  */
-export function takesStep(results: BasesResults, step: BasesResults['values']): boolean {
+export function takesStep<Step>(results: { values: Step }, step: Step): boolean {
 	try {
 		results.values = step;
 	} catch {
@@ -43,6 +41,6 @@ export function takesStep(results: BasesResults, step: BasesResults['values']): 
  * or something between the step and the view puts entries back. A view may draw fewer entries than
  * passed: Bases goes on to search them and to cut them to the limit of the view.
  */
-export function sawNarrowed(kept: ReadonlySet<BasesEntry> | undefined, shown: BasesEntry[]): boolean {
+export function sawNarrowed<Entry>(kept: ReadonlySet<Entry> | undefined, shown: Entry[]): boolean {
 	return kept !== undefined && shown.every((entry) => kept.has(entry));
 }

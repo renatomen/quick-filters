@@ -147,7 +147,7 @@ function overlayOf(controller: BasesController): Overlay {
  * whether they took it. The results of a controller are the same map for as long as it lives.
  */
 function putInPlace(controller: BasesController, overlay: Overlay): boolean {
-	const { results } = controller;
+	const { results }: { results: BasesResults } = controller;
 	const original = results.values;
 	const replaced = Object.prototype.hasOwnProperty.call(results, 'values') ? original : undefined;
 	const step: TakeEntries = () => {

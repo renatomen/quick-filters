@@ -16,6 +16,7 @@
 	},
 	"keywords": [],
 	"devDependencies": {
+		"@obsidian-typings/obsidian-public-1.15.1": "1.7.0",
 		"@types/mocha": "^10.0.10",
 		"@types/node": "^22.15.17",
 		"@wdio/cli": "~10.1.0",

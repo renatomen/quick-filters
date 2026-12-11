@@ -19,7 +19,7 @@ const watches = new WeakMap<BasesLiveView, Watch>();
  * new view object when its layout changes, and that one has to be watched anew.
  */
 export function watchDrawing(controller: BasesController, onDrawn: (shown: BasesEntry[]) => void): void {
-	const { view } = controller;
+	const { view }: { view: BasesLiveView | null } = controller;
 	if (!view || watches.has(view)) {
 		return;
 	}
@@ -44,7 +44,7 @@ export function watchDrawing(controller: BasesController, onDrawn: (shown: Bases
 
 /** Stops telling about the view a place has right now, and takes the wrapper off it. */
 export function stopWatchingDrawing(controller: BasesController): void {
-	const { view } = controller;
+	const { view }: { view: BasesLiveView | null } = controller;
 	const watch = view ? watches.get(view) : undefined;
 	if (!view || !watch) {
 		return;

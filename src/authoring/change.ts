@@ -2,7 +2,7 @@ import { parseYaml, stringifyYaml, type App, type TFile } from 'obsidian';
 import { changeBase, type Changed, type Yaml } from '../definitions/writer';
 
 /** Obsidian's own reading and writing of YAML, which is how Bases reads and writes a base. */
-const YAML: Yaml = { parse: (text) => parseYaml(text) as unknown, stringify: (value) => stringifyYaml(value) };
+const YAML: Yaml = { parse: (text) => parseYaml(text), stringify: (value) => stringifyYaml(value) };
 
 /** The file of a base, as an authoring action gets at it. */
 export interface BaseToChange {

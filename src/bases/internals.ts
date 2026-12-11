@@ -1,39 +1,32 @@
-import type { Events, TFile } from 'obsidian';
+import type { BasesEntry as PublicBasesEntry, BasesView, QueryController, TFile } from 'obsidian';
+import type { BasesView as BaseTabViewOfTypings } from '@obsidian-typings/obsidian-public-1.15.1';
 
 /**
  * The undocumented parts of Bases this plugin relies on, under the names Obsidian 1.15.1
  * gives them. How each was found is recorded in docs/research/bases-characterization.md.
  * Nothing outside this folder names any of them.
+ *
+ * Their types come from `@obsidian-typings/obsidian-public-1.15.1`, a package of types only that
+ * describes Obsidian 1.15.1 by augmenting the module `obsidian`. Declared here are only what it
+ * lacks or has otherwise than Obsidian 1.15.1 does (build log, findings of 2026-12-12). The package
+ * types what is there; it does not make it public or stable, so what is checked at run time stays.
  */
 
-/** What runs one place a base is shown at: a tab of its own, an embed, or a base written in a note. */
-export interface BasesController {
-	/** The name of the view on screen; empty while there is none. */
-	viewName: string;
-	/** The parsed base, replaced whenever its file changes; null while there is none. */
-	query: BasesQuery | null;
-	/** The files the base's and the view's own filters let through, each with its entry. */
-	results: BasesResults;
-	/** The header of the place, which holds its toolbar. */
-	viewHeaderEl: HTMLElement;
-	/** The element the view is drawn in, below the header. */
-	viewContainerEl: HTMLElement;
-	/** Tells with "view-changed" that the place shows another view, another base, or none. */
-	events: Events;
-	/** Has the place work out what to show again, shortly. */
-	requestNotifyView: () => void;
-	/** The view on screen, replaced by a new object when its layout changes; null while there is none. */
-	view: BasesLiveView | null;
-	/**
-	 * What `this` stands for in the base. For a base in a note, the note that holds it: Bases makes
-	 * the controller with it. For a base in a tab of its own, the file in front, which says nothing of the place.
-	 */
-	currentFile: TFile | null;
+declare module '@obsidian-typings/obsidian-public-1.15.1' {
+	interface BasesQuery {
+		/** The file of the base; a base written in a note has none. The package does not have it. */
+		file?: TFile;
+	}
 }
+
+/** What runs one place a base is shown at: a tab of its own, an embed, or a base written in a note. */
+export type BasesController = QueryController;
 
 /**
  * The results of a place: a map from each file to its entry, and the same object for as long as
- * its controller lives. Only the way Bases takes the entries out of it is named here.
+ * its controller lives. Only the way Bases takes the entries out of it is named here. The package
+ * has the map, with `values` as a method; it is a property here because the plugin takes it off the
+ * map and puts a step of its own in its place. The results of a controller are checked to fit this.
  */
 export interface BasesResults {
 	/**
@@ -44,44 +37,40 @@ export interface BasesResults {
 	values: () => IterableIterator<BasesEntry>;
 }
 
-/** The view of a place: an object of Obsidian's view class for bases. */
+/**
+ * The view of a place: an object of Obsidian's public view class for bases. Only what the plugin
+ * wraps is named here, as a property for the same reason as `values` above; the view of a
+ * controller is checked to fit this.
+ */
 export interface BasesLiveView {
 	/**
 	 * What the view is to show. Its `data` is the entries Bases took out of the results, without
 	 * those the search box leaves out, sorted and cut to the view's limit. Bases sets it each time it
 	 * has worked out what to show.
 	 */
-	data: { data: BasesEntry[] };
+	data: Pick<BasesView['data'], 'data'>;
 	/** Draws what `data` holds. Bases calls it right after setting `data`. It is a method of the class. */
 	onDataUpdated: (...rest: unknown[]) => unknown;
 }
 
 /**
  * The view of a tab that shows a base: Obsidian's view of a file kept as text, which holds what
- * the file is to hold and writes it a moment after it changes.
+ * the file is to hold and writes it a moment after it changes. Its `dirty` is set when Bases
+ * changes the base itself and cleared when the view starts to write, before the file is written;
+ * `savePromise` is the writing under way.
  */
-export interface BasesTabView {
-	/** What runs the base the tab shows. */
-	controller?: BasesController;
-	/**
-	 * Whether the view holds a change it has not started to write to the file. Set when Bases
-	 * changes the base itself, as its filter editor does, and cleared about two seconds later, when
-	 * the view starts to write: before the file is written, not after.
-	 */
-	dirty?: boolean;
-	/** The writing of the file that is under way; null while none is. The file holds the change only once this is over. */
-	savePromise?: Promise<unknown> | null;
-}
+export type BasesTabView = BaseTabViewOfTypings;
 
 /** One file a base lists, with everything an expression is evaluated against. */
-export type BasesEntry = object;
+export type BasesEntry = PublicBasesEntry;
 
-export interface BasesQuery {
-	/** The file of the base; a base written in a note has none. */
-	file?: TFile;
-}
+/** The parsed base of a place. */
+export type BasesQuery = NonNullable<BasesController['query']>;
 
-/** The class of a parsed base, reached as the constructor of a query. Its parser also reads criteria on their own. */
+/**
+ * The class of a parsed base, reached as the constructor of a query. Its parser also reads criteria
+ * on their own. The package has the class without `parse`.
+ */
 export interface BasesQueryClass {
 	/**
 	 * Parses what a base file holds. Given only `filters`, the filter it returns stands for those
@@ -90,6 +79,7 @@ export interface BasesQueryClass {
 	parse: (base: { filters: string | Record<string, unknown> }) => { filters: BasesFilter };
 }
 
+/** A filter Bases has parsed. The package has it with no member. */
 export interface BasesFilter {
 	/** Whether the file of an entry meets the filter. */
 	test: (entry: BasesEntry) => boolean;

@@ -230,7 +230,8 @@ export class ViewLocator extends Component {
  * object it belongs to.
  */
 function placeControllers(app: App): BasesController[] {
-	const listeners = (app.vault as unknown as { _?: Record<string, { ctx?: unknown }[] | undefined> })._?.['config-changed'] ?? [];
+	// The registry may be missing in another release, whatever the types of 1.15.1 say.
+	const listeners = (app.vault as Partial<typeof app.vault>)._?.['config-changed'] ?? [];
 	return (
 		listeners
 			.map((listener) => listener.ctx)
@@ -276,7 +277,7 @@ function entriesOf(controller: BasesController): BasesEntry[] {
 function holdsUnsavedChange(app: App, controller: BasesController): boolean {
 	return app.workspace.getLeavesOfType(BASE_TAB).some((leaf) => {
 		// A tab that has not been shown yet has no view of a base, and holds no change.
-		const view = leaf.view as unknown as BasesTabView;
+		const view = leaf.view as BasesTabView;
 		// The view stops saying it has a change when it starts to write it: the file has it only once the writing is over.
 		return view.controller === controller && (view.dirty === true || (view.savePromise ?? null) !== null);
 	});
