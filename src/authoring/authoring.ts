@@ -269,12 +269,14 @@ export class Authoring {
 	}
 
 	/**
-	 * Has a view of a base stop offering a quick filter. Every view of the base is handed out anew
-	 * right then: the hand-out of that view forgets the switch of the quick filter there, as it does
-	 * for any quick filter its view no longer offers, and the other views go on as they were.
+	 * Has a view of a base stop offering a quick filter. Its switch is forgotten in that view of every
+	 * place that shows the base, shown right now or not, so that it is not on again when the view
+	 * offers the quick filter once more. Every view of the base is handed out anew right then, and
+	 * the other views go on as they were.
 	 */
 	private async removeFromView({ baseFile, viewName }: Offering, caption: string): Promise<void> {
 		if (await removeQuickFilterFromView(this.toChange(baseFile), viewName, caption)) {
+			this.around.switches.removedFromView(baseFile.path, viewName, caption);
 			this.handOutViewsOf(baseFile);
 		}
 	}

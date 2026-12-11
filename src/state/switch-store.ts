@@ -110,8 +110,18 @@ export class SwitchStore {
 		this.changeIn(base, (on) => (on.includes(caption) ? on.filter((other) => other !== caption) : on));
 	}
 
+	/**
+	 * Forgets the switches of a quick filter that a view of a base no longer offers: in that view of
+	 * every place that shows the base, in a tab or embedded in a note, including the ones that are not
+	 * shown right now. The other views of the base keep theirs. When the view offers the quick filter
+	 * again, it starts switched off.
+	 */
+	removedFromView(base: string, view: string, caption: string): void {
+		this.changeIn(base, (on, inView) => (inView === view && on.includes(caption) ? on.filter((other) => other !== caption) : on));
+	}
+
 	/** Changes what is kept as on in every view of every place that shows the base of a file, and writes the document when that changed anything. */
-	private changeIn(base: string, change: (on: string[]) => string[]): void {
+	private changeIn(base: string, change: (on: string[], view: string) => string[]): void {
 		const switches = switchesIn(this.storage.read());
 		let changed = false;
 		for (const [key, views] of switches) {
@@ -120,7 +130,7 @@ export class SwitchStore {
 				continue;
 			}
 			for (const [view, on] of views) {
-				const now = change(on);
+				const now = change(on, view);
 				if (now !== on) {
 					views.set(view, now);
 					changed = true;

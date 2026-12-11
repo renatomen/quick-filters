@@ -376,3 +376,42 @@ describe('the switches of a quick filter that is deleted from its base', () => {
 		expect(onThisDevice.writes).toBe(0);
 	});
 });
+
+describe('the switches of a quick filter that a view of its base no longer offers', () => {
+	const projects: Place = { kind: 'tab', base: 'Projects.base' };
+	const tasks: Place = { kind: 'tab', base: 'Tasks.base' };
+	const embedded: Place = { kind: 'embed', note: 'Home.md', base: 'Projects.base' };
+
+	it('should be gone from that view in every place that shows the base, and stay in the other views', () => {
+		const onThisDevice = device();
+		const store = new SwitchStore(onThisDevice);
+		for (const caption of ['High', 'Project', 'Urgent']) {
+			store.flip(projects, 'Everything', caption);
+		}
+		store.flip(projects, 'Mine', 'Project');
+		store.flip(embedded, 'Everything', 'Project');
+		store.flip(tasks, 'Everything', 'Project');
+
+		store.removedFromView('Projects.base', 'Everything', 'Project');
+
+		expect(store.switchedOn(projects, 'Everything')).toEqual(['High', 'Urgent']);
+		expect(store.switchedOn(embedded, 'Everything')).toEqual([]);
+		expect(store.switchedOn(projects, 'Mine')).toEqual(['Project']);
+		// A base of another file may have a view of the same name, offering a quick filter of the same caption.
+		expect(store.switchedOn(tasks, 'Everything')).toEqual(['Project']);
+		expect(new SwitchStore(onThisDevice).switchedOn(embedded, 'Everything')).toEqual([]);
+	});
+
+	it('should stay as they are, with nothing written to the device, where the quick filter is not on in that view', () => {
+		const onThisDevice = device();
+		const store = new SwitchStore(onThisDevice);
+		store.flip(projects, 'Everything', 'High');
+		store.flip(projects, 'Mine', 'Project');
+		onThisDevice.writes = 0;
+
+		store.removedFromView('Projects.base', 'Everything', 'Project');
+
+		expect(store.switchedOn(projects, 'Mine')).toEqual(['Project']);
+		expect(onThisDevice.writes).toBe(0);
+	});
+});

@@ -151,6 +151,29 @@ describe('A base embedded in a note', () => {
 		await places.embed('Remembered', { in: 'Home' }).shouldShowAsOn('Project');
 	});
 
+	it('should not have a quick filter come back on in an embedded view once it was removed from the view and added to it again, while the note was closed', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('Back again', {
+			quickFilters: [project],
+			views: [{ name: 'Everything', filter: 'file.basename != "Home"', offers: offeringProject }],
+		});
+		await notes.createHolding('Home', { text: 'The base, embedded:' }, { embed: 'Back again' });
+		await notes.open('Home', 'reading');
+		await places.embed('Back again', { in: 'Home' }).switchOn('Project');
+		await places.embed('Back again', { in: 'Home' }).shouldShow('Alpha');
+		await notes.close('Home');
+		await bases.open('Back again');
+		await quickFilters.inView('Back again', 'Everything').removeFromView('Project');
+		await bases.view('Back again', 'Everything').shouldOffer();
+		await quickFilters.inView('Back again', 'Everything').addToView('Project');
+		await bases.view('Back again', 'Everything').shouldOffer({ caption: 'Project', pinned: false });
+
+		await notes.open('Home', 'reading');
+
+		await places.embed('Back again', { in: 'Home' }).shouldGoOnShowing('Alpha', 'Beta');
+	});
+
 	// Bases writes a change made in an embed a second later, and tells nobody that it is waiting: a quick filter
 	// saved or changed from there meanwhile would be written over. So only switching is offered there.
 	it('should not offer to change the quick filters of the base where it is embedded, and say to open the base in a tab of its own', async () => {
