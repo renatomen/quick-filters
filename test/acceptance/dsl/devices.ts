@@ -49,6 +49,20 @@ export const devices = {
 		await obsidian.restartObsidian();
 	},
 
+	/**
+	 * Has Obsidian draw the toolbar of every base as before, but marked in a way quick filters do not
+	 * know, as a release of Obsidian that changed how its toolbar is marked would: quick filters cannot
+	 * find the toolbar, though it is there and drawn.
+	 */
+	async runAReleaseThatMarksTheToolbarOfBasesOtherwise(): Promise<void> {
+		await obsidian.markToolbarsOfBasesOtherwise();
+	},
+
+	/** Has Obsidian mark the toolbar of every base as the release the run started with does. */
+	async runTheReleaseOfTheRunAgain(): Promise<void> {
+		await obsidian.markToolbarsOfBasesAsBefore();
+	},
+
 	/** Obsidian runs as on a phone: its mobile interface, at the size of a phone. */
 	async shouldBeAPhone(): Promise<void> {
 		assert.ok(await obsidian.runsAsOnAPhone(), 'Obsidian does not run as on a phone here');

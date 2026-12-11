@@ -197,6 +197,16 @@ export interface ObsidianDriver {
 	/** Turns the snippet of `hideToolbarsOfBases` off, when it is on. Done once Obsidian draws without it. */
 	showToolbarsOfBasesAgain(): Promise<void>;
 
+	/**
+	 * Has Obsidian draw the toolbar of every base, the ones it draws already and the ones it draws from
+	 * now on, as before but marked in a way quick filters do not know, as a release of Obsidian that
+	 * changed how its toolbar is marked would. Done once every toolbar drawn so far is marked so.
+	 */
+	markToolbarsOfBasesOtherwise(): Promise<void>;
+
+	/** Has Obsidian mark the toolbar of every base as it does, again, when `markToolbarsOfBasesOtherwise` changed it. */
+	markToolbarsOfBasesAsBefore(): Promise<void>;
+
 	/** Creates a note with the given properties, holding the given parts in order. */
 	createNote(name: string, properties?: NoteProperties, parts?: NotePart[]): Promise<void>;
 

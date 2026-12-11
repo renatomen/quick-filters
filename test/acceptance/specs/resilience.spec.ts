@@ -922,3 +922,34 @@ describe('A view where its quick filters cannot be shown', () => {
 		await quickFilters.inView('Back in sight', 'Everything').shouldShowAsOn('Project');
 	});
 });
+
+describe('A view whose toolbar quick filters cannot find', () => {
+	beforeEach(async () => {
+		await vault.empty();
+		await devices.rememberNoSwitches();
+	});
+
+	// A toolbar marked otherwise would keep the toggles of every later specification out of it.
+	afterEach(async () => {
+		await devices.runTheReleaseOfTheRunAgain();
+	});
+
+	// KTD4: the fallback row stands in for a toolbar whose markup changed in a release.
+	it('should show its toggles in a row of their own, and narrow by "Project" once it is switched on there', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await devices.runAReleaseThatMarksTheToolbarOfBasesOtherwise();
+		await bases.create('Toolbar unknown', {
+			quickFilters: [{ caption: 'Project', criteria: 'file.hasTag("project")' }],
+			views: [{ name: 'Everything', offers: [{ caption: 'Project', pinned: true }] }],
+		});
+		await bases.view('Toolbar unknown', 'Everything').shouldShow('Alpha', 'Beta');
+		await quickFilters.inView('Toolbar unknown', 'Everything').shouldShowTogglesFor('Project');
+
+		await quickFilters.inView('Toolbar unknown', 'Everything').switchOn('Project');
+
+		await bases.view('Toolbar unknown', 'Everything').shouldShow('Alpha');
+		await quickFilters.inView('Toolbar unknown', 'Everything').shouldShowAsOn('Project');
+		await quickFilters.inView('Toolbar unknown', 'Everything').shouldShowOnTheListControlThatThisManyAreOn(1);
+	});
+});

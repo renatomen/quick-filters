@@ -121,6 +121,8 @@ interface PageMemory {
 	basesSignals?: WeakMap<BasesController, { drawn: { view: string; files: string[] }[]; changedTo: string[] }>;
 	/** The views of the tabs of a base the latest close closed, until each has let go of its file. */
 	basesClosing?: { file?: unknown }[];
+	/** Marks every toolbar of a base Obsidian draws in a way quick filters do not know, while toolbars are so marked. */
+	toolbarsRemarked?: MutationObserver;
 }
 
 /**
@@ -140,6 +142,10 @@ interface Snippets {
  * The name of the CSS snippet the driver hides the toolbars of bases with, and what it holds: it hides
  * the row of their own quick filters move to from a toolbar too narrow for them as well.
  */
+/** What Obsidian 1.15.1 marks the toolbar of a base with, and a mark quick filters do not know, for a release that marks it otherwise. */
+const TOOLBAR_CLASS = 'bases-toolbar';
+const TOOLBAR_CLASS_UNKNOWN = 'bases-toolbar-of-another-release';
+
 const TOOLBAR_HIDING_SNIPPET = 'hide-toolbars-of-bases';
 const TOOLBAR_HIDING_CSS = '.bases-toolbar, .quick-filters-row { display: none; }\n';
 
@@ -326,6 +332,41 @@ export class WdioObsidianDriver implements ObsidianDriver {
 			}
 		}, TOOLBAR_HIDING_SNIPPET);
 		await this.untilSnippetApplied(false);
+	}
+
+	async markToolbarsOfBasesOtherwise(): Promise<void> {
+		await browser.execute(
+			(usual, other) => {
+				const memory = window as unknown as PageMemory;
+				const remark = () => {
+					for (const toolbar of Array.from(document.querySelectorAll(`.${usual}`))) {
+						toolbar.classList.replace(usual, other);
+					}
+				};
+				memory.toolbarsRemarked?.disconnect();
+				remark();
+				// Told of a toolbar as soon as Obsidian adds it, or marks it again, before anything else looks at the page.
+				memory.toolbarsRemarked = new MutationObserver(remark);
+				memory.toolbarsRemarked.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+			},
+			TOOLBAR_CLASS,
+			TOOLBAR_CLASS_UNKNOWN,
+		);
+	}
+
+	async markToolbarsOfBasesAsBefore(): Promise<void> {
+		await browser.execute(
+			(usual, other) => {
+				const memory = window as unknown as PageMemory;
+				memory.toolbarsRemarked?.disconnect();
+				delete memory.toolbarsRemarked;
+				for (const toolbar of Array.from(document.querySelectorAll(`.${other}`))) {
+					toolbar.classList.replace(other, usual);
+				}
+			},
+			TOOLBAR_CLASS,
+			TOOLBAR_CLASS_UNKNOWN,
+		);
 	}
 
 	/** Waits until Obsidian draws with the snippet that hides toolbars, or without it: Obsidian applies a change of its snippets a moment later. */

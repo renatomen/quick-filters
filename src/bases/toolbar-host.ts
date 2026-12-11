@@ -35,29 +35,31 @@ export interface ToggleHost {
 const inRow = new WeakSet<BasesController>();
 
 /**
- * The host of a place, made on first use. Null when the place has no toolbar, and when the place
- * hides its host: nothing of quick filters is left in it then, since nobody could see it there.
+ * The host of a place, made on first use. Null when the place hides its host: nothing of quick
+ * filters is left in it then, since nobody could see it there.
  *
  * The controls and toggles go in the toolbar of the place, unless they do not fit there (`settle`),
  * and then in a row of their own right under the header, KTD4's fallback row. On a phone they always
  * go in the row: Bases' toolbar there has room beside its own buttons for one short toggle at most,
- * and a toggle as high as a finger needs would make it higher than its own buttons.
+ * and a toggle as high as a finger needs would make it higher than its own buttons. Where the toolbar
+ * cannot be found, as in a release of Obsidian that marks it otherwise, they go in the row too.
  */
 export function toggleHostOf(controller: BasesController): ToggleHost | null {
 	const holder = holderOf(controller);
-	if (!holder || hidesHost(controller)) {
+	if (hidesHost(controller)) {
 		emptyToggleHost(controller);
 		return null;
 	}
-	let toggles = holder.querySelector<HTMLElement>(`.${TOGGLES_CLASS}`);
-	if (!toggles) {
-		toggles = holder.createDiv({ cls: TOGGLES_CLASS });
-		// Without a Filter button the toggles stay where they were made, at the end of the toolbar or the row.
+	// Made once, and moved should what holds them change: a toolbar Bases draws only after the place was first looked at.
+	let toggles = ownOf(controller, TOGGLES_CLASS);
+	if (toggles?.parentElement !== holder) {
+		toggles ??= createDiv({ cls: TOGGLES_CLASS });
+		// Without a Filter button the toggles go at the end of the toolbar or the row.
 		holder.insertBefore(toggles, holder.querySelector(':scope > .bases-toolbar-filter-menu'));
 	}
-	let controls = holder.querySelector<HTMLElement>(`.${CONTROLS_CLASS}`);
-	if (!controls) {
-		controls = createDiv({ cls: CONTROLS_CLASS });
+	let controls = ownOf(controller, CONTROLS_CLASS);
+	if (controls?.nextElementSibling !== toggles) {
+		controls ??= createDiv({ cls: CONTROLS_CLASS });
 		toggles.before(controls);
 	}
 	let words = wordsOf(controller);
@@ -97,12 +99,13 @@ export function settleHost(controller: BasesController): HTMLElement | null {
 	return row;
 }
 
-/** What holds the controls and toggles of a place: its toolbar or its row. Null where it has neither. */
-function holderOf(controller: BasesController): HTMLElement | null {
-	if (Platform.isPhone || inRow.has(controller)) {
+/** What holds the controls and toggles of a place: its toolbar, or its row where they are not in the toolbar or it cannot be found. */
+function holderOf(controller: BasesController): HTMLElement {
+	const toolbar = controller.viewHeaderEl.querySelector<HTMLElement>(TOOLBAR);
+	if (Platform.isPhone || inRow.has(controller) || !toolbar) {
 		return rowOf(controller, true);
 	}
-	return controller.viewHeaderEl.querySelector<HTMLElement>(TOOLBAR);
+	return toolbar;
 }
 
 /**
@@ -111,19 +114,18 @@ function holderOf(controller: BasesController): HTMLElement | null {
  * behind another, hides nothing: what holds its quick filters is drawn with it once it is shown.
  */
 export function hidesHost(controller: BasesController): boolean {
-	const holder = holderOf(controller);
-	return isDrawn(controller.viewContainerEl) && !(holder && isDrawn(holder));
+	return isDrawn(controller.viewContainerEl) && !isDrawn(holderOf(controller));
 }
 
 /**
  * The elements of a place that `hidesHost` looks at: the container of its view, and what holds its
- * quick filters when there is one. Each changes size when it starts or stops being drawn.
+ * quick filters. Each changes size when it starts or stops being drawn.
  */
 export function drawingOfHost(controller: BasesController): Element[] {
 	const holder = holderOf(controller);
 	// Toggles in a toolbar change size when they lose room in it, and may no longer fit.
-	const toggles = holder?.matches(TOOLBAR) ? holder.querySelector(`:scope > .${TOGGLES_CLASS}`) : null;
-	return [controller.viewContainerEl, ...(holder ? [holder] : []), ...(toggles ? [toggles] : [])];
+	const toggles = holder.matches(TOOLBAR) ? holder.querySelector(`:scope > .${TOGGLES_CLASS}`) : null;
+	return [controller.viewContainerEl, holder, ...(toggles ? [toggles] : [])];
 }
 
 /** Whether an element is drawn: it has a box on the page, so neither it nor anything it sits in is left out of the drawing. */
@@ -173,6 +175,11 @@ function emptyToggleHost(controller: BasesController): void {
 		holder?.querySelector(`.${TOGGLES_CLASS}`)?.remove();
 	}
 	wordsOf(controller)?.remove();
+}
+
+/** The element of quick filters with the given class in the header of a place or in its row, when it has been made. */
+function ownOf(controller: BasesController, cls: string): HTMLElement | null {
+	return controller.viewHeaderEl.querySelector<HTMLElement>(`.${cls}`) ?? rowOf(controller, false)?.querySelector<HTMLElement>(`.${cls}`) ?? null;
 }
 
 /** The line under the header of a place, and under its row when it has one, when it has been made. */
