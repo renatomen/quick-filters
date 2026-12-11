@@ -666,23 +666,33 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		// Read what is on screen, in one step so a redraw cannot be caught half way.
 		// Relies on undocumented Bases markup: the view element carries its name, and each
 		// row of the table links to its file from the file name cell.
-		const shownFiles = await browser.executeObsidian(({ app, obsidian }, viewName) => {
+		const shown = await browser.executeObsidian(({ app, obsidian }, viewName) => {
 			const tab = app.workspace.getActiveViewOfType(obsidian.ItemView);
-			const viewEl = Array.from(tab?.containerEl.querySelectorAll<HTMLElement>('.bases-view') ?? []).find(
-				(el) => el.dataset.viewName === viewName,
-			);
+			const viewEls = Array.from(tab?.containerEl.querySelectorAll<HTMLElement>('.bases-view') ?? []);
+			const viewEl = viewEls.find((el) => el.dataset.viewName === viewName);
 			if (!viewEl) {
-				return null;
+				// What the tab in front shows instead, for whoever has to find out why the view was not there.
+				const file = app.workspace.getActiveFile()?.path;
+				const error = tab?.containerEl.querySelector<HTMLElement>('.bases-error');
+				return {
+					instead: [
+						tab ? `the tab in front shows "${tab.getViewType()}"${file ? ` of "${file}"` : ''}` : 'no tab is in front',
+						`views named ${viewEls.map((el) => JSON.stringify(el.dataset.viewName ?? '')).join(', ') || 'none'}`,
+						...(error?.isShown() ? [`and says "${error.innerText.trim()}"`] : []),
+					].join(', '),
+				};
 			}
-			return Array.from(viewEl.querySelectorAll('.bases-tbody .bases-tr')).map(
-				(row) => row.querySelector('[data-property="file.name"] .internal-link')?.getAttribute('data-href') ?? '',
-			);
+			return {
+				files: Array.from(viewEl.querySelectorAll('.bases-tbody .bases-tr')).map(
+					(row) => row.querySelector('[data-property="file.name"] .internal-link')?.getAttribute('data-href') ?? '',
+				),
+			};
 		}, view);
 
-		if (shownFiles === null) {
-			throw new Error(`The view "${view}" of the base "${base}" is not on screen.`);
+		if ('instead' in shown) {
+			throw new Error(`The view "${view}" of the base "${base}" is not on screen: ${shown.instead}.`);
 		}
-		return noteNames(shownFiles);
+		return noteNames(shown.files);
 	}
 
 	async notesShownInEachPaneOf(base: string, view: string): Promise<string[][]> {
