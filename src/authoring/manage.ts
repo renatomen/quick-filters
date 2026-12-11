@@ -147,6 +147,8 @@ const NOT_PINNED = (caption: string, pinned: boolean) => ({
 	'as-asked': pinned ? `Nothing was changed: this view pins "${caption}" already.` : `Nothing was changed: this view does not pin "${caption}".`,
 	unreadable: `Nothing was changed: ${WHY_NOT_CHANGED.unreadable}`,
 	unsaved: `Nothing was changed: ${WHY_NOT_CHANGED.unsaved}`,
+	'not-open': `Nothing was changed: ${WHY_NOT_CHANGED['not-open']}`,
+	'not-saved': `Nothing was changed: ${WHY_NOT_CHANGED['not-saved']}`,
 });
 
 /**
@@ -156,7 +158,9 @@ const NOT_PINNED = (caption: string, pinned: boolean) => ({
  * was written; when it was not, why is said in a notice.
  */
 export async function pinQuickFilter(base: BaseToChange, viewName: string, caption: string, pinned: boolean): Promise<boolean> {
-	const outcome = await change(base, (held) => withChoicePinned(held, { view: viewName, caption, pinned }));
+	const how = (held: unknown) => withChoicePinned(held, { view: viewName, caption, pinned });
+	// Pinning goes through the base in memory; unpinning goes on writing the file until it moves too.
+	const outcome = pinned ? await changeInMemory(base, how) : await change(base, how);
 	if ('refused' in outcome) {
 		new Notice(NOT_PINNED(caption, pinned)[outcome.refused]);
 		return false;
