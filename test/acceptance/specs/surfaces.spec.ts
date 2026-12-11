@@ -35,5 +35,26 @@ describe('A base embedded in a note', () => {
 
 			await places.embed('Embedded', { in: 'Home' }).shouldShow('Alpha');
 		});
+
+		// A note draws what is far down only as it comes on screen.
+		it(`should offer the same quick filters in a base embedded far down a note ${shown}, once the note is scrolled to it`, async () => {
+			await notes.createTagged('Alpha', 'project');
+			await notes.create('Beta');
+			await bases.create('Further down', {
+				quickFilters: [project],
+				views: [{ name: 'Everything', filter: 'file.basename != "Home"', offers: offeringProject }],
+			});
+			await notes.createHolding('Home', { text: manyScreensOfText }, { embed: 'Further down' });
+			await notes.open('Home', mode);
+			await notes.scrollToEnd('Home');
+			await places.embed('Further down', { in: 'Home' }).shouldShow('Alpha', 'Beta');
+
+			await places.embed('Further down', { in: 'Home' }).switchOn('Project');
+
+			await places.embed('Further down', { in: 'Home' }).shouldShow('Alpha');
+		});
 	}
 });
+
+/** Text that takes many screens, in paragraphs of a line each. */
+const manyScreensOfText = Array.from({ length: 300 }, (_, line) => `Line ${line + 1} of what the note says before the base.`).join('\n\n');

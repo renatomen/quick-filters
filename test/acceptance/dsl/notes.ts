@@ -26,6 +26,11 @@ export const notes = {
 		await obsidian.openNoteBeside(name);
 	},
 
+	/** Scrolls the note, which is in front, to its end, the way a user does. */
+	async scrollToEnd(name: string): Promise<void> {
+		await obsidian.scrollNoteToEnd(name);
+	},
+
 	/** Types the text at the end of the note, which is in front for editing, the way a user does. */
 	async typeInto(name: string, text: string): Promise<void> {
 		await obsidian.typeIntoNote(name, text);

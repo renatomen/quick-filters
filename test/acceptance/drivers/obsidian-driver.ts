@@ -189,6 +189,9 @@ export interface ObsidianDriver {
 	/** Opens a note for editing in a pane of its own, beside what is on screen, which stays on screen. */
 	openNoteBeside(note: string): Promise<void>;
 
+	/** Scrolls the note that is in front to its end, the way a user does with its scroll bar. */
+	scrollNoteToEnd(note: string): Promise<void>;
+
 	/** Types text at the end of the note that is in front for editing, key by key, the way a user does. */
 	typeIntoNote(note: string, text: string): Promise<void>;
 

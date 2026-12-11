@@ -65,6 +65,17 @@ export class ViewLocator extends Component {
 	onload(): void {
 		this.app.workspace.onLayoutReady(() => this.locate());
 		this.registerEvent(this.app.workspace.on('layout-change', () => this.locate()));
+		// A note makes the controller of a base embedded in it when it draws the embed, which can be long after the
+		// note was opened: once it is scrolled to, or once the embed is written. Nothing tells the workspace of it,
+		// but the embed draws its notes once its controller has the base: controllers are looked for then.
+		const watch = new MutationObserver((changes) => {
+			if (changes.some((change) => touchesEmbed(change))) {
+				this.locate();
+			}
+		});
+		// The window of the workspace; one that is opened apart from it has a document of its own, not watched.
+		watch.observe(this.app.workspace.containerEl.doc.body, { childList: true, subtree: true });
+		this.register(() => watch.disconnect());
 	}
 
 	/** The view handles of the places that are live right now; one that was closed is no longer among them. */
@@ -169,6 +180,28 @@ function placeControllers(app: App): BasesController[] {
 /** Whether a controller runs a base shown inside a note: Bases marks the element it sits in as an embed. */
 function isEmbedded(controller: BasesController): boolean {
 	return controller.viewContainerEl.closest('.bases-embed') !== null;
+}
+
+/** Whether a change to what is on screen added something inside a base shown in a note, or such a base itself. */
+function touchesEmbed({ target, addedNodes }: MutationRecord): boolean {
+	if (addedNodes.length === 0) {
+		return false;
+	}
+	if (asElement(target)?.closest(EMBED)) {
+		return true;
+	}
+	return Array.from(addedNodes).some((node) => {
+		const added = asElement(node);
+		return !!added && (added.matches(EMBED) || added.querySelector(EMBED) !== null);
+	});
+}
+
+/** What Bases marks the element of a base shown inside a note with. */
+const EMBED = '.bases-embed';
+
+/** A node as an element, when it is one. Told by what is asked of it: one in another window of Obsidian is no Element of this one. */
+function asElement(node: Node): Element | null {
+	return typeof (node as Partial<Element>).closest === 'function' ? (node as Element) : null;
 }
 
 /** Every entry of the results of a place, past any step put where Bases takes them out, this plugin's included. */

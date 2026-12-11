@@ -340,6 +340,35 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		}
 	}
 
+	async scrollNoteToEnd(note: string): Promise<void> {
+		const where = `The note "${note}"`;
+		// The part of the note that scrolls: the page of a note shown for reading, the editor of one shown for editing.
+		const scrollToEnd = () =>
+			browser.executeObsidian(({ app, obsidian }, path) => {
+				const view = app.workspace.getActiveViewOfType(obsidian.MarkdownView);
+				if (view?.file?.path !== path) {
+					return 'not in front';
+				}
+				const scroller = view.containerEl.querySelector<HTMLElement>(view.getMode() === 'preview' ? '.markdown-preview-view' : '.cm-scroller');
+				if (!scroller) {
+					return 'not scrollable';
+				}
+				scroller.scrollTop = scroller.scrollHeight;
+				return scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 1 ? 'at its end' : 'further to go';
+			}, notePath(note));
+		// What comes on screen is drawn then, which can make the note longer: scrolled again until its end stays its end.
+		await browser.waitUntil(
+			async () => {
+				const now = await scrollToEnd();
+				if (now === 'not in front' || now === 'not scrollable') {
+					throw new Error(`${where} is ${now === 'not in front' ? 'not in front to be scrolled' : 'not shown in a way that scrolls'}.`);
+				}
+				return now === 'at its end';
+			},
+			{ timeout: CONTROL_TIMEOUT_MS, interval: 100, timeoutMsg: `${where} could not be scrolled to its end.` },
+		);
+	}
+
 	async typeIntoNote(note: string, text: string): Promise<void> {
 		const inFront = await browser.executeObsidian(({ app }) => app.workspace.getActiveFile()?.path);
 		if (inFront !== notePath(note)) {
@@ -1473,6 +1502,17 @@ export class WdioObsidianDriver implements ObsidianDriver {
 			if (!viewEl) {
 				return null;
 			}
+			// A base draws only the rows that are in sight. In a note, the note scrolls: what a user does to see
+			// every note of the base is to bring it wholly into sight, and Bases then draws what came into it.
+			const scroller = viewEl.closest('.markdown-preview-view, .cm-scroller');
+			if (scroller) {
+				const sight = scroller.getBoundingClientRect();
+				const { top, bottom } = viewEl.getBoundingClientRect();
+				if (top < sight.top || bottom > sight.bottom) {
+					viewEl.scrollIntoView({ block: 'nearest' });
+					return 'not wholly in sight';
+				}
+			}
 			return {
 				view: viewEl.dataset.viewName ?? '',
 				files: Array.from(viewEl.querySelectorAll('.bases-tbody .bases-tr')).map(
@@ -1482,6 +1522,9 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		}, found);
 		if (shown === null) {
 			throw new Error(`${describePlace(place)} is no longer there.`);
+		}
+		if (shown === 'not wholly in sight') {
+			throw new Error(`${describePlace(place)} was not wholly in sight; it is scrolled into sight now.`);
 		}
 		return { view: shown.view, notes: noteNames(shown.files) };
 	}
