@@ -317,6 +317,14 @@ export const bases = {
 				});
 			},
 
+			/** Shows a property of the notes as a column of the view through Bases, and waits until Bases has saved the base with the column. */
+			async showColumn(property: string): Promise<void> {
+				await obsidian.showPropertyAsColumn(base, view, property);
+				await storedView(base, view, (stored) => {
+					assert.ok(stored.columns.includes(property), `Bases has not saved the column "${property}" of the view "${view}" of the base "${base}"`);
+				});
+			},
+
 			/** Changes the layout through Bases, and waits until Bases has saved the base with the new layout. */
 			async changeLayoutTo(layout: Layout): Promise<void> {
 				await obsidian.changeViewLayout(base, view, layout);

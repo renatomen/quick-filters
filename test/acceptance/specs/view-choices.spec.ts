@@ -678,5 +678,21 @@ describe('The quick filters a view chooses to offer', () => {
 			await quickFilters.inView('Sorted', 'Everything').shouldOffer('Project');
 			await quickFilters.inView('Sorted', 'Everything').shouldShowTogglesFor('Project');
 		});
+
+		it('should still define "Project" after a column is added to the view through Bases', async () => {
+			await notes.create('Alpha', { tags: ['project'], priority: 'high' });
+			await notes.create('Beta', { priority: 'low' });
+			await bases.create('Column added', offeringProject);
+			await quickFilters.inView('Column added', 'Everything').shouldShowTogglesFor('Project');
+
+			await bases.view('Column added', 'Everything').showColumn('priority');
+
+			await bases.base('Column added').shouldDefineQuickFilters(project);
+			await bases.view('Column added', 'Everything').shouldOffer({ caption: 'Project', pinned: true });
+			// Opened anew, the view is drawn from the file as Bases wrote it, and "Project" narrows it as it is defined.
+			await bases.close('Column added');
+			await quickFilters.inView('Column added', 'Everything').switchOn('Project');
+			await bases.view('Column added', 'Everything').shouldShow('Alpha');
+		});
 	});
 });

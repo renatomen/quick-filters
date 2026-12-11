@@ -63,6 +63,8 @@ interface BaseFileView {
 	name: string;
 	filters?: Filter;
 	sort?: unknown[];
+	/** The properties the view shows as columns, in order. */
+	order?: string[];
 	groupBy?: { property: string; direction: 'ASC' | 'DESC' };
 	limit?: number;
 	/** The summary the view shows below each column, by property: the name of one of Bases' summaries. */
@@ -867,6 +869,16 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		await closeMenus();
 	}
 
+	async showPropertyAsColumn(base: string, view: string, property: string): Promise<void> {
+		const where = `the view "${view}" of the base "${base}"`;
+		await this.showView(base, view);
+
+		// Bases' own controls: the Properties button of the toolbar, then the box of the property in the list it opens.
+		await click(`${ACTIVE_TAB} .bases-toolbar-properties-menu .text-icon-button`, `The properties control of ${where} was not found.`);
+		await click(`${propertyInPropertiesMenu(property)}//input[@type="checkbox"]`, `The properties control of ${where} does not offer the property "${property}".`);
+		await closeMenus();
+	}
+
 	async changeViewLayout(base: string, view: string, layout: Layout): Promise<void> {
 		const where = `the view "${view}" of the base "${base}"`;
 		await this.openViewSettings(base, view);
@@ -985,6 +997,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 				name: view.name,
 				layout: view.type,
 				sorted: (view.sort ?? []).length > 0,
+				columns: view.order ?? [],
 				filter: view.filters ?? null,
 				offers: (view.quickFilters ?? []).map(({ caption, pinned }) => ({ caption, pinned })),
 			})),
@@ -2517,6 +2530,18 @@ function rowOfQuickFilter(caption: string): string {
 	return (
 		'//div[contains(@class,"prompt") and contains(@class,"quick-filters-list")]' +
 		`//div[contains(@class,"suggestion-item")][.//div[contains(@class,"suggestion-title")][normalize-space()="${caption}"]]`
+	);
+}
+
+/** The row of a property in the Properties menu of Bases that is open: the property and a box that says whether it is a column. */
+function propertyInPropertiesMenu(property: string): string {
+	if (property.includes('"')) {
+		throw new Error(`The driver cannot look up a property whose name holds a double quote: ${property}`);
+	}
+	return (
+		"//div[contains(concat(' ', normalize-space(@class), ' '), ' menu ') and contains(@class, 'bases-toolbar-properties-menu')]" +
+		"//div[contains(concat(' ', normalize-space(@class), ' '), ' bases-toolbar-menu-item ')]" +
+		`[.//div[contains(@class,"bases-toolbar-menu-item-name")][normalize-space()="${property}"]]`
 	);
 }
 

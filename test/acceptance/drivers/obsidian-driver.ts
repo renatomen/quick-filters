@@ -122,6 +122,8 @@ export interface StoredView {
 	layout: string;
 	/** Whether a sort order is saved for the view. */
 	sorted: boolean;
+	/** The properties the view shows as columns, in the order the file lists them. */
+	columns: string[];
 	/** The filter the view has of its own, as the file writes it; null when it has none. */
 	filter: Filter | null;
 	offers: OfferedQuickFilter[];
@@ -307,6 +309,9 @@ export interface ObsidianDriver {
 
 	/** Sorts a view by note name, using Bases' own sort control. */
 	sortViewByNoteName(base: string, view: string): Promise<void>;
+
+	/** Shows a property of the notes as a column of a view, using Bases' own Properties menu. */
+	showPropertyAsColumn(base: string, view: string, property: string): Promise<void>;
 
 	/** Changes the layout of a view, using Bases' own view settings. */
 	changeViewLayout(base: string, view: string, layout: Layout): Promise<void>;
