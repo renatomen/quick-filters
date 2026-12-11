@@ -655,4 +655,28 @@ describe('The quick filters a view chooses to offer', () => {
 			await quickFilters.inView('Unpinned underneath', 'Everything').shouldShowThatTheKeyboardIsOn('High');
 		});
 	});
+
+	describe('when the base is changed through Bases itself', () => {
+		const offeringProject = {
+			quickFilters: [project],
+			views: [{ name: 'Everything', offers: [{ caption: 'Project', pinned: true }] }],
+		};
+
+		// AE19
+		it('should still offer "Project" as pinned after the sort order of the view is changed through Bases', async () => {
+			await notes.createTagged('Alpha', 'project');
+			await notes.create('Beta');
+			await bases.create('Sorted', offeringProject);
+			await quickFilters.inView('Sorted', 'Everything').shouldShowTogglesFor('Project');
+
+			await bases.view('Sorted', 'Everything').sortByNoteName();
+
+			await bases.view('Sorted', 'Everything').shouldOffer({ caption: 'Project', pinned: true });
+			await quickFilters.inView('Sorted', 'Everything').shouldShowTogglesFor('Project');
+			// Opened anew, the view is drawn from the file as Bases wrote it.
+			await bases.close('Sorted');
+			await quickFilters.inView('Sorted', 'Everything').shouldOffer('Project');
+			await quickFilters.inView('Sorted', 'Everything').shouldShowTogglesFor('Project');
+		});
+	});
 });
