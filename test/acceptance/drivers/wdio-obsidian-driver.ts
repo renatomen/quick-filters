@@ -1166,16 +1166,12 @@ export class WdioObsidianDriver implements ObsidianDriver {
 	}
 
 	async openActionsOfViewAt(place: Place): Promise<void> {
-		const found = await this.onScreenAt(place);
-		// The button is in the header of the place itself: a note can show several bases, each with its own.
-		const button = await browser.execute((position) => {
-			const header = (window as unknown as PageMemory).basesFound?.[position]?.viewHeaderEl;
-			return header?.querySelector<HTMLElement>('.bases-toolbar button.quick-filters-actions-button') ?? null;
-		}, found);
-		if (button === null) {
-			throw new Error(`${describePlace(place)} shows no button that opens the actions of quick filters.`);
-		}
-		const control = browser.$(button);
+		const control = await this.controlInHeaderAt(
+			place,
+			undefined,
+			'.bases-toolbar button.quick-filters-actions-button',
+			`${describePlace(place)} shows no button that opens the actions of quick filters.`,
+		);
 		await control.waitForClickable({ timeout: CONTROL_TIMEOUT_MS, timeoutMsg: `The button of the actions of quick filters at ${describePlace(place)} cannot be clicked.` });
 		await control.click();
 		await browser.waitUntil(() => atRest(ACTIONS_MENU), {
@@ -1516,23 +1512,56 @@ export class WdioObsidianDriver implements ObsidianDriver {
 	}
 
 	async clickQuickFilterToggleAt(place: Place, caption: string, which?: number): Promise<void> {
-		const found = await this.onScreenAt(place, which);
-		// The toggles of a place are in its own header: a note can show several bases, each with its own.
-		const toggle = await browser.execute(
-			(position, wanted) => {
-				const header = (window as unknown as PageMemory).basesFound?.[position]?.viewHeaderEl;
-				const toggles = Array.from(header?.querySelectorAll<HTMLElement>('button.quick-filters-toggle') ?? []);
-				return toggles.find((candidate) => candidate.textContent.trim() === wanted) ?? null;
-			},
-			found,
+		const control = await this.controlInHeaderAt(
+			place,
+			which,
+			'button.quick-filters-toggle',
+			`${describePlace(place)} shows no toggle for the quick filter "${caption}".`,
 			caption,
 		);
-		if (toggle === null) {
-			throw new Error(`${describePlace(place)} shows no toggle for the quick filter "${caption}".`);
-		}
-		const control = browser.$(toggle);
 		await control.waitForClickable({ timeout: CONTROL_TIMEOUT_MS, timeoutMsg: `The toggle of "${caption}" at ${describePlace(place)} cannot be clicked.` });
 		await control.click();
+	}
+
+	/**
+	 * A control in the header of the base on screen at a place, by selector and, when named, by its text:
+	 * the header of the place itself, since a note can show several bases, each with its own. It is waited
+	 * for, since a note draws its bases a moment after it is opened. Fails with the given problem when the
+	 * place shows no such control, or with why the place itself was not found on screen.
+	 */
+	private async controlInHeaderAt(place: Place, which: number | undefined, selector: string, problem: string, named?: string) {
+		const seen: { control: WebdriverIO.Element | null; problem: string } = { control: null, problem };
+		const shown = await browser
+			.waitUntil(
+				async () => {
+					try {
+						const found = await this.onScreenAt(place, which);
+						seen.control = await browser.execute(
+							(position, wanted, name) => {
+								const header = (window as unknown as PageMemory).basesFound?.[position]?.viewHeaderEl;
+								const controls = Array.from(header?.querySelectorAll<HTMLElement>(wanted) ?? []);
+								return controls.find((candidate) => name === null || candidate.textContent.trim() === name) ?? null;
+							},
+							found,
+							selector,
+							named ?? null,
+						);
+						seen.problem = problem;
+					} catch (failure) {
+						seen.problem = failure instanceof Error ? failure.message : String(failure);
+					}
+					return seen.control !== null;
+				},
+				{ timeout: CONTROL_TIMEOUT_MS, interval: 100 },
+			)
+			.then(
+				() => true,
+				() => false,
+			);
+		if (!shown || seen.control === null) {
+			throw new Error(seen.problem);
+		}
+		return browser.$(seen.control);
 	}
 
 	async togglesShownAt(place: Place): Promise<string[]> {

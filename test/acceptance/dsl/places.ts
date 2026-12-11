@@ -12,6 +12,12 @@ import { steadily } from './steadily';
 const REST_MS = 750;
 
 /**
+ * How long a view is watched for notes going from it after it came on screen. A remembered switch
+ * narrows a view within a tenth of a second of that, so a view still whole after this time stays whole.
+ */
+const NARROWING_WINDOW_MS = 1000;
+
+/**
  * The steps at a place. `which` picks one of the times the place is on screen, counted from 1 from the
  * top, where it is on screen more than once: a base embedded twice in one note is one place.
  */
@@ -71,6 +77,18 @@ function at(place: Place, description: string, which?: number) {
 				const shown = await obsidian.notesShownAt(place);
 				assert.deepEqual([...shown.notes].sort(), [...notes].sort(), `The view "${shown.view}" of ${lowerFirst(description)} does not show the expected notes`);
 			});
+		},
+
+		/**
+		 * The view on screen at the place shows exactly the given notes, and goes on showing them for a
+		 * while: a switch remembered for it would narrow it within a tenth of a second of coming on screen.
+		 */
+		async shouldGoOnShowing(...notes: string[]): Promise<void> {
+			await this.shouldShow(...notes);
+			await steadily(async () => {
+				const shown = await obsidian.notesShownAt(place);
+				assert.deepEqual([...shown.notes].sort(), [...notes].sort(), `The view "${shown.view}" of ${lowerFirst(description)} did not go on showing its notes`);
+			}, NARROWING_WINDOW_MS);
 		},
 
 		/** Each time the place is on screen, its view shows exactly the given notes. */
