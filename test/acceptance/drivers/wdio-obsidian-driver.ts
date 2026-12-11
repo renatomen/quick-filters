@@ -120,8 +120,11 @@ interface PageMemory {
 	basesSignals?: WeakMap<BasesController, { drawn: { view: string; files: string[] }[]; changedTo: string[] }>;
 }
 
-/** A live view as the search in the page reports it, with the position of its controller in the page's memory. */
-type FoundView = LiveView & { found: number };
+/**
+ * A live view as the search in the page reports it, with the position of its controller in the page's memory
+ * and how far down the window its view starts.
+ */
+type FoundView = LiveView & { found: number; top: number };
 
 /** The undocumented parts of a note's tab used to tell where in the note a base sits. */
 interface NoteViewInternals {
@@ -552,14 +555,32 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		await chooseByKeyboard(view, `${where} has no view "${view}" to change to.`);
 	}
 
-	/** The position, in the page's memory, of the controller of the one base on screen at a place. */
-	private async onScreenAt(place: Place): Promise<number> {
-		const onScreen = (await this.findLiveViews()).filter((candidate) => candidate.onScreen && isDeepStrictEqual(candidate.place, place));
+	/**
+	 * The position, in the page's memory, of the controller of the one base on screen at a place; or, given
+	 * which one, of that one of the bases on screen at the place, counted from 1 from the top of the window.
+	 */
+	private async onScreenAt(place: Place, which?: number): Promise<number> {
+		if (which !== undefined) {
+			const [chosen] = (await this.everyOnScreenAt(place)).slice(which - 1);
+			if (chosen === undefined) {
+				throw new Error(`${describePlace(place)} has fewer than ${which} live views on screen.`);
+			}
+			return chosen;
+		}
+		const onScreen = await this.everyOnScreenAt(place);
 		const [only] = onScreen;
-		if (onScreen.length !== 1 || !only) {
+		if (onScreen.length !== 1 || only === undefined) {
 			throw new Error(`${describePlace(place)} has ${onScreen.length} live views on screen, not one.`);
 		}
-		return only.found;
+		return only;
+	}
+
+	/** The positions, in the page's memory, of the controllers of every base on screen at a place, from the top of the window down. */
+	private async everyOnScreenAt(place: Place): Promise<number[]> {
+		return (await this.findLiveViews())
+			.filter((candidate) => candidate.onScreen && isDeepStrictEqual(candidate.place, place))
+			.sort((one, other) => one.top - other.top)
+			.map(({ found }) => found);
 	}
 
 	/** Finds every live view, and leaves its controller in the page's memory for the step that asked. */
@@ -598,6 +619,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 				view: string;
 				noteMode: 'reading' | 'editing' | null;
 				onScreen: boolean;
+				top: number;
 			}[] = [];
 			for (const { ctx: controller } of listeners) {
 				// A controller whose tab is in the background can be out of the document; it is not reported.
@@ -607,6 +629,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 				const viewEl = controller.viewContainerEl;
 				const view = controller.viewName;
 				const onScreen = viewEl.isShown();
+				const { top } = viewEl.getBoundingClientRect();
 				const baseFile = controller.query?.file?.path ?? null;
 				const found = controllers.length;
 
@@ -615,7 +638,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 				if (!hostEl) {
 					if (baseFile) {
 						controllers.push(controller);
-						views.push({ found, baseFile, hostNote: null, position: null, view, noteMode: null, onScreen });
+						views.push({ found, baseFile, hostNote: null, position: null, view, noteMode: null, onScreen, top });
 					}
 					continue;
 				}
@@ -631,7 +654,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 				const noteMode = reading ? 'reading' : 'editing';
 				if (baseFile) {
 					controllers.push(controller);
-					views.push({ found, baseFile, hostNote, position: null, view, noteMode, onScreen });
+					views.push({ found, baseFile, hostNote, position: null, view, noteMode, onScreen, top });
 					continue;
 				}
 
@@ -657,13 +680,13 @@ export class WdioObsidianDriver implements ObsidianDriver {
 					.filter((text) => startOfWrittenBase.test(text)).length;
 				const before = blockEl ? Array.from(blockEl.querySelectorAll('.block-language-base')).indexOf(hostEl) : 0;
 				controllers.push(controller);
-				views.push({ found, baseFile: null, hostNote, position: above + before + 1, view, noteMode, onScreen });
+				views.push({ found, baseFile: null, hostNote, position: above + before + 1, view, noteMode, onScreen, top });
 			}
 			return views;
 		});
 
-		return found.map(({ found: memoryPosition, baseFile, hostNote, position, view, noteMode, onScreen }) => {
-			const shown = { found: memoryPosition, view, onScreen, ...(noteMode ? { noteMode } : {}) };
+		return found.map(({ found: memoryPosition, baseFile, hostNote, position, view, noteMode, onScreen, top }) => {
+			const shown = { found: memoryPosition, top, view, onScreen, ...(noteMode ? { noteMode } : {}) };
 			if (hostNote === null) {
 				return { place: { base: nameOf(baseFile ?? '') }, ...shown };
 			}
@@ -1492,8 +1515,8 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		await this.clickToggle(base, view, caption);
 	}
 
-	async clickQuickFilterToggleAt(place: Place, caption: string): Promise<void> {
-		const found = await this.onScreenAt(place);
+	async clickQuickFilterToggleAt(place: Place, caption: string, which?: number): Promise<void> {
+		const found = await this.onScreenAt(place, which);
 		// The toggles of a place are in its own header: a note can show several bases, each with its own.
 		const toggle = await browser.execute(
 			(position, wanted) => {
@@ -1522,7 +1545,37 @@ export class WdioObsidianDriver implements ObsidianDriver {
 	}
 
 	async notesShownAt(place: Place): Promise<{ view: string; notes: string[] }> {
-		const found = await this.onScreenAt(place);
+		return this.notesShownBy(place, await this.onScreenAt(place));
+	}
+
+	async notesShownInEachAt(place: Place): Promise<{ view: string; notes: string[] }[]> {
+		const shown: { view: string; notes: string[] }[] = [];
+		for (const found of await this.everyOnScreenAt(place)) {
+			shown.push(await this.notesShownBy(place, found));
+		}
+		return shown;
+	}
+
+	async quickFilterShownAsOnInEachAt(place: Place, caption: string): Promise<boolean[]> {
+		// In one step, so a redraw cannot be caught half way. A toggle drawn as on says so to assistive technology.
+		const pressed = await browser.execute(
+			(positions, wanted) =>
+				positions.map((position) => {
+					const header = (window as unknown as PageMemory).basesFound?.[position]?.viewHeaderEl;
+					const toggle = Array.from(header?.querySelectorAll('button.quick-filters-toggle') ?? []).find((candidate) => candidate.textContent.trim() === wanted);
+					return toggle ? toggle.getAttribute('aria-pressed') === 'true' : null;
+				}),
+			await this.everyOnScreenAt(place),
+			caption,
+		);
+		if (pressed.includes(null)) {
+			throw new Error(`Not every base on screen at ${describePlace(place)} shows a toggle for the quick filter "${caption}".`);
+		}
+		return pressed.map((one) => one === true);
+	}
+
+	/** The notes the base whose controller is at a position in the page's memory shows, read as `notesShownAt` reads them. */
+	private async notesShownBy(place: Place, found: number): Promise<{ view: string; notes: string[] }> {
 		// Read what is on screen, in one step so a redraw cannot be caught half way: each row of the table links to its file from the file name cell.
 		const shown = await browser.execute((position) => {
 			const controller = (window as unknown as PageMemory).basesFound?.[position];

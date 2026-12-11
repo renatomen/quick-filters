@@ -11,7 +11,11 @@ import { steadily } from './steadily';
  */
 const REST_MS = 750;
 
-function at(place: Place, description: string) {
+/**
+ * The steps at a place. `which` picks one of the times the place is on screen, counted from 1 from the
+ * top, where it is on screen more than once: a base embedded twice in one note is one place.
+ */
+function at(place: Place, description: string, which?: number) {
 	return {
 		/** No view of a base is live at the place, on screen or hidden. */
 		async shouldHaveNoLiveView(): Promise<void> {
@@ -46,7 +50,7 @@ function at(place: Place, description: string) {
 
 		/** Switches a quick filter on in the view on screen at the place, with the toggle the place shows for it. */
 		async switchOn(caption: string): Promise<void> {
-			await obsidian.clickQuickFilterToggleAt(place, caption);
+			await obsidian.clickQuickFilterToggleAt(place, caption, which);
 		},
 
 		/** Opens the actions of the quick filters of the view on screen at the place, with their button there, and leaves them open. */
@@ -66,6 +70,26 @@ function at(place: Place, description: string) {
 			await eventually(async () => {
 				const shown = await obsidian.notesShownAt(place);
 				assert.deepEqual([...shown.notes].sort(), [...notes].sort(), `The view "${shown.view}" of ${lowerFirst(description)} does not show the expected notes`);
+			});
+		},
+
+		/** Each time the place is on screen, its view shows exactly the given notes. */
+		async shouldShowInEach(...notes: string[]): Promise<void> {
+			await eventually(async () => {
+				const shown = await obsidian.notesShownInEachAt(place);
+				assert.ok(shown.length > 1, `${description} is on screen ${shown.length} times, not more than once`);
+				for (const [at, { view, notes: these }] of shown.entries()) {
+					assert.deepEqual([...these].sort(), [...notes].sort(), `The view "${view}" of ${lowerFirst(description)}, ${at + 1} from the top, does not show the expected notes`);
+				}
+			});
+		},
+
+		/** Each time the place is on screen, it shows the toggle of the quick filter as switched on. */
+		async shouldShowAsOnInEach(caption: string): Promise<void> {
+			await eventually(async () => {
+				const on = await obsidian.quickFilterShownAsOnInEachAt(place, caption);
+				assert.ok(on.length > 1, `${description} is on screen ${on.length} times, not more than once`);
+				assert.ok(on.every(Boolean), `${description} does not show the quick filter "${caption}" as on each time it is on screen: ${on.map((one) => (one ? 'on' : 'not on')).join(', ')}`);
 			});
 		},
 
@@ -231,8 +255,13 @@ export const places = {
 		};
 	},
 
-	embed(base: string, { in: note }: { in: string }) {
-		return at({ note, base }, `The base "${base}" embedded in the note "${note}"`);
+	/**
+	 * A base embedded in a note. Where the note embeds the base more than once, `which` picks one of the
+	 * embeds, counted from 1 from the top; they are one place all the same.
+	 */
+	embed(base: string, { in: note, which }: { in: string; which?: number }) {
+		const description = `The base "${base}" embedded in the note "${note}"`;
+		return at({ note, base }, which === undefined ? description : `${description}, ${which} from the top`, which);
 	},
 
 	/** A base written in a note, by its position among the bases written there, counted from 1. */

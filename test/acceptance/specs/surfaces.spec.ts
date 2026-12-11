@@ -77,6 +77,24 @@ describe('A base embedded in a note', () => {
 		await places.embed('Two views', { in: 'Home' }).shouldShow('Alpha');
 	});
 
+	// KTD6: two embeds of one base in one note are one place.
+	it('should share the switches of two embeds of one base in one note, and narrow both', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('Twice', {
+			quickFilters: [project],
+			views: [{ name: 'Everything', filter: 'file.basename != "Home"', offers: offeringProject }],
+		});
+		await notes.createHolding('Home', { text: 'Once:' }, { embed: 'Twice' }, { text: 'And again:' }, { embed: 'Twice' });
+		await notes.open('Home', 'reading');
+		await places.embed('Twice', { in: 'Home' }).shouldShowInEach('Alpha', 'Beta');
+
+		await places.embed('Twice', { in: 'Home', which: 1 }).switchOn('Project');
+
+		await places.embed('Twice', { in: 'Home' }).shouldShowInEach('Alpha');
+		await places.embed('Twice', { in: 'Home' }).shouldShowAsOnInEach('Project');
+	});
+
 	// Bases writes a change made in an embed a second later, and tells nobody that it is waiting: a quick filter
 	// saved or changed from there meanwhile would be written over. So only switching is offered there.
 	it('should not offer to change the quick filters of the base where it is embedded, and say to open the base in a tab of its own', async () => {

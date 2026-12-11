@@ -525,14 +525,24 @@ export interface ObsidianDriver {
 	/** Switches a quick filter that is on in a view of a base off again, with the toggle the view shows for it. */
 	switchOffQuickFilter(base: string, view: string, caption: string): Promise<void>;
 
-	/** Switches a quick filter on, or off when it is on, in the base on screen at a place, with the toggle it shows there for it. */
-	clickQuickFilterToggleAt(place: Place, caption: string): Promise<void>;
+	/**
+	 * Switches a quick filter on, or off when it is on, in the base on screen at a place, with the toggle it
+	 * shows there for it. Where the place is on screen more than once, as a base embedded twice in one note,
+	 * `which` says in which of them, counted from 1 from the top of the window.
+	 */
+	clickQuickFilterToggleAt(place: Place, caption: string, which?: number): Promise<void>;
 
 	/** The captions of the toggles the base on screen at a place shows right now, in order. */
 	togglesShownAt(place: Place): Promise<string[]>;
 
 	/** The names of the notes the base on screen at a place shows right now, with the view it shows them in. */
 	notesShownAt(place: Place): Promise<{ view: string; notes: string[] }>;
+
+	/** As `notesShownAt`, for each time the place is on screen, from the top of the window down. */
+	notesShownInEachAt(place: Place): Promise<{ view: string; notes: string[] }[]>;
+
+	/** For each time the place is on screen, from the top of the window down, whether it shows the toggle of a quick filter as on. */
+	quickFilterShownAsOnInEachAt(place: Place, caption: string): Promise<boolean[]>;
 
 	/**
 	 * Whether a view of a base keeps a place for quick filters in its toolbar: whether the control
