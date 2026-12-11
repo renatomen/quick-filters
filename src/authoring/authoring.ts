@@ -22,6 +22,9 @@ export interface Surroundings {
 	handOut(view: ViewHandle): void;
 }
 
+/** Why the file of a base is not changed from an embed of it, where an action that would is offered all the same. */
+export const NOT_FROM_AN_EMBED = 'Open the base in a tab of its own to change its quick filters.';
+
 /** A view of a base as it was handed out: what the actions offered in it are about. */
 export interface Offering {
 	view: ViewHandle;
@@ -57,7 +60,7 @@ export class Authoring {
 	/** What can be done about the quick filters of a view as a whole, for the menu beside the control of its list. */
 	actionsOfView(offering: Offering): ViewAction[] {
 		const { baseFile, viewName } = offering;
-		return [
+		return this.fromHere(offering, [
 			{
 				title: SAVE_FILTER,
 				icon: 'filter',
@@ -78,12 +81,12 @@ export class Authoring {
 				withheld: () => (this.unsavedIn(baseFile) ? Promise.resolve(null) : whyNothingToAdd(this.around.app, baseFile, viewName)),
 				take: () => void this.addToView(offering),
 			},
-		];
+		]);
 	}
 
 	/** What can be done about one quick filter a view offers, for the menu in its row of the list. */
 	actionsOfQuickFilter(offering: Offering, { caption, pinned }: OfferedQuickFilter): ViewAction[] {
-		return [
+		return this.fromHere(offering, [
 			{
 				title: EDIT,
 				icon: 'pencil',
@@ -97,7 +100,16 @@ export class Authoring {
 				: { title: PIN, icon: 'pin', take: () => void this.pin(offering, caption, true) },
 			{ title: REMOVE_FROM_VIEW, icon: 'list-minus', take: () => void this.removeFromView(offering, caption) },
 			{ title: DELETE, icon: 'trash-2', warning: true, take: () => void this.delete(offering, caption) },
-		];
+		]);
+	}
+
+	/**
+	 * The actions as they are offered in a view: each one withheld, with why, where the view cannot
+	 * tell whether Bases holds a change it has not written to the file yet. An action waits for such a
+	 * change to be written before it writes; one that wrote meanwhile would be written over by Bases.
+	 */
+	private fromHere({ view }: Offering, actions: ViewAction[]): ViewAction[] {
+		return view.tellsUnsavedChange ? actions : actions.map((action) => ({ ...action, withheld: () => Promise.resolve(NOT_FROM_AN_EMBED) }));
 	}
 
 	/** Why no quick filter can be edited in a view right now, in words; nothing when one can. */
@@ -116,6 +128,10 @@ export class Authoring {
 	 * done about it from where the view says so; nothing when none is being edited there.
 	 */
 	editingIn(offering: Offering): Editing | null {
+		// Where the actions are withheld, so is what ends an edit: both write the file of the base.
+		if (!offering.view.tellsUnsavedChange) {
+			return null;
+		}
 		const edit = this.edits.of(offering.baseFile.path, offering.viewName);
 		return edit ? { caption: edit.caption, actions: { saveOver: () => void this.saveFilter(offering, true), discard: () => void this.discard(offering) } } : null;
 	}

@@ -24,6 +24,11 @@ export interface BasesController {
 	requestNotifyView: () => void;
 	/** The view on screen, replaced by a new object when its layout changes; null while there is none. */
 	view: BasesLiveView | null;
+	/**
+	 * What `this` stands for in the base. For a base in a note, the note that holds it: Bases makes
+	 * the controller with it. For a base in a tab of its own, the file in front, which says nothing of the place.
+	 */
+	currentFile: TFile | null;
 }
 
 /**

@@ -44,6 +44,19 @@ function at(place: Place, description: string) {
 			});
 		},
 
+		/** Switches a quick filter on in the view on screen at the place, with the toggle the place shows for it. */
+		async switchOn(caption: string): Promise<void> {
+			await obsidian.clickQuickFilterToggleAt(place, caption);
+		},
+
+		/** The view on screen at the place shows exactly the given notes. */
+		async shouldShow(...notes: string[]): Promise<void> {
+			await eventually(async () => {
+				const shown = await obsidian.notesShownAt(place);
+				assert.deepEqual([...shown.notes].sort(), [...notes].sort(), `The view "${shown.view}" of ${lowerFirst(description)} does not show the expected notes`);
+			});
+		},
+
 		/** Starts collecting what the base on screen at the place tells about itself. */
 		async watchForSignals(): Promise<void> {
 			await obsidian.watchSignals(place);
@@ -177,6 +190,11 @@ function at(place: Place, description: string) {
 			});
 		},
 	};
+}
+
+/** A description of a place, to go inside a sentence. */
+function lowerFirst(description: string): string {
+	return description.charAt(0).toLowerCase() + description.slice(1);
 }
 
 /** The places a base can be shown at. */

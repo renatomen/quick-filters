@@ -1444,6 +1444,48 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		await this.clickToggle(base, view, caption);
 	}
 
+	async clickQuickFilterToggleAt(place: Place, caption: string): Promise<void> {
+		const found = await this.onScreenAt(place);
+		// The toggles of a place are in its own header: a note can show several bases, each with its own.
+		const toggle = await browser.execute(
+			(position, wanted) => {
+				const header = (window as unknown as PageMemory).basesFound?.[position]?.viewHeaderEl;
+				const toggles = Array.from(header?.querySelectorAll<HTMLElement>('button.quick-filters-toggle') ?? []);
+				return toggles.find((candidate) => candidate.textContent.trim() === wanted) ?? null;
+			},
+			found,
+			caption,
+		);
+		if (toggle === null) {
+			throw new Error(`${describePlace(place)} shows no toggle for the quick filter "${caption}".`);
+		}
+		const control = browser.$(toggle);
+		await control.waitForClickable({ timeout: CONTROL_TIMEOUT_MS, timeoutMsg: `The toggle of "${caption}" at ${describePlace(place)} cannot be clicked.` });
+		await control.click();
+	}
+
+	async notesShownAt(place: Place): Promise<{ view: string; notes: string[] }> {
+		const found = await this.onScreenAt(place);
+		// Read what is on screen, in one step so a redraw cannot be caught half way: each row of the table links to its file from the file name cell.
+		const shown = await browser.execute((position) => {
+			const controller = (window as unknown as PageMemory).basesFound?.[position];
+			const viewEl = controller?.viewContainerEl;
+			if (!viewEl) {
+				return null;
+			}
+			return {
+				view: viewEl.dataset.viewName ?? '',
+				files: Array.from(viewEl.querySelectorAll('.bases-tbody .bases-tr')).map(
+					(row) => row.querySelector('[data-property="file.name"] .internal-link')?.getAttribute('data-href') ?? '',
+				),
+			};
+		}, found);
+		if (shown === null) {
+			throw new Error(`${describePlace(place)} is no longer there.`);
+		}
+		return { view: shown.view, notes: noteNames(shown.files) };
+	}
+
 	/** Clicks the toggle a view of a base shows for a quick filter. */
 	private async clickToggle(base: string, view: string, caption: string): Promise<void> {
 		await this.showView(base, view);

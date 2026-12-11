@@ -40,11 +40,16 @@ export interface ViewHandle {
 	 * place shows, and what is written to the file meanwhile is written over.
 	 */
 	holdsUnsavedChange(): boolean;
+	/**
+	 * Whether `holdsUnsavedChange` can be told at the place. Not in a note: Bases writes a change made
+	 * in an embed of a base a second after it is made, and nothing tells that one is waiting meanwhile.
+	 */
+	readonly tellsUnsavedChange: boolean;
 }
 
 /**
- * Finds the bases shown in tabs of their own and hands out one view handle for each:
- * when the base is found, and again each time its tab shows another view, another base, or none.
+ * Finds the bases shown in tabs of their own and embedded in notes, and hands out one view handle
+ * for each: when the base is found, and again each time its place shows another view, another base, or none.
  */
 export class ViewLocator extends Component {
 	/** The places found so far, each with its view handle and its subscription to changes of view. */
@@ -64,11 +69,11 @@ export class ViewLocator extends Component {
 
 	/** The view handles of the places that are live right now; one that was closed is no longer among them. */
 	liveViews(): ViewHandle[] {
-		return baseTabControllers(this.app).flatMap((controller) => this.found.get(controller)?.view ?? []);
+		return placeControllers(this.app).flatMap((controller) => this.found.get(controller)?.view ?? []);
 	}
 
 	onunload(): void {
-		for (const controller of baseTabControllers(this.app)) {
+		for (const controller of placeControllers(this.app)) {
 			const subscription = this.found.get(controller)?.subscription;
 			if (subscription) {
 				controller.events.offref(subscription);
@@ -80,14 +85,24 @@ export class ViewLocator extends Component {
 	}
 
 	private locate(): void {
-		for (const controller of baseTabControllers(this.app)) {
+		for (const controller of placeControllers(this.app)) {
 			if (this.found.has(controller)) {
 				continue;
 			}
+			// A controller stays where it was made: in a tab of its own, or in a note.
+			const embedded = isEmbedded(controller);
 			const view: ViewHandle = {
 				get place(): Place | null {
 					const base = controller.query?.file?.path;
-					return base === undefined ? null : { kind: 'tab', base };
+					if (base === undefined) {
+						return null;
+					}
+					if (!embedded) {
+						return { kind: 'tab', base };
+					}
+					// Bases makes the controller of an embed with the note that holds it as its current file.
+					const note = controller.currentFile?.path;
+					return note === undefined ? null : { kind: 'embed', note, base };
 				},
 				get baseFile() {
 					return controller.query?.file ?? null;
@@ -116,6 +131,7 @@ export class ViewLocator extends Component {
 					narrow(controller, query ? criteria.map((one) => readCriteria(query, one)) : [], tell, judgeAgain);
 				},
 				holdsUnsavedChange: () => holdsUnsavedChange(this.app, controller),
+				tellsUnsavedChange: !embedded,
 				whyInvalid: (criteria) => {
 					const { query } = controller;
 					const entries = entriesOf(controller);
@@ -135,16 +151,24 @@ export class ViewLocator extends Component {
 }
 
 /**
- * The controllers of the bases shown in tabs of their own. Every controller listens for changes of
- * the vault's settings, and the vault keeps each listener together with the object it belongs to.
+ * The controllers of the bases shown in tabs of their own and embedded in notes. Every controller
+ * listens for changes of the vault's settings, and the vault keeps each listener together with the
+ * object it belongs to.
  */
-function baseTabControllers(app: App): BasesController[] {
+function placeControllers(app: App): BasesController[] {
 	const listeners = (app.vault as unknown as { _?: Record<string, { ctx?: unknown }[] | undefined> })._?.['config-changed'] ?? [];
-	return listeners
-		.map((listener) => listener.ctx)
-		.filter(isController)
-		// A base shown inside a note sits in an element Bases marks as an embed.
-		.filter((controller) => !controller.viewContainerEl.closest('.bases-embed'));
+	return (
+		listeners
+			.map((listener) => listener.ctx)
+			.filter(isController)
+			// A base written in a note sits in the element of its code block; those are not served yet.
+			.filter((controller) => !controller.viewContainerEl.closest('.block-language-base'))
+	);
+}
+
+/** Whether a controller runs a base shown inside a note: Bases marks the element it sits in as an embed. */
+function isEmbedded(controller: BasesController): boolean {
+	return controller.viewContainerEl.closest('.bases-embed') !== null;
 }
 
 /** Every entry of the results of a place, past any step put where Bases takes them out, this plugin's included. */
