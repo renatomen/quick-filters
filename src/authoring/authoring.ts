@@ -168,7 +168,8 @@ export class Authoring {
 
 	/**
 	 * Starts editing a quick filter in a view: a copy of its criteria goes into the filter of the
-	 * view, in the file of the base, and the edit is remembered here, in memory, until it ends.
+	 * view, in the base, and the edit is remembered here, in memory, until it ends. It is remembered
+	 * in the turn the base answers, before the views of the base are handed out with the copy.
 	 */
 	private async edit(offering: Offering, caption: string): Promise<void> {
 		const { baseFile, viewName } = offering;
@@ -187,7 +188,8 @@ export class Authoring {
 	/**
 	 * Ends the edit in a view by taking the copy out of the filter of the view; the quick filter
 	 * stays as it is. An edit whose copy cannot be told any more is over as well, with nothing
-	 * written, and why is said.
+	 * changed, and why is said. The views of the base are handed out once the base has answered,
+	 * whether or not it was changed, and draw no edit then.
 	 */
 	private async discard({ baseFile, viewName }: Offering): Promise<void> {
 		const edit = this.edits.of(baseFile.path, viewName);
@@ -195,9 +197,6 @@ export class Authoring {
 			return;
 		}
 		this.edits.end(baseFile.path, viewName);
-		// The copy may have been gone already, and nothing written: no place reads the file anew then. Handed
-		// out from what they hold, the views draw no edit, and no switch is changed here to be forgotten.
-		this.handOutViewsOf(baseFile);
 	}
 
 	/**
@@ -284,14 +283,5 @@ export class Authoring {
 	/** Whether Bases holds, in any live view of a base, a change of the base that it has not written to the file yet. */
 	private unsavedIn(baseFile: TFile): boolean {
 		return this.around.liveViews().some((live) => live.baseFile === baseFile && live.holdsUnsavedChange());
-	}
-
-	/** Hands every live view of a base out again: its toggles, its list and what it says are drawn anew. */
-	private handOutViewsOf(baseFile: TFile): void {
-		for (const live of this.around.liveViews()) {
-			if (live.baseFile === baseFile) {
-				this.around.handOut(live);
-			}
-		}
 	}
 }

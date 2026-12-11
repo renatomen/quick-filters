@@ -83,17 +83,20 @@ export async function changeInEveryPlace<Made extends Changed, Reason extends st
 	}
 	// What the file is to hold is the base as Bases writes it now: Bases writes some things its own way, an empty group of conditions as none.
 	const after = wholeBaseOf(saver);
-	saver.query.save();
+	const tab = tabOf(app, saver);
+	if (!tab) {
+		saver.query.save();
+	}
 	for (const place of places) {
-		if (place !== saver && place.query) {
+		if ((place !== saver || tab) && place.query) {
 			// Drawn anew from what it holds, as Bases does after a change made there, with nothing written.
 			place.setQuery(place.query);
 		}
 	}
-	// A tab writes a change two seconds after it; asked, at once, and the file is read once it is written.
-	const tab = tabOf(app, saver);
-	tab?.saveImmediately();
-	await tab?.savePromise;
+	// A tab is written at once by its own save, and the file is read once it is written. Saving through
+	// the base would also leave the tab's write of two seconds later armed, even once flushed, and that
+	// write puts the file in Bases' own form again if anything else writes it meanwhile.
+	await tab?.save();
 	return (await savedWithin(app, file, before, after)) ? made : { refused: 'not-saved' };
 }
 
