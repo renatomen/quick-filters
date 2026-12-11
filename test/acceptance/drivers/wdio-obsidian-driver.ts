@@ -119,6 +119,8 @@ interface PageMemory {
 	basesHeldBack?: WeakMap<BasesController, { ask: () => void; asked: boolean }>;
 	/** What each watched controller has signalled; the files a view held are kept by path. */
 	basesSignals?: WeakMap<BasesController, { drawn: { view: string; files: string[] }[]; changedTo: string[] }>;
+	/** The views of the tabs of a base the latest close closed, until each has let go of its file. */
+	basesClosing?: { file?: unknown }[];
 }
 
 /**
@@ -2483,15 +2485,24 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		const closed = await browser.executeObsidian(({ app }, path) => {
 			// A tab that was never shown has no view yet, but says which file it is for.
 			const tabs = app.workspace.getLeavesOfType('bases').filter((leaf) => leaf.getViewState().state?.file === path);
+			const views = tabs.map((tab) => tab.view as unknown as { file?: unknown });
 			for (const tab of tabs) {
 				// What the close button of a tab does.
 				tab.detach();
 			}
+			(window as unknown as PageMemory).basesClosing = views;
 			return tabs.length;
 		}, basePath(base));
 		if (closed === 0) {
 			throw new Error(`The base "${base}" is not open in any tab to be closed.`);
 		}
+		// A tab that is closed writes what it holds of its base to the file a moment later, whether or not
+		// anything was changed in it, and lets go of the file once it has. The close is over only then:
+		// a step that writes the file sooner is written over by the tab.
+		await browser.waitUntil(
+			() => browser.execute(() => ((window as unknown as PageMemory).basesClosing ?? []).every((view) => !view.file)),
+			{ timeout: CONTROL_TIMEOUT_MS, timeoutMsg: `The tab of the base "${base}" did not finish closing.` },
+		);
 	}
 
 	/** Opens Bases' settings page of a view, through the Views button of the base. */

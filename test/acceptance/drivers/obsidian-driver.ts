@@ -244,7 +244,7 @@ export interface ObsidianDriver {
 	/** Deletes a base through Obsidian, which puts it where the vault is set to put deleted files. */
 	deleteBase(base: string): Promise<void>;
 
-	/** Closes every tab that shows a base. */
+	/** Closes every tab that shows a base, and is over once each has written what it held of the base to its file. */
 	closeBase(base: string): Promise<void>;
 
 	/**
