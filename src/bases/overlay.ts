@@ -1,3 +1,4 @@
+import { keepColumnsOf, stopKeepingColumnsOf } from './board';
 import { sawNarrowed, takesStep, type ViewState } from './capability';
 import type { EntryTest } from './evaluator';
 import type { BasesController, BasesEntry, BasesResults } from './internals';
@@ -121,6 +122,7 @@ export function release(controller: BasesController): void {
 	}
 	overlays.delete(controller);
 	stopWatchingDrawing(controller);
+	stopKeepingColumnsOf(controller);
 	// Under a step another plugin put on top, this one stays, and passes every entry through.
 	overlay.tests = [];
 	delete overlay.kept;
@@ -155,6 +157,8 @@ function putInPlace(controller: BasesController, overlay: Overlay): boolean {
 		if (tests.length === 0) {
 			return original.call(results);
 		}
+		// A board shown here is kept from saving, as its order of columns, only the columns narrowing leaves it.
+		keepColumnsOf(controller, () => (overlays.get(controller)?.tests.length ?? 0) > 0);
 		const entries = Array.from(original.call(results));
 		let kept: BasesEntry[];
 		try {

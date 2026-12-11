@@ -185,6 +185,7 @@ const VIEW_TYPE: Record<ViewLayout, string> = {
 	table: 'table',
 	cards: 'cards',
 	list: 'list',
+	board: 'kanban',
 	'of another plugin': 'roll',
 };
 
@@ -962,10 +963,14 @@ export class WdioObsidianDriver implements ObsidianDriver {
 
 	async groupsShownIn(base: string, view: string): Promise<string[]> {
 		await this.showView(base, view);
-		// Each group of a table starts with a heading that holds the grouped property and the value of the group.
-		// In one step, so a redraw cannot be caught half way.
+		// Each group of a table starts with a heading that holds the grouped property and the value of the group, and
+		// so does each column of a board. A board keeps one more column out of sight, which it measures its columns
+		// and cards by, with a made-up value. In one step, so a redraw cannot be caught half way.
 		return browser.execute(
-			(selector) => Array.from(document.querySelectorAll(selector)).map((value) => value.textContent.trim()),
+			(selector) =>
+				Array.from(document.querySelectorAll(selector))
+					.filter((value) => value.closest<HTMLElement>('.bases-kanban-column')?.style.opacity !== '0')
+					.map((value) => value.textContent.trim()),
 			`${ACTIVE_TAB} .bases-view[data-view-name=${JSON.stringify(view)}] .bases-group-heading .bases-group-value`,
 		);
 	}
@@ -1124,6 +1129,27 @@ export class WdioObsidianDriver implements ObsidianDriver {
 			`.suggestion-container .suggestion-item:has(.${LAYOUT_ICON[layout]})`,
 			`The settings of ${where} do not offer the ${layout} layout.`,
 		);
+		await closeMenus();
+	}
+
+	async hideColumnOfBoard(base: string, view: string, group: string): Promise<void> {
+		const where = `the view "${view}" of the base "${base}"`;
+		await this.showView(base, view);
+		// Bases' own controls: the menu a column of a board opens when it is clicked with the other button, then "Hide column" in it.
+		await clickOnceClickable(
+			async () => {
+				const headers = await browser.$$(`${ACTIVE_TAB} .bases-view[data-view-name=${JSON.stringify(view)}] .bases-kanban-column-header`).getElements();
+				for (const header of headers) {
+					if ((await header.$('.bases-group-value').getText()).trim() === group) {
+						return header;
+					}
+				}
+				return null;
+			},
+			`The board ${where} shows no column "${group}".`,
+			(header) => header.click({ button: 'right' }),
+		);
+		await click(`${ACTIONS_MENU} .menu-item:has(.lucide-eye-off)`, `The menu of the column "${group}" of ${where} does not offer to hide it.`);
 		await closeMenus();
 	}
 

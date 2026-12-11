@@ -347,6 +347,11 @@ export const bases = {
 				});
 			},
 
+			/** Hides, through Bases, the column of a view laid out as a board that holds the notes whose grouped property has this value. */
+			async hideColumn(group: string): Promise<void> {
+				await obsidian.hideColumnOfBoard(base, view, group);
+			},
+
 			/** Reorders the views through Bases, and waits until Bases has saved the base with this view first. */
 			async moveToFirstPlace(): Promise<void> {
 				await obsidian.moveViewToFirstPlace(base, view);

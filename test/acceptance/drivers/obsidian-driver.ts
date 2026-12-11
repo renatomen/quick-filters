@@ -86,7 +86,7 @@ export type Layout = 'table' | 'cards';
  * How a view of a new base lays out its notes: one of Bases' own layouts, or the layout of a view type
  * another plugin adds to Bases.
  */
-export type ViewLayout = Layout | 'list' | 'of another plugin';
+export type ViewLayout = Layout | 'list' | 'board' | 'of another plugin';
 
 /** What the file of a base is to hold. */
 export interface BaseDescription {
@@ -361,6 +361,12 @@ export interface ObsidianDriver {
 
 	/** Changes the layout of a view, using Bases' own view settings. */
 	changeViewLayout(base: string, view: string, layout: Layout): Promise<void>;
+
+	/**
+	 * Hides a column of a view laid out as a board, using the menu Bases opens on the column: the
+	 * column of the group whose notes share the value given.
+	 */
+	hideColumnOfBoard(base: string, view: string, group: string): Promise<void>;
 
 	/** Moves a view to the first place among the views of its base, using Bases' own view settings. */
 	moveViewToFirstPlace(base: string, view: string): Promise<void>;

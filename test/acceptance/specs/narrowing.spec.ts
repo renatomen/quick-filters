@@ -345,6 +345,26 @@ describe('Narrowing a view with quick filters', () => {
 		await bases.view('Grouped', 'By priority').shouldShowGroups('high', 'low');
 	});
 
+	it('should keep every column of a board narrowed by a quick filter once a column is hidden while narrowed and the quick filter is switched off', async () => {
+		await notes.create('Alpha', { tags: ['project'], status: 'todo' });
+		await notes.create('Beta', { status: 'done' });
+		await notes.create('Gamma', { tags: ['project'], status: 'doing' });
+		await bases.create('Board', {
+			filter: onlyNotes,
+			quickFilters: [{ caption: 'Project', criteria: 'file.hasTag("project")' }],
+			views: [{ name: 'By status', layout: 'board', groupedBy: 'status', offers: [{ caption: 'Project', pinned: true }] }],
+		});
+		await bases.view('Board', 'By status').shouldShowGroups('doing', 'done', 'todo');
+		await quickFilters.inView('Board', 'By status').switchOn('Project');
+		await bases.view('Board', 'By status').shouldShowGroups('doing', 'todo');
+
+		await bases.view('Board', 'By status').hideColumn('todo');
+		await quickFilters.inView('Board', 'By status').switchOff('Project');
+
+		// The column hidden stays hidden; the one the quick filter kept out comes back.
+		await bases.view('Board', 'By status').shouldShowGroups('doing', 'done');
+	});
+
 	// AE25
 	it('should fill a view that is limited to two notes with notes that meet the quick filter', async () => {
 		await notes.createTagged('Alpha', 'project');

@@ -1,4 +1,4 @@
-import type { BasesEntry as PublicBasesEntry, BasesView, BasesViewConfig, QueryController, TFile } from 'obsidian';
+import type { BasesEntry as PublicBasesEntry, BasesEntryGroup, BasesView, BasesViewConfig, QueryController, TFile } from 'obsidian';
 import type { BasesView as BaseTabViewOfTypings } from '@obsidian-typings/obsidian-public-1.15.1';
 
 /**
@@ -98,6 +98,37 @@ export interface BasesQueryClass {
 	 */
 	parse: (base: { filters: string | Record<string, unknown> }) => { filters: BasesFilter };
 }
+
+/**
+ * The view of a place laid out as a board (Bases' `kanban`): one column for each group of its
+ * entries. The package does not have it. Its methods are properties here, as `values` is above,
+ * because the plugin puts steps of its own in their place.
+ */
+export interface BasesBoard {
+	/** The columns on screen, in their order: the groups Bases made of the entries it gave the board. */
+	orderedGroups: BasesEntryGroup[];
+	/** Takes a column off the board: saves as the order of the view's groups every column on screen but that one. */
+	hideColumn: (group: BasesEntryGroup) => void;
+	/** Moves a column to a place among the columns on screen, and saves their order as the order of the view's groups. */
+	moveColumn: (group: BasesEntryGroup, to: number) => void;
+	/** The view's config: its order of groups is absent or null until one is saved, and the board then shows the groups it lists. */
+	config: { groupOrder?: unknown };
+	/** What the board was last given to show: an object of Bases' class of results of a view, made as `BasesViewResultClass` says. */
+	data: (BasesViewResult & { app: unknown; config: unknown; allProperties: unknown }) | null;
+}
+
+/** The results of a view, as a board is given them: its entries in groups. */
+export interface BasesViewResult {
+	/** The groups of the entries, in the order the view's grouping gives them; with no order of groups saved, sorted by their value. */
+	readonly groupedData: BasesEntryGroup[];
+}
+
+/**
+ * Bases' class of results of a view, reached as the constructor of the results a board was given.
+ * Bases makes them from the app, the view's config, the properties on show and the entries, which
+ * it sorts and cuts to the view's limit in place.
+ */
+export type BasesViewResultClass = new (app: unknown, config: unknown, allProperties: unknown, entries: BasesEntry[]) => BasesViewResult;
 
 /** A filter Bases has parsed. The package has it with no member. */
 export interface BasesFilter {
