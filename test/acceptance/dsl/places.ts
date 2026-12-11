@@ -73,6 +73,49 @@ function at(place: Place, description: string, which?: number) {
 			await obsidian.saveViewFilterAsQuickFilterAt(place, caption);
 		},
 
+		/**
+		 * Renames a quick filter the view on screen at the place offers, the way a user does: opens the
+		 * list of quick filters there, opens the actions in the row of the quick filter, chooses to rename
+		 * it, types the new caption in place of the present one where the caption is asked for, and saves.
+		 */
+		async rename(caption: string, to: string): Promise<void> {
+			await obsidian.takeActionOnQuickFilterAt(place, caption, 'rename');
+			await eventually(async () => {
+				const asked = await obsidian.captionAsked();
+				assert.ok(asked, 'Nothing asks for the caption to rename a quick filter to');
+				assert.equal(asked.holds, caption, 'What asks for the caption to rename a quick filter to does not have its present caption filled in');
+			});
+			await obsidian.typeCaptionAskedInPlace(to);
+			await obsidian.saveCaptionAsked();
+		},
+
+		/** Pins a quick filter the view on screen at the place offers, from the actions in its row of the list of quick filters there. */
+		async pin(caption: string): Promise<void> {
+			await obsidian.takeActionOnQuickFilterAt(place, caption, 'pin');
+		},
+
+		/** Unpins a quick filter the view on screen at the place pins, from the actions in its row of the list of quick filters there. */
+		async unpin(caption: string): Promise<void> {
+			await obsidian.takeActionOnQuickFilterAt(place, caption, 'unpin');
+		},
+
+		/** Deletes a quick filter of the base on screen at the place, from the actions in its row of the list of quick filters there, and says yes when asked. */
+		async delete(caption: string): Promise<void> {
+			await obsidian.takeActionOnQuickFilterAt(place, caption, 'delete');
+			await obsidian.answerWhether('go ahead');
+		},
+
+		/** Has the view on screen at the place offer one more quick filter its base defines, from the actions of the view there, chosen by caption. */
+		async addToView(caption: string): Promise<void> {
+			await obsidian.askToAddQuickFilterToViewAt(place);
+			await obsidian.chooseQuickFilterToAdd(caption);
+		},
+
+		/** Has the view on screen at the place no longer offer a quick filter, from the actions in its row of the list of quick filters there. */
+		async removeFromView(caption: string): Promise<void> {
+			await obsidian.takeActionOnQuickFilterAt(place, caption, 'remove');
+		},
+
 		/** Opens the actions of the quick filters of the view on screen at the place, with their button there, and leaves them open. */
 		async openActions(): Promise<void> {
 			await obsidian.openActionsOfViewAt(place);

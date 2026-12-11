@@ -1332,4 +1332,135 @@ describe('Authoring the quick filters of a base written in a note', () => {
 			await around.shouldBeSurroundedExactlyAsItWas();
 		});
 	}
+
+	const project = { caption: 'Project', criteria: 'file.hasTag("project")' };
+	const high = { caption: 'High', criteria: 'priority == "high"' };
+	const ownFilter = 'file.basename != "Home"';
+
+	/** A quick filter as a view offers it: by caption, pinned or not. */
+	type Offer = { caption: string; pinned: boolean };
+
+	/**
+	 * Makes the notes and a note "Home" with two bases written in it, alike: each defines "Project" and
+	 * "High", and has one view, "Everything", that offers these. The first is the one changed.
+	 */
+	async function homeWithTwoBases(offers: Offer[]): Promise<void> {
+		await notes.create('Alpha', { tags: ['project'], priority: 'high' });
+		await notes.create('Beta');
+		const written = { quickFilters: [project, high], views: [{ name: 'Everything', filter: ownFilter, offers }] };
+		await notes.createHolding('Home', { text: 'Before the bases.' }, { base: written }, { text: 'Between them.' }, { base: written }, { text: 'After them.' });
+	}
+
+	/** What the block of such a base holds, as Bases saves it, with these quick filters defined and offered. */
+	function heldAs(quickFilters: { caption: string; criteria: string }[], offers: Offer[]): Record<string, unknown> {
+		return { quickFilters, views: [{ type: 'table', name: 'Everything', filters: { and: [ownFilter] }, quickFilters: offers }] };
+	}
+
+	// R25: each action changes the block of its base and nothing else of the note. Each runs in one of the two
+	// ways a note shows its bases, in turn: the two ways Bases saves a base written in a note.
+	it('should rename a quick filter of a base written in a note shown for reading, in its own block alone, and keep it switched on', async () => {
+		await homeWithTwoBases([{ caption: 'Project', pinned: true }]);
+		await notes.open('Home', 'reading');
+		await places.writtenBase(1, { in: 'Home' }).switchOn('Project');
+		await places.writtenBase(1, { in: 'Home' }).shouldShow('Alpha');
+		const around = await notes.note('Home').writtenBase(1).rememberedWithWhatSurroundsIt();
+
+		await places.writtenBase(1, { in: 'Home' }).rename('Project', 'Projects');
+
+		await places.writtenBase(1, { in: 'Home' }).shouldShowTogglesFor('Projects');
+		await places.writtenBase(1, { in: 'Home' }).shouldShowAsOn('Projects');
+		await places.writtenBase(1, { in: 'Home' }).shouldShow('Alpha');
+		await notes.note('Home').writtenBase(1).shouldHold(heldAs([{ ...project, caption: 'Projects' }, high], [{ caption: 'Projects', pinned: true }]));
+		await around.shouldBeSurroundedExactlyAsItWas();
+	});
+
+	it('should pin a quick filter in a base written in a note shown for editing, in its own block alone', async () => {
+		await homeWithTwoBases([
+			{ caption: 'Project', pinned: true },
+			{ caption: 'High', pinned: false },
+		]);
+		await notes.open('Home', 'editing');
+		await places.writtenBase(1, { in: 'Home' }).shouldShowTogglesFor('Project');
+		const around = await notes.note('Home').writtenBase(1).rememberedWithWhatSurroundsIt();
+
+		await places.writtenBase(1, { in: 'Home' }).pin('High');
+
+		await places.writtenBase(1, { in: 'Home' }).shouldShowTogglesFor('Project', 'High');
+		await notes.note('Home').writtenBase(1).shouldHold(
+			heldAs(
+				[project, high],
+				[
+					{ caption: 'Project', pinned: true },
+					{ caption: 'High', pinned: true },
+				],
+			),
+		);
+		await around.shouldBeSurroundedExactlyAsItWas();
+	});
+
+	it('should unpin a quick filter in a base written in a note shown for reading, in its own block alone', async () => {
+		await homeWithTwoBases([{ caption: 'Project', pinned: true }]);
+		await notes.open('Home', 'reading');
+		await places.writtenBase(1, { in: 'Home' }).shouldShowTogglesFor('Project');
+		const around = await notes.note('Home').writtenBase(1).rememberedWithWhatSurroundsIt();
+
+		await places.writtenBase(1, { in: 'Home' }).unpin('Project');
+
+		await places.writtenBase(1, { in: 'Home' }).shouldShowTogglesFor();
+		await notes.note('Home').writtenBase(1).shouldHold(heldAs([project, high], [{ caption: 'Project', pinned: false }]));
+		await around.shouldBeSurroundedExactlyAsItWas();
+	});
+
+	it('should delete a quick filter of a base written in a note shown for editing, in its own block alone', async () => {
+		await homeWithTwoBases([
+			{ caption: 'Project', pinned: true },
+			{ caption: 'High', pinned: true },
+		]);
+		await notes.open('Home', 'editing');
+		await places.writtenBase(1, { in: 'Home' }).shouldShowTogglesFor('Project', 'High');
+		const around = await notes.note('Home').writtenBase(1).rememberedWithWhatSurroundsIt();
+
+		await places.writtenBase(1, { in: 'Home' }).delete('High');
+
+		await places.writtenBase(1, { in: 'Home' }).shouldShowTogglesFor('Project');
+		await notes.note('Home').writtenBase(1).shouldHold(heldAs([project], [{ caption: 'Project', pinned: true }]));
+		await around.shouldBeSurroundedExactlyAsItWas();
+	});
+
+	it('should add a quick filter to the view of a base written in a note shown for reading, in its own block alone', async () => {
+		await homeWithTwoBases([{ caption: 'Project', pinned: true }]);
+		await notes.open('Home', 'reading');
+		await places.writtenBase(1, { in: 'Home' }).shouldShowTogglesFor('Project');
+		const around = await notes.note('Home').writtenBase(1).rememberedWithWhatSurroundsIt();
+
+		await places.writtenBase(1, { in: 'Home' }).addToView('High');
+
+		await notes.note('Home').writtenBase(1).shouldHold(
+			heldAs(
+				[project, high],
+				[
+					{ caption: 'Project', pinned: true },
+					{ caption: 'High', pinned: false },
+				],
+			),
+		);
+		await places.writtenBase(1, { in: 'Home' }).shouldShowTogglesFor('Project');
+		await around.shouldBeSurroundedExactlyAsItWas();
+	});
+
+	it('should remove a quick filter from the view of a base written in a note shown for editing, in its own block alone', async () => {
+		await homeWithTwoBases([
+			{ caption: 'Project', pinned: true },
+			{ caption: 'High', pinned: true },
+		]);
+		await notes.open('Home', 'editing');
+		await places.writtenBase(1, { in: 'Home' }).shouldShowTogglesFor('Project', 'High');
+		const around = await notes.note('Home').writtenBase(1).rememberedWithWhatSurroundsIt();
+
+		await places.writtenBase(1, { in: 'Home' }).removeFromView('Project');
+
+		await places.writtenBase(1, { in: 'Home' }).shouldShowTogglesFor('High');
+		await notes.note('Home').writtenBase(1).shouldHold(heldAs([project, high], [{ caption: 'High', pinned: true }]));
+		await around.shouldBeSurroundedExactlyAsItWas();
+	});
 });

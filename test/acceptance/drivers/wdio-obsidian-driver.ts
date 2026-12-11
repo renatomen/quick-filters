@@ -1457,7 +1457,16 @@ export class WdioObsidianDriver implements ObsidianDriver {
 	}
 
 	async askToAddQuickFilterToView(base: string, view: string): Promise<void> {
-		const where = await this.openQuickFilterActions(base, view);
+		await this.takeActionThatAddsQuickFilter(await this.openQuickFilterActions(base, view));
+	}
+
+	async askToAddQuickFilterToViewAt(place: Place): Promise<void> {
+		await this.openActionsOfViewAt(place);
+		await this.takeActionThatAddsQuickFilter(lowerFirst(describePlace(place)));
+	}
+
+	/** Takes, from the actions of quick filters of a view, which are open, the one that adds a quick filter to the view, and waits for what asks which. */
+	private async takeActionThatAddsQuickFilter(where: string): Promise<void> {
 		await click(menuItem(ADD_TO_VIEW_ACTION), `The actions of quick filters of ${where} do not offer to add a quick filter to it.`);
 		await browser.waitUntil(() => atRest(CHOOSER), { timeout: CONTROL_TIMEOUT_MS, timeoutMsg: `Nothing asked which quick filter to add to ${where}.` });
 	}
@@ -1541,10 +1550,14 @@ export class WdioObsidianDriver implements ObsidianDriver {
 	}
 
 	async openActionsOfQuickFilter(base: string, view: string, caption: string): Promise<void> {
-		const where = `the quick filter "${caption}" in the view "${view}" of the base "${base}"`;
 		if (!(await this.quickFilterListOpen())) {
 			await this.openQuickFilterList(base, view);
 		}
+		await this.openActionsInRowOf(caption, `the quick filter "${caption}" in the view "${view}" of the base "${base}"`);
+	}
+
+	/** Opens the actions of a quick filter with the button in its row of the list of quick filters, which is open. */
+	private async openActionsInRowOf(caption: string, where: string): Promise<void> {
 		// The button of the actions is in the row of the quick filter, which moves while the list does.
 		const button = `${rowOfQuickFilter(caption)}//button[contains(@class,"quick-filters-row-actions")]`;
 		const problem = `The list of quick filters shows no actions for ${where}.`;
@@ -1623,10 +1636,25 @@ export class WdioObsidianDriver implements ObsidianDriver {
 
 	async takeActionOnQuickFilter(base: string, view: string, caption: string, action: QuickFilterAction): Promise<void> {
 		await this.openActionsOfQuickFilter(base, view, caption);
-		await click(
-			menuItem(QUICK_FILTER_ACTIONS[action]),
-			`The actions of the quick filter "${caption}" in the view "${view}" of the base "${base}" do not offer to ${action} it.`,
-		);
+		await this.takeActionOfQuickFilter(caption, action, `the quick filter "${caption}" in the view "${view}" of the base "${base}"`);
+	}
+
+	async takeActionOnQuickFilterAt(place: Place, caption: string, action: QuickFilterAction): Promise<void> {
+		const where = `the quick filter "${caption}" of ${lowerFirst(describePlace(place))}`;
+		if (!(await this.quickFilterListOpen())) {
+			await clickOnceClickable(
+				() => this.controlInHeaderAt(place, undefined, LIST_CONTROL_OF_PLACE),
+				`${describePlace(place)} shows no control that opens its list of quick filters.`,
+			);
+			await quickFilterListOpened(`the view of ${lowerFirst(describePlace(place))}`);
+		}
+		await this.openActionsInRowOf(caption, where);
+		await this.takeActionOfQuickFilter(caption, action, where);
+	}
+
+	/** Chooses an action from the actions of a quick filter, which are open, and waits for the list of quick filters to go, as it goes when an action is taken. */
+	private async takeActionOfQuickFilter(caption: string, action: QuickFilterAction, where: string): Promise<void> {
+		await click(menuItem(QUICK_FILTER_ACTIONS[action]), `The actions of ${where} do not offer to ${action} it.`);
 		// An action taken closes the list first. At the size of a phone Obsidian slides the list away, and while it goes
 		// it is still there: a next step would take it for a list that is open, and look in it for rows that are going.
 		await browser.waitUntil(async () => !(await this.quickFilterListOpen()), {
@@ -1967,7 +1995,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 	async openQuickFilterList(base: string, view: string): Promise<void> {
 		await this.showView(base, view);
 		await click(LIST_CONTROL, `The view "${view}" of the base "${base}" shows no control that opens its list of quick filters.`);
-		await quickFilterListOpened(base, view);
+		await quickFilterListOpened(`the view "${view}" of the base "${base}"`);
 	}
 
 	async openQuickFilterListByKeyboard(base: string, view: string): Promise<void> {
@@ -1977,7 +2005,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		}
 		// A key that presses a button.
 		await browser.keys(ENTER_KEY);
-		await quickFilterListOpened(base, view);
+		await quickFilterListOpened(`the view "${view}" of the base "${base}"`);
 	}
 
 	async searchQuickFilterList(words: string): Promise<void> {
@@ -3059,7 +3087,7 @@ function keyboardIsOn(selector: string): Promise<boolean> {
  * bottom edge, and a click meant for one of its rows while it moves lands somewhere else. When it
  * does not, says whether a list is open at all, and what the keyboard is on.
  */
-async function quickFilterListOpened(base: string, view: string): Promise<void> {
+async function quickFilterListOpened(where: string): Promise<void> {
 	const opened = await browser
 		.waitUntil(async () => (await keyboardIsOn(QUICK_FILTER_LIST_SEARCH)) && (await atRest(QUICK_FILTER_LIST)), { timeout: CONTROL_TIMEOUT_MS })
 		.then(
@@ -3075,7 +3103,7 @@ async function quickFilterListOpened(base: string, view: string): Promise<void> 
 		return { open: document.querySelector(list) !== null, keyboard: on instanceof HTMLElement ? `${on.tagName.toLowerCase()}${classes}` : 'nothing' };
 	}, QUICK_FILTER_LIST);
 	throw new Error(
-		`The list of quick filters of the view "${view}" of the base "${base}" did not open with the keyboard in its search: ${open ? 'a list is open' : 'no list is open'}, and the keyboard is on ${keyboard}.`,
+		`The list of quick filters of ${where} did not open with the keyboard in its search: ${open ? 'a list is open' : 'no list is open'}, and the keyboard is on ${keyboard}.`,
 	);
 }
 

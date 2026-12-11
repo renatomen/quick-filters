@@ -478,6 +478,12 @@ export interface ObsidianDriver {
 	openActionsOfViewAt(place: Place): Promise<void>;
 
 	/**
+	 * Opens the actions of the quick filters of the view of the base on screen at a place and takes
+	 * the one that adds a quick filter to the view, as `askToAddQuickFilterToView` does in a tab.
+	 */
+	askToAddQuickFilterToViewAt(place: Place): Promise<void>;
+
+	/**
 	 * Opens the actions of the quick filters of a view of a base and takes the one that adds a quick
 	 * filter to the view. Returns once what asks which one has come to rest. Fails when the actions
 	 * do not offer it, or nothing asks.
@@ -530,6 +536,13 @@ export interface ObsidianDriver {
 	 * list has gone, as it goes when an action is taken; what the action does then is not waited for.
 	 */
 	takeActionOnQuickFilter(base: string, view: string, caption: string, action: QuickFilterAction): Promise<void>;
+
+	/**
+	 * Takes an action on a quick filter the view of the base on screen at a place offers, the way a
+	 * user does, as `takeActionOnQuickFilter` does in a tab: the list is opened with its control in the
+	 * header of the place.
+	 */
+	takeActionOnQuickFilterAt(place: Place, caption: string, action: QuickFilterAction): Promise<void>;
 
 	/**
 	 * Presses the button that saves the copy of a quick filter that is being edited in a view of a
