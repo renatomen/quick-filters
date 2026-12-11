@@ -104,7 +104,16 @@ export class ViewLocator extends Component {
 						tell?.('unavailable');
 						return;
 					}
-					narrow(controller, query ? criteria.map((one) => readCriteria(query, one)) : [], tell);
+					// Criteria Bases fails to apply are found out only on a note: one the view did not have when they
+					// were judged makes them fail here. The view is handed out again, and they are judged with the notes it has now.
+					const judgeAgain = (): void => {
+						window.setTimeout(() => {
+							if (this.found.get(controller)?.view === view) {
+								this.onView(view);
+							}
+						});
+					};
+					narrow(controller, query ? criteria.map((one) => readCriteria(query, one)) : [], tell, judgeAgain);
 				},
 				holdsUnsavedChange: () => holdsUnsavedChange(this.app, controller),
 				whyInvalid: (criteria) => {

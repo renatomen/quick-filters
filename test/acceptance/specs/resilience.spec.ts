@@ -691,6 +691,64 @@ describe('A quick filter whose criteria Bases cannot understand', () => {
 
 		await quickFilters.inView('Read by keyboard', 'Everything').shouldLetKeyboardReadWhyInvalid('Broken', /cannot read its criteria/);
 	});
+
+	// Criteria Bases reads and fails to apply are found out only on a note: a view with none cannot show them.
+	it('should be marked invalid once notes its criteria fail on come into a view where it was switched on, and leave the view narrowed by the others alone', async () => {
+		await bases.create('Notes come later', {
+			// A base with no filter lists every file of the vault, its own file among them.
+			filter: 'file.ext == "md"',
+			quickFilters: [{ caption: 'Broken', criteria: 'file.noSuchFunction()' }, project],
+			views: [
+				{
+					name: 'Everything',
+					offers: [
+						{ caption: 'Broken', pinned: true },
+						{ caption: 'Project', pinned: true },
+					],
+				},
+			],
+		});
+		await bases.view('Notes come later', 'Everything').shouldShow();
+		await quickFilters.inView('Notes come later', 'Everything').switchOn('Broken');
+		await quickFilters.inView('Notes come later', 'Everything').switchOn('Project');
+		await quickFilters.inView('Notes come later', 'Everything').shouldShowAsOn('Project');
+
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+
+		await bases.view('Notes come later', 'Everything').shouldGoOnShowing('Alpha');
+		await quickFilters.inView('Notes come later', 'Everything').shouldShowAsInvalid('Broken', { saying: /noSuchFunction/ });
+		await quickFilters.inView('Notes come later', 'Everything').shouldShowAsOn('Project');
+		await quickFilters.inView('Notes come later', 'Everything').shouldShowOnTheListControlThatThisManyAreOn(1);
+	});
+
+	it('should not apply a switch remembered for it in a base opened behind another tab, once the tab is shown and its criteria fail on the notes of the view', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		const offeringProjectAs = (criteria: string) => ({
+			quickFilters: [{ caption: 'Project', criteria }],
+			views: [{ name: 'Everything', offers: [{ caption: 'Project', pinned: true }] }],
+		});
+		await bases.create('Failing behind', offeringProjectAs('file.hasTag("project")'));
+		await quickFilters.inView('Failing behind', 'Everything').switchOn('Project');
+		await bases.view('Failing behind', 'Everything').shouldShow('Alpha');
+		await bases.close('Failing behind');
+		// As a hand edit or a sync brings it: Bases reads these criteria, and has no such function to apply.
+		await bases.base('Failing behind').writeFile(offeringProjectAs('file.noSuchFunction()'));
+		await notes.open('Beta', 'reading');
+		// Bases works out the notes of a tab behind only once it is shown.
+		await bases.openBehind('Failing behind');
+
+		await places.tab('Failing behind').bringToFront();
+
+		await bases.view('Failing behind', 'Everything').shouldGoOnShowing('Alpha', 'Beta');
+		await quickFilters.inView('Failing behind', 'Everything').shouldShowAsInvalid('Project', { saying: /noSuchFunction/ });
+		await quickFilters.inView('Failing behind', 'Everything').shouldShowOnTheListControlThatNoneAreOn();
+		await bases.close('Failing behind');
+		await bases.base('Failing behind').writeFile(offeringProjectAs('file.hasTag("project")'));
+		await bases.view('Failing behind', 'Everything').shouldShow('Alpha');
+		await quickFilters.inView('Failing behind', 'Everything').shouldShowAsOn('Project');
+	});
 });
 
 

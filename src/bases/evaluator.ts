@@ -1,7 +1,7 @@
 import type { Criteria } from '../definitions/model';
 import type { BasesEntry, BasesFilter, BasesQuery, BasesQueryClass } from './internals';
 
-/** Judges one entry of a base: whether its file meets some criteria. */
+/** Judges one entry of a base: whether its file meets some criteria. It throws for an entry Bases cannot apply them to. */
 export type EntryTest = (entry: BasesEntry) => boolean;
 
 /**

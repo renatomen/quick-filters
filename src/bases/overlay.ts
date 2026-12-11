@@ -15,6 +15,8 @@ interface Overlay {
 	 * asked, and from the drawing on that showed the view not narrowed.
 	 */
 	tell?: (state: ViewState) => void;
+	/** To be told when one of the tests of now throws for an entry; absent while nothing is asked. */
+	failed?: () => void;
 	/** The step that narrows, once it is in place on the results; absent while they do not take it. */
 	step?: TakeEntries;
 	/** What the results themselves held in the step's place, when they held anything: another plugin's step. */
@@ -47,9 +49,13 @@ const overlays = new WeakMap<BasesController, Overlay>();
  *
  * As long as the view has not drawn, nothing is told: Bases may not have got to it yet.
  *
+ * A test that throws for an entry never reaches Bases. The view is given its entries as Bases
+ * makes them, the place stops narrowing, nothing more is told, and `failed` is told, once, right
+ * then: while Bases is working out the view.
+ *
  * Nothing is told after the view has been asked to narrow by something else.
  */
-export function narrow(controller: BasesController, tests: EntryTest[], tell?: (state: ViewState) => void): void {
+export function narrow(controller: BasesController, tests: EntryTest[], tell?: (state: ViewState) => void, failed?: () => void): void {
 	const overlay = overlays.get(controller) ?? (tests.length > 0 ? overlayOf(controller) : undefined);
 	if (!overlay || (overlay.tests.length === 0 && tests.length === 0)) {
 		return;
@@ -57,6 +63,7 @@ export function narrow(controller: BasesController, tests: EntryTest[], tell?: (
 	overlay.tests = tests;
 	delete overlay.kept;
 	delete overlay.tell;
+	overlay.failed = failed;
 	if (tests.length > 0) {
 		if (tell) {
 			overlay.tell = tell;
@@ -148,7 +155,20 @@ function putInPlace(controller: BasesController, overlay: Overlay): boolean {
 		if (tests.length === 0) {
 			return original.call(results);
 		}
-		const kept = Array.from(original.call(results)).filter((entry) => tests.every((test) => test(entry)));
+		const entries = Array.from(original.call(results));
+		let kept: BasesEntry[];
+		try {
+			kept = entries.filter((entry) => tests.every((test) => test(entry)));
+		} catch {
+			// Thrown here, it would end Bases' working out of the view, which would then show nothing.
+			const { failed } = overlay;
+			overlay.tests = [];
+			delete overlay.kept;
+			delete overlay.tell;
+			delete overlay.failed;
+			failed?.();
+			return entries.values();
+		}
 		overlay.kept = new Set(kept);
 		return kept.values();
 	};
