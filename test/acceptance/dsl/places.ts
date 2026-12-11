@@ -59,6 +59,11 @@ function at(place: Place, description: string, which?: number) {
 			await obsidian.clickQuickFilterToggleAt(place, caption, which);
 		},
 
+		/** Switches a quick filter that is on off again in the view on screen at the place, with the toggle the place shows for it. */
+		async switchOff(caption: string): Promise<void> {
+			await obsidian.clickQuickFilterToggleAt(place, caption, which);
+		},
+
 		/** Opens the actions of the quick filters of the view on screen at the place, with their button there, and leaves them open. */
 		async openActions(): Promise<void> {
 			await obsidian.openActionsOfViewAt(place);

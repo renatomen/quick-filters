@@ -1,4 +1,4 @@
-import type { BasesEntry as PublicBasesEntry, BasesEntryGroup, BasesView, BasesViewConfig, QueryController, TFile } from 'obsidian';
+import type { BasesEntry as PublicBasesEntry, BasesEntryGroup, BasesView, BasesViewConfig, MarkdownSectionInformation, QueryController, TFile } from 'obsidian';
 import type { BasesView as BaseTabViewOfTypings } from '@obsidian-typings/obsidian-public-1.15.1';
 
 /**
@@ -18,6 +18,15 @@ declare module '@obsidian-typings/obsidian-public-1.15.1' {
 		file?: TFile;
 		/** The text Bases saves of the base: what it holds, written as YAML. The package does not name it. */
 		toString(): string;
+	}
+
+	interface ReadViewRenderer {
+		/**
+		 * Where an element of the note drawn for reading comes from: the text of the note as drawn, and
+		 * the lines of the part of it the element is drawn in, counted from 0. Null for an element it did
+		 * not draw. The package does not name it; it is what a code block's processor is given.
+		 */
+		getSectionInfo(el: Element): MarkdownSectionInformation | null;
 	}
 }
 

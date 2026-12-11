@@ -396,6 +396,9 @@ export interface ObsidianDriver {
 	/** The file of a base as it is on disk right now, byte for byte. */
 	bytesOfBase(base: string): Promise<Uint8Array>;
 
+	/** The file of a note as it is on disk right now, byte for byte. */
+	bytesOfNote(note: string): Promise<Uint8Array>;
+
 	/**
 	 * Saves the filter of a view of a base as a quick filter, the way a user does: opens the actions
 	 * of quick filters with their button in the toolbar of the view, chooses to save the filter of the

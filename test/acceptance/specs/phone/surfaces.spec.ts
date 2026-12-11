@@ -1,6 +1,7 @@
 import { bases } from '../../dsl/bases';
 import { devices } from '../../dsl/devices';
 import { notes } from '../../dsl/notes';
+import { places } from '../../dsl/places';
 import { quickFilters } from '../../dsl/quick-filters';
 import { vault } from '../../dsl/vault';
 
@@ -110,5 +111,31 @@ describe('Quick filters on a phone', () => {
 		await bases.view('Counted in hand', 'Everything').shouldShow('Alpha');
 		await quickFilters.inView('Counted in hand', 'Everything').shouldShowOnTheListControlThatThisManyAreOn(1);
 		await quickFilters.inView('Counted in hand', 'Everything').shouldHaveInSight('Needs review');
+	});
+
+	// AE23 and AE24: a note is shown for reading when it is opened on a phone.
+	it('should narrow a base written in a note by "Project" defined in its own text, and leave the note exactly as it was', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await notes.createHolding(
+			'Home',
+			{ text: 'A base is written below.' },
+			{
+				base: {
+					quickFilters: [{ caption: 'Project', criteria: 'file.hasTag("project")' }],
+					views: [{ name: 'Everything', filter: 'file.basename != "Home"', offers: [{ caption: 'Project', pinned: true }] }],
+				},
+			},
+		);
+		const home = await notes.note('Home').rememberedAsItIs();
+		await notes.open('Home', 'reading');
+		await places.writtenBase(1, { in: 'Home' }).shouldShow('Alpha', 'Beta');
+
+		await places.writtenBase(1, { in: 'Home' }).switchOn('Project');
+		await places.writtenBase(1, { in: 'Home' }).shouldShow('Alpha');
+		await places.writtenBase(1, { in: 'Home' }).switchOff('Project');
+
+		await places.writtenBase(1, { in: 'Home' }).shouldShow('Alpha', 'Beta');
+		await home.shouldBeExactlyAsItWas();
 	});
 });

@@ -215,6 +215,43 @@ describe('A base embedded in a note', () => {
 	});
 });
 
+describe('A base written in a note', () => {
+	beforeEach(async () => {
+		await vault.empty();
+		await devices.rememberNoSwitches();
+	});
+
+	const project = { caption: 'Project', criteria: 'file.hasTag("project")' };
+	const offeringProject = [{ caption: 'Project', pinned: true }];
+
+	// AE23, in each of the two ways a note shows the bases written in it.
+	for (const [mode, shown] of [
+		['reading', 'shown for reading'],
+		['editing', 'shown for editing, with its bases live'],
+	] as const) {
+		it(`should narrow its view by "Project" defined in its own text, in a note ${shown}, and leave the note exactly as it was`, async () => {
+			await notes.createTagged('Alpha', 'project');
+			await notes.create('Beta');
+			await notes.createHolding(
+				'Home',
+				{ text: 'A base is written below.' },
+				{ base: { quickFilters: [project], views: [{ name: 'Everything', filter: 'file.basename != "Home"', offers: offeringProject }] } },
+				{ text: 'And the note goes on.' },
+			);
+			const home = await notes.note('Home').rememberedAsItIs();
+			await notes.open('Home', mode);
+			await places.writtenBase(1, { in: 'Home' }).shouldShow('Alpha', 'Beta');
+
+			await places.writtenBase(1, { in: 'Home' }).switchOn('Project');
+			await places.writtenBase(1, { in: 'Home' }).shouldShow('Alpha');
+			await places.writtenBase(1, { in: 'Home' }).switchOff('Project');
+
+			await places.writtenBase(1, { in: 'Home' }).shouldShow('Alpha', 'Beta');
+			await home.shouldBeExactlyAsItWas();
+		});
+	}
+});
+
 describe("A view of a type another plugin adds to Bases, and of each of Bases' own", () => {
 	beforeEach(async () => {
 		await vault.empty();

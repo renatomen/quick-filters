@@ -1325,6 +1325,15 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		}
 	}
 
+	async bytesOfNote(note: string): Promise<Uint8Array> {
+		// Straight from the disk of the sandbox vault, past Obsidian and whatever it holds in memory.
+		try {
+			return await readFile(path.join(obsidianPage.getVaultPath(), notePath(note)));
+		} catch (cause) {
+			throw new Error(`The file of the note "${note}" cannot be read from disk.`, { cause });
+		}
+	}
+
 	async saveViewFilterAsQuickFilter(base: string, view: string, caption: string, condition?: string): Promise<void> {
 		await this.askToSaveViewFilter(base, view, condition);
 		await this.typeCaptionAsked(caption);

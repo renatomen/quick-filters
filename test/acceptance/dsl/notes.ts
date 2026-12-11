@@ -1,5 +1,14 @@
+import assert from 'node:assert/strict';
 import { obsidian } from '../drivers';
 import type { NoteMode, NotePart, NoteProperties } from '../drivers/obsidian-driver';
+import { steadily } from './steadily';
+
+/**
+ * How long after a step the file of a note is watched for a change. A base written in a note is saved
+ * by Bases a tenth of a second after a change made in reading view, and by the note's editor about two
+ * seconds after one made in live preview, so a note that will be written is written within this time.
+ */
+const SAVE_WINDOW_MS = 4000;
 
 export const notes = {
 	async create(name: string, properties?: NoteProperties): Promise<void> {
@@ -44,5 +53,31 @@ export const notes = {
 	/** Opens the note in a tab of its own, for reading or for editing. */
 	async open(name: string, mode: NoteMode): Promise<void> {
 		await obsidian.openNote(name, mode);
+	},
+
+	/** A note as its file holds it. */
+	note(name: string) {
+		return {
+			/** Remembers the file of the note as it is on disk right now, byte for byte. */
+			async rememberedAsItIs() {
+				const before = Buffer.from(await obsidian.bytesOfNote(name));
+				return {
+					/**
+					 * The file of the note holds the very bytes it held when it was remembered, and goes on
+					 * holding them for as long as Bases or the note's editor could still be about to save it.
+					 */
+					async shouldBeExactlyAsItWas(): Promise<void> {
+						await steadily(async () => {
+							const now = Buffer.from(await obsidian.bytesOfNote(name));
+							assert.ok(
+								now.equals(before),
+								`The file of the note "${name}" is not exactly as it was.\n` +
+									`It was, in ${before.length} bytes:\n${before.toString()}\nIt is, in ${now.length} bytes:\n${now.toString()}`,
+							);
+						}, SAVE_WINDOW_MS);
+					},
+				};
+			},
+		};
 	},
 };

@@ -8,6 +8,7 @@ import { canEvaluate, readCriteria, whyInvalid } from './evaluator';
 import type { BasesController, BasesEntry } from './internals';
 import { narrow, release } from './overlay';
 import { drawingOfHost, hidesHost, removeToggleHost, settleHost, toggleHostOf, type ToggleHost } from './toolbar-host';
+import { isWritten, writtenBaseOf } from './written';
 
 /** A view of a base that is live in Obsidian, as the rest of the plugin sees it. */
 export interface ViewHandle {
@@ -73,7 +74,7 @@ export interface BaseInMemory {
 }
 
 /**
- * Finds the bases shown in tabs of their own and embedded in notes, and hands out one view handle
+ * Finds the bases shown in tabs of their own, embedded in notes and written in notes, and hands out one view handle
  * for each: when the base is found, again each time its place shows another view, another base, or
  * none, and again each time what quick filters read of the base it holds in memory changes.
  */
@@ -183,10 +184,17 @@ export class ViewLocator extends Component {
 			if (this.found.has(controller)) {
 				continue;
 			}
-			// A controller stays where it was made: in a tab of its own, or in a note.
+			// A controller stays where it was made: in a tab of its own, or in a note, embedded or written there.
 			const embedded = isEmbedded(controller);
+			const written = isWritten(controller);
+			const app = this.app;
 			const view: ViewHandle = {
 				get place(): Place | null {
+					if (written) {
+						// Which of the bases written in the note it is is asked each time: the note may have changed above it.
+						const shown = writtenBaseOf(app, controller);
+						return shown && { kind: 'written', note: shown.note.path, block: shown.block };
+					}
 					const base = controller.query?.file?.path;
 					if (base === undefined) {
 						return null;
@@ -301,23 +309,17 @@ export class ViewLocator extends Component {
 }
 
 /**
- * The controllers of the bases shown in tabs of their own and embedded in notes. Every controller
- * listens for changes of the vault's settings, and the vault keeps each listener together with the
- * object it belongs to.
+ * The controllers of the bases shown in tabs of their own, embedded in notes and written in notes.
+ * Every controller listens for changes of the vault's settings, and the vault keeps each listener
+ * together with the object it belongs to.
  */
 function placeControllers(app: App): BasesController[] {
 	// The registry may be missing in another release, whatever the types of 1.15.1 say.
 	const listeners = (app.vault as Partial<typeof app.vault>)._?.['config-changed'] ?? [];
-	return (
-		listeners
-			.map((listener) => listener.ctx)
-			.filter(isController)
-			// A base written in a note sits in the element of its code block; those are not served yet.
-			.filter((controller) => !controller.viewContainerEl.closest('.block-language-base'))
-	);
+	return listeners.map((listener) => listener.ctx).filter(isController);
 }
 
-/** Whether a controller runs a base shown inside a note: Bases marks the element it sits in as an embed. */
+/** Whether a controller runs a base shown inside a note, embedded or written there: Bases marks the element it sits in as an embed. */
 function isEmbedded(controller: BasesController): boolean {
 	return controller.viewContainerEl.closest('.bases-embed') !== null;
 }
