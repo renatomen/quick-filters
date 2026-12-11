@@ -221,8 +221,8 @@ export class Authoring {
 	/**
 	 * Deletes a quick filter of the base of a view, after asking: the base no longer defines it, and
 	 * no view offers it. Its switches on this device are forgotten wherever the base is shown, and
-	 * once each place of the base has read the file anew its views are handed out again: a view that
-	 * had it on shows what it shows without it.
+	 * once the base has answered its views are handed out again: a view that had it on shows what it
+	 * shows without it.
 	 *
 	 * A hand-out forgets the switch of a quick filter its view no longer offers, but only in the
 	 * views that are handed out. The switches are forgotten here too, so that a view not on screen
@@ -236,7 +236,7 @@ export class Authoring {
 		if (deleted === null) {
 			return;
 		}
-		// By the path the base has now: it may have been renamed while its file was written.
+		// By the path the base has now: it may have been renamed while the change was saved.
 		this.around.switches.forgotten(baseFile.path, deleted);
 		this.edits.forgotten(baseFile.path, deleted);
 	}

@@ -190,8 +190,8 @@ export async function removeQuickFilterFromView(base: BaseToChange, viewName: st
 /** What is said when deleting changed nothing, for each reason the file of the base was left as it is. */
 const NOT_DELETED = {
 	'not-defined': 'Nothing was deleted: the base no longer defines this quick filter.',
-	unreadable: `Nothing was deleted: ${WHY_NOT_CHANGED.unreadable}`,
-	unsaved: `Nothing was deleted: ${WHY_NOT_CHANGED.unsaved}`,
+	'not-open': `Nothing was deleted: ${WHY_NOT_CHANGED['not-open']}`,
+	'not-saved': `Nothing was deleted: ${WHY_NOT_CHANGED['not-saved']}`,
 };
 
 /** How many views of a base offer a quick filter, in words, and what deleting it does to them. */
@@ -204,16 +204,16 @@ function offeredBy(views: number): string {
 
 /**
  * Deletes a quick filter of a base: asks first, naming it and saying how many views of the base
- * offer it, with the keyboard on the button that does not delete; on a yes, has the file of the
- * base written, once, without the quick filter, where the base defines it and in every view that
- * offers it.
+ * offer it, with the keyboard on the button that does not delete; on a yes, changes the base Bases
+ * holds in memory, for Bases to save, without the quick filter, where the base defines it and in
+ * every view that offers it.
  *
  * Answers with the caption the file knew the quick filter by; with nothing when the question was
  * not answered with a yes, or the base could not be changed so, which is said in a notice.
  */
 export async function deleteQuickFilter(base: BaseToChange, caption: string): Promise<string | null> {
-	// What is asked about is what the file holds once Bases has written what its own editor changed.
-	const held = await read(base);
+	// What is asked about is the base as Bases holds it in memory.
+	const held = readInMemory(base);
 	if ('refused' in held) {
 		new Notice(NOT_DELETED[held.refused]);
 		return null;
@@ -230,7 +230,7 @@ export async function deleteQuickFilter(base: BaseToChange, caption: string): Pr
 	if (!sure) {
 		return null;
 	}
-	const outcome = await change(base, (now) => withQuickFilterDeleted(now, { caption }));
+	const outcome = await changeInMemory(base, (now) => withQuickFilterDeleted(now, { caption }));
 	if ('refused' in outcome) {
 		new Notice(NOT_DELETED[outcome.refused]);
 		return null;
