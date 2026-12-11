@@ -184,9 +184,10 @@ export interface ObsidianDriver {
 	emptyVault(): Promise<void>;
 
 	/**
-	 * Has a CSS snippet of the vault hide the toolbar of every base, as a user can with a snippet of
-	 * their own: written to the folder of snippets of the vault and turned on, as in the settings of
-	 * Obsidian's appearance. Done once Obsidian draws with it.
+	 * Has a CSS snippet of the vault hide the toolbar of every base, and the row quick filters show
+	 * themselves in where the toolbar has no room for them, as a user can with a snippet of their own:
+	 * written to the folder of snippets of the vault and turned on, as in the settings of Obsidian's
+	 * appearance. Done once Obsidian draws with it.
 	 */
 	hideToolbarsOfBases(): Promise<void>;
 
@@ -301,6 +302,13 @@ export interface ObsidianDriver {
 
 	/** The names of the notes a view of a base shows right now. */
 	notesShownIn(base: string, view: string): Promise<string[]>;
+
+	/**
+	 * Bases' own controls in the toolbar of a view of a base that Bases draws there and that are not in
+	 * sight: not whole within the window, with no width, or with something else over their middle. Each
+	 * is named by what Bases calls it in its markup and by what it shows.
+	 */
+	basesControlsOutOfSightIn(base: string, view: string): Promise<string[]>;
 
 	/**
 	 * The names of the notes a view of a base shows right now in each pane the base is open in:

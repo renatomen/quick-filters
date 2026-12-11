@@ -70,4 +70,26 @@ describe('Quick filters on a phone', () => {
 		await quickFilters.inView('Searched on a phone', 'Everything').shouldShowAsOn('High');
 		await quickFilters.inView('Searched on a phone', 'Everything').shouldShowOnTheListControlThatThisManyAreOn(1);
 	});
+
+	it("should keep every one of many pinned quick filters within reach of a finger, and leave Bases' own controls in sight", async () => {
+		const captions = ['Project', 'High priority', 'Due this week', 'Waiting on someone', 'Needs review'];
+		const tagOf = (caption: string) => caption.toLowerCase().replaceAll(' ', '-');
+		await notes.create('Alpha', { tags: captions.map(tagOf) });
+		await notes.create('Beta', { tags: [tagOf('Project')] });
+		await notes.create('Delta');
+		await bases.create('Many in hand', {
+			quickFilters: captions.map((caption) => ({ caption, criteria: `file.hasTag("${tagOf(caption)}")` })),
+			views: [{ name: 'Everything', offers: captions.map((caption) => ({ caption, pinned: true })) }],
+		});
+		await bases.view('Many in hand', 'Everything').shouldShow('Alpha', 'Beta', 'Delta');
+		await bases.view('Many in hand', 'Everything').shouldHaveItsOwnControlsInSight();
+
+		for (const caption of captions) {
+			await quickFilters.inView('Many in hand', 'Everything').tap(caption);
+			await quickFilters.inView('Many in hand', 'Everything').shouldShowAsOn(caption);
+		}
+
+		await bases.view('Many in hand', 'Everything').shouldShow('Alpha');
+		await bases.view('Many in hand', 'Everything').shouldHaveItsOwnControlsInSight();
+	});
 });

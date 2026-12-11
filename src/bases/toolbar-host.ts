@@ -23,20 +23,28 @@ export interface ToggleHost {
 	 * header, and under the row when there is one. The toolbar has no room for a sentence, and the header is one line high.
 	 */
 	words: HTMLElement;
+	/**
+	 * Looks, once the toggles are drawn, whether they and the controls stay in the toolbar: they move
+	 * for good to the row of the place's own when the toggles do not fit there. Returns the row when
+	 * they move to it now.
+	 */
+	settle(): HTMLElement | null;
 }
+
+/** The places whose controls and toggles have moved to the row of their own, for good. */
+const inRow = new WeakSet<BasesController>();
 
 /**
  * The host of a place, made on first use. Null when the place has no toolbar, and when the place
  * hides its host: nothing of quick filters is left in it then, since nobody could see it there.
  *
- * On a phone the controls and toggles are in a row of their own right under the header (KTD4's
- * fallback row), not in the toolbar: Bases' toolbar there has room beside its own buttons for one
- * short toggle at most, and a toggle as high as a finger needs would make it higher than its own buttons.
+ * The controls and toggles go in the toolbar of the place, unless they do not fit there (`settle`),
+ * and then in a row of their own right under the header, KTD4's fallback row. On a phone they always
+ * go in the row: Bases' toolbar there has room beside its own buttons for one short toggle at most,
+ * and a toggle as high as a finger needs would make it higher than its own buttons.
  */
 export function toggleHostOf(controller: BasesController): ToggleHost | null {
-	const header = controller.viewHeaderEl;
-	const toolbar = header.querySelector(TOOLBAR);
-	const holder = Platform.isPhone ? rowOf(controller, true) : toolbar;
+	const holder = holderOf(controller);
 	if (!holder || hidesHost(controller)) {
 		emptyToggleHost(controller);
 		return null;
@@ -50,14 +58,51 @@ export function toggleHostOf(controller: BasesController): ToggleHost | null {
 	let controls = holder.querySelector<HTMLElement>(`.${CONTROLS_CLASS}`);
 	if (!controls) {
 		controls = createDiv({ cls: CONTROLS_CLASS });
-		holder.insertBefore(controls, toggles);
+		toggles.before(controls);
 	}
 	let words = wordsOf(controller);
 	if (!words) {
 		words = createDiv({ cls: WORDS_CLASS });
-		(rowOf(controller, false) ?? header).insertAdjacentElement('afterend', words);
+		(rowOf(controller, false) ?? controller.viewHeaderEl).insertAdjacentElement('afterend', words);
 	}
-	return { controls, toggles, words };
+	return { controls, toggles, words, settle: () => settleHost(controller) };
+}
+
+/**
+ * Moves the controls and toggles of a place from its toolbar to the row of the place's own, for good,
+ * when the toolbar is drawn with toggles in it that are not whole there, and returns the row; null
+ * otherwise. Called whenever the toggles may have lost room: when they are drawn, and when they, the
+ * toolbar or the place change size.
+ */
+export function settleHost(controller: BasesController): HTMLElement | null {
+	const toolbar = controller.viewHeaderEl.querySelector(TOOLBAR);
+	if (Platform.isPhone || !toolbar || inRow.has(controller)) {
+		return null;
+	}
+	const toggles = toolbar.querySelector<HTMLElement>(`:scope > .${TOGGLES_CLASS}`);
+	const controls = toolbar.querySelector<HTMLElement>(`:scope > .${CONTROLS_CLASS}`);
+	// The toggles give up their room before Bases' own items do, and scroll when they have less than they need.
+	if (!toggles || !controls || !isDrawn(toggles) || toggles.scrollWidth - toggles.clientWidth <= SHORTFALL_PX) {
+		return null;
+	}
+	inRow.add(controller);
+	// A control that is moved loses the keyboard: the one that had it has it again.
+	const focused = controller.viewHeaderEl.doc.activeElement;
+	const row = rowOf(controller, true);
+	row.append(controls, toggles);
+	// Told by what is asked of it: an element in another window of Obsidian is no HTMLElement of this one.
+	if (focused && row.contains(focused)) {
+		(focused as HTMLElement).focus();
+	}
+	return row;
+}
+
+/** What holds the controls and toggles of a place: its toolbar or its row. Null where it has neither. */
+function holderOf(controller: BasesController): HTMLElement | null {
+	if (Platform.isPhone || inRow.has(controller)) {
+		return rowOf(controller, true);
+	}
+	return controller.viewHeaderEl.querySelector<HTMLElement>(TOOLBAR);
 }
 
 /**
@@ -66,7 +111,7 @@ export function toggleHostOf(controller: BasesController): ToggleHost | null {
  * behind another, hides nothing: what holds its quick filters is drawn with it once it is shown.
  */
 export function hidesHost(controller: BasesController): boolean {
-	const holder = Platform.isPhone ? rowOf(controller, true) : controller.viewHeaderEl.querySelector(TOOLBAR);
+	const holder = holderOf(controller);
 	return isDrawn(controller.viewContainerEl) && !(holder && isDrawn(holder));
 }
 
@@ -75,14 +120,22 @@ export function hidesHost(controller: BasesController): boolean {
  * quick filters when there is one. Each changes size when it starts or stops being drawn.
  */
 export function drawingOfHost(controller: BasesController): Element[] {
-	const holder = Platform.isPhone ? rowOf(controller, true) : controller.viewHeaderEl.querySelector(TOOLBAR);
-	return holder ? [controller.viewContainerEl, holder] : [controller.viewContainerEl];
+	const holder = holderOf(controller);
+	// Toggles in a toolbar change size when they lose room in it, and may no longer fit.
+	const toggles = holder?.matches(TOOLBAR) ? holder.querySelector(`:scope > .${TOGGLES_CLASS}`) : null;
+	return [controller.viewContainerEl, ...(holder ? [holder] : []), ...(toggles ? [toggles] : [])];
 }
 
 /** Whether an element is drawn: it has a box on the page, so neither it nor anything it sits in is left out of the drawing. */
 function isDrawn(element: Element): boolean {
 	return element.getClientRects().length > 0;
 }
+
+/**
+ * How many pixels toggles in a toolbar may lack and still be whole to the eye: what is cut is padding.
+ * Bases' toolbar runs 2 pixels past its width of itself at every size probed, and the toggles give them up.
+ */
+const SHORTFALL_PX = 4;
 
 /** What Bases marks the toolbar of a place with, in the header of the place. */
 const TOOLBAR = '.bases-toolbar';
@@ -110,14 +163,14 @@ function rowOf(controller: BasesController, make: boolean): HTMLElement | null {
 export function removeToggleHost(controller: BasesController): void {
 	emptyToggleHost(controller);
 	rowOf(controller, false)?.remove();
+	inRow.delete(controller);
 }
 
 /** Takes the controls and toggles of a place away, and what it says about its quick filters; a row of its own stays, empty. */
 function emptyToggleHost(controller: BasesController): void {
-	const places = [controller.viewHeaderEl, rowOf(controller, false)];
-	for (const holder of places) {
-		holder?.querySelector(`:scope .${CONTROLS_CLASS}`)?.remove();
-		holder?.querySelector(`:scope .${TOGGLES_CLASS}`)?.remove();
+	for (const holder of [controller.viewHeaderEl, rowOf(controller, false)]) {
+		holder?.querySelector(`.${CONTROLS_CLASS}`)?.remove();
+		holder?.querySelector(`.${TOGGLES_CLASS}`)?.remove();
 	}
 	wordsOf(controller)?.remove();
 }

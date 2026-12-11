@@ -183,6 +183,20 @@ export const bases = {
 
 	view(base: string, view: string) {
 		return {
+			/**
+			 * Every control Bases itself draws in the toolbar of the view is in sight, whole and with
+			 * nothing over it, so that quick filters take none of them out of reach.
+			 */
+			async shouldHaveItsOwnControlsInSight(): Promise<void> {
+				await eventually(async () => {
+					assert.deepEqual(
+						await obsidian.basesControlsOutOfSightIn(base, view),
+						[],
+						`Controls of Bases are out of sight in the toolbar of the view "${view}" of the base "${base}"`,
+					);
+				});
+			},
+
 			/** The base is open in two panes, and the view shows these notes in the one and in the other. */
 			async shouldShowInBothPanes(...notes: string[]): Promise<void> {
 				const expected = [...notes].sort();

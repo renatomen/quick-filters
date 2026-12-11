@@ -184,6 +184,8 @@ export default class QuickFiltersPlugin extends Plugin {
 		};
 		this.drawn.set(view, { viewName, narrowBySwitchedOn });
 		narrowBySwitchedOn();
+		// Whether the toggles fit in the toolbar is known once they are drawn.
+		host.settle();
 	}
 
 	/** Has every live view of a place that shows the view narrow by what is switched on there now. */

@@ -5,7 +5,7 @@ import type { ViewState } from './capability';
 import { canEvaluate, readCriteria, whyInvalid } from './evaluator';
 import type { BasesController, BasesEntry, BasesTabView } from './internals';
 import { narrow, release } from './overlay';
-import { drawingOfHost, hidesHost, removeToggleHost, toggleHostOf, type ToggleHost } from './toolbar-host';
+import { drawingOfHost, hidesHost, removeToggleHost, settleHost, toggleHostOf, type ToggleHost } from './toolbar-host';
 
 /** A view of a base that is live in Obsidian, as the rest of the plugin sees it. */
 export interface ViewHandle {
@@ -63,6 +63,8 @@ export class ViewLocator extends Component {
 	 * Whether the place hides its host is then looked at anew, a moment later, out of the drawing.
 	 */
 	private readonly sizes = new ResizeObserver(() => window.setTimeout(() => this.lookAtHosts()));
+	/** The elements `sizes` watches. One is never watched twice: watched again, it would be reported again, and so on for ever. */
+	private watched = new WeakSet<Element>();
 
 	constructor(
 		private readonly app: App,
@@ -109,8 +111,9 @@ export class ViewLocator extends Component {
 		const controllers = placeControllers(this.app);
 		// Watched anew each time: a place that is gone is let go of, and a toolbar Bases made anew is watched.
 		this.sizes.disconnect();
-		for (const element of controllers.flatMap(drawingOfHost)) {
-			this.sizes.observe(element);
+		this.watched = new WeakSet();
+		for (const controller of controllers) {
+			this.watch(controller);
 		}
 		for (const controller of controllers) {
 			if (this.found.has(controller)) {
@@ -137,7 +140,20 @@ export class ViewLocator extends Component {
 				get viewName() {
 					return controller.viewName;
 				},
-				toggleHost: () => toggleHostOf(controller),
+				toggleHost: () => {
+					const host = toggleHostOf(controller);
+					// A row the host moves to is watched as the toolbar was, for a place that starts or stops hiding it.
+					return (
+						host && {
+							...host,
+							settle: () => {
+								const row = host.settle();
+								this.watch(controller);
+								return row;
+							},
+						}
+					);
+				},
 				narrowBy: (criteria, tell) => {
 					const { query } = controller;
 					if (query && criteria.length > 0 && !canEvaluate(query, entriesOf(controller))) {
@@ -177,6 +193,16 @@ export class ViewLocator extends Component {
 		}
 	}
 
+	/** Has `sizes` watch the elements of a place that tell whether it hides its host, and whether its toggles fit, that it does not watch yet. */
+	private watch(controller: BasesController): void {
+		for (const element of drawingOfHost(controller)) {
+			if (!this.watched.has(element)) {
+				this.watched.add(element);
+				this.sizes.observe(element);
+			}
+		}
+	}
+
 	/**
 	 * Hands out again each view whose place has started or stopped hiding its host since it was last
 	 * looked at: one that hides it is no longer narrowed, and one that shows it again is narrowed by
@@ -184,6 +210,10 @@ export class ViewLocator extends Component {
 	 */
 	private lookAtHosts(): void {
 		for (const controller of placeControllers(this.app)) {
+			// A place drawn for the first time, such as a tab brought to the front, can only now tell whether its toggles fit in its toolbar;
+			// and Bases may have taken room from them in it since.
+			settleHost(controller);
+			this.watch(controller);
 			const found = this.found.get(controller);
 			const hidden = hidesHost(controller);
 			if (found && found.hidden !== hidden) {

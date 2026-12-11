@@ -136,9 +136,12 @@ interface Snippets {
 	setCssEnabledStatus(name: string, enabled: boolean): void;
 }
 
-/** The name of the CSS snippet the driver hides the toolbars of bases with, and what it holds. */
+/**
+ * The name of the CSS snippet the driver hides the toolbars of bases with, and what it holds: it hides
+ * the row of their own quick filters move to from a toolbar too narrow for them as well.
+ */
 const TOOLBAR_HIDING_SNIPPET = 'hide-toolbars-of-bases';
-const TOOLBAR_HIDING_CSS = '.bases-toolbar { display: none; }\n';
+const TOOLBAR_HIDING_CSS = '.bases-toolbar, .quick-filters-row { display: none; }\n';
 
 /** The undocumented parts of a note's tab used to tell where in the note a base sits. */
 interface NoteViewInternals {
@@ -855,6 +858,28 @@ export class WdioObsidianDriver implements ObsidianDriver {
 			throw new Error(`The view "${view}" of the base "${base}" is of the type "${shown.unread}", whose notes the driver cannot read.`);
 		}
 		return noteNames(shown.files);
+	}
+
+	async basesControlsOutOfSightIn(base: string, view: string): Promise<string[]> {
+		await this.showView(base, view);
+		// Relies on undocumented Bases markup: each of its controls is an item of the toolbar, named by a class of its own.
+		return browser.execute((selector) => {
+			const items = Array.from(document.querySelectorAll<HTMLElement>(selector));
+			return items
+				.filter((item) => item.getClientRects().length > 0)
+				.filter((item) => {
+					const { left, right, top, bottom, width, height } = item.getBoundingClientRect();
+					const within = width > 0 && height > 0 && left >= 0 && top >= 0 && right <= window.innerWidth && bottom <= window.innerHeight;
+					// What a press in the middle of the control would land on.
+					const pressed = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+					return !(within && pressed !== null && item.contains(pressed));
+				})
+				.map((item) => {
+					const name = Array.from(item.classList).find((one) => one !== 'bases-toolbar-item') ?? 'bases-toolbar-item';
+					const shown = item.innerText.trim() || item.querySelector('[aria-label]')?.getAttribute('aria-label') || '';
+					return shown ? `${name} ("${shown}")` : name;
+				});
+		}, `${ACTIVE_TAB} .bases-toolbar > .bases-toolbar-item`);
 	}
 
 	async notesShownInEachPaneOf(base: string, view: string): Promise<string[][]> {
@@ -2804,12 +2829,13 @@ function whatKeepsFromClicking(element: HTMLElement): string | null {
 		const { left, top, width, height } = element.getBoundingClientRect();
 		return { x: left + width / 2, y: top + height / 2 };
 	};
-	let { x, y } = middle();
-	if (x < 0 || y < 0 || x > window.innerWidth || y > window.innerHeight) {
+	const reaches = ({ x, y }: { x: number; y: number }): Element | null => document.elementFromPoint(x, y);
+	let hit = reaches(middle());
+	if (hit === null || !(hit === element || element.contains(hit))) {
+		// Out of the window, or out of sight in a row that scrolls: brought into sight first, as a user scrolls to it.
 		element.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-		({ x, y } = middle());
+		hit = reaches(middle());
 	}
-	const hit = document.elementFromPoint(x, y);
 	if (hit !== null && (hit === element || element.contains(hit))) {
 		return null;
 	}

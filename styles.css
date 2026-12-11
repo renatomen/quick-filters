@@ -100,6 +100,25 @@
 	border-bottom: var(--border-width) solid var(--background-modifier-border);
 }
 
+/*
+ * The one rule for toggles that do not fit, on every platform: they stay on one line and scroll
+ * sideways, while the controls in front of them stay where they are, outside what scrolls. In the
+ * toolbar they give up their room before any of Bases' own items does.
+ */
+.quick-filters-toggles {
+	min-width: 0;
+	overflow-x: auto;
+}
+
+.bases-toolbar > .quick-filters-toggles {
+	flex-shrink: 1000;
+}
+
+.quick-filters-controls,
+.quick-filters-toggle {
+	flex-shrink: 0;
+}
+
 /* A row left empty while the view hides it takes no room. */
 .quick-filters-row:empty {
 	padding: 0;

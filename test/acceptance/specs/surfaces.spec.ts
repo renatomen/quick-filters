@@ -240,3 +240,35 @@ describe("A view of a type another plugin adds to Bases, and of each of Bases' o
 
 /** Text that takes many screens, in paragraphs of a line each. */
 const manyScreensOfText = Array.from({ length: 300 }, (_, line) => `Line ${line + 1} of what the note says before the base.`).join('\n\n');
+
+describe('A view with many pinned quick filters, in a pane beside another', () => {
+	beforeEach(async () => {
+		await vault.empty();
+		await devices.rememberNoSwitches();
+	});
+
+	const captions = ['Project', 'High priority', 'Due this week', 'Waiting on someone', 'Needs review'];
+	const tagOf = (caption: string) => caption.toLowerCase().replaceAll(' ', '-');
+
+	it("should keep every one of its toggles within reach, and leave Bases' own controls in sight", async () => {
+		await notes.create('Alpha', { tags: captions.map(tagOf) });
+		await notes.create('Beta', { tags: [tagOf('Project')] });
+		await notes.create('Delta');
+		await bases.create('Many beside', {
+			quickFilters: captions.map((caption) => ({ caption, criteria: `file.hasTag("${tagOf(caption)}")` })),
+			views: [{ name: 'Everything', offers: captions.map((caption) => ({ caption, pinned: true })) }],
+		});
+		await notes.open('Delta', 'reading');
+		await bases.openBeside('Many beside');
+		await bases.view('Many beside', 'Everything').shouldShow('Alpha', 'Beta', 'Delta');
+		await bases.view('Many beside', 'Everything').shouldHaveItsOwnControlsInSight();
+
+		for (const caption of captions) {
+			await quickFilters.inView('Many beside', 'Everything').switchOn(caption);
+			await quickFilters.inView('Many beside', 'Everything').shouldShowAsOn(caption);
+		}
+
+		await bases.view('Many beside', 'Everything').shouldShow('Alpha');
+		await bases.view('Many beside', 'Everything').shouldHaveItsOwnControlsInSight();
+	});
+});
