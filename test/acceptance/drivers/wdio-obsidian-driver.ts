@@ -1236,14 +1236,10 @@ export class WdioObsidianDriver implements ObsidianDriver {
 	}
 
 	async openActionsOfViewAt(place: Place): Promise<void> {
-		const control = await this.controlInHeaderAt(
-			place,
-			undefined,
-			'.bases-toolbar button.quick-filters-actions-button',
+		await clickOnceClickable(
+			() => this.controlInHeaderAt(place, undefined, '.bases-toolbar button.quick-filters-actions-button'),
 			`${describePlace(place)} shows no button that opens the actions of quick filters.`,
 		);
-		await control.waitForClickable({ timeout: CONTROL_TIMEOUT_MS, timeoutMsg: `The button of the actions of quick filters at ${describePlace(place)} cannot be clicked.` });
-		await control.click();
 		await browser.waitUntil(() => atRest(ACTIONS_MENU), {
 			timeout: CONTROL_TIMEOUT_MS,
 			timeoutMsg: `The button of the actions of quick filters at ${describePlace(place)} opened no menu.`,
@@ -1582,56 +1578,31 @@ export class WdioObsidianDriver implements ObsidianDriver {
 	}
 
 	async clickQuickFilterToggleAt(place: Place, caption: string, which?: number): Promise<void> {
-		const control = await this.controlInHeaderAt(
-			place,
-			which,
-			'button.quick-filters-toggle',
+		await clickOnceClickable(
+			() => this.controlInHeaderAt(place, which, 'button.quick-filters-toggle', caption),
 			`${describePlace(place)} shows no toggle for the quick filter "${caption}".`,
-			caption,
 		);
-		await control.waitForClickable({ timeout: CONTROL_TIMEOUT_MS, timeoutMsg: `The toggle of "${caption}" at ${describePlace(place)} cannot be clicked.` });
-		await control.click();
 	}
 
 	/**
 	 * A control in the header of the base on screen at a place, by selector and, when named, by its text:
-	 * the header of the place itself, since a note can show several bases, each with its own. It is waited
-	 * for, since a note draws its bases a moment after it is opened. Fails with the given problem when the
-	 * place shows no such control, or with why the place itself was not found on screen.
+	 * the header of the place itself, since a note can show several bases, each with its own. Looked for
+	 * once: null when the place shows no such control, and a failure with why when the place itself is
+	 * not on screen.
 	 */
-	private async controlInHeaderAt(place: Place, which: number | undefined, selector: string, problem: string, named?: string) {
-		const seen: { control: WebdriverIO.Element | null; problem: string } = { control: null, problem };
-		const shown = await browser
-			.waitUntil(
-				async () => {
-					try {
-						const found = await this.onScreenAt(place, which);
-						seen.control = await browser.execute(
-							(position, wanted, name) => {
-								const header = (window as unknown as PageMemory).basesFound?.[position]?.viewHeaderEl;
-								const controls = Array.from(header?.querySelectorAll<HTMLElement>(wanted) ?? []);
-								return controls.find((candidate) => name === null || candidate.textContent.trim() === name) ?? null;
-							},
-							found,
-							selector,
-							named ?? null,
-						);
-						seen.problem = problem;
-					} catch (failure) {
-						seen.problem = failure instanceof Error ? failure.message : String(failure);
-					}
-					return seen.control !== null;
-				},
-				{ timeout: CONTROL_TIMEOUT_MS, interval: 100 },
-			)
-			.then(
-				() => true,
-				() => false,
-			);
-		if (!shown || seen.control === null) {
-			throw new Error(seen.problem);
-		}
-		return browser.$(seen.control);
+	private async controlInHeaderAt(place: Place, which: number | undefined, selector: string, named?: string): Promise<WebdriverIO.Element | null> {
+		const found = await this.onScreenAt(place, which);
+		const control = await browser.execute(
+			(position, wanted, name) => {
+				const header = (window as unknown as PageMemory).basesFound?.[position]?.viewHeaderEl;
+				const controls = Array.from(header?.querySelectorAll<HTMLElement>(wanted) ?? []);
+				return controls.find((candidate) => name === null || candidate.textContent.trim() === name) ?? null;
+			},
+			found,
+			selector,
+			named ?? null,
+		);
+		return control === null ? null : browser.$(control).getElement();
 	}
 
 	async togglesShownAt(place: Place): Promise<string[]> {
@@ -2648,11 +2619,106 @@ async function quickFilterPickedOutByKeyboard(caption: string): Promise<void> {
 	}
 }
 
-/** Clicks a control once it can be clicked, or fails with the given problem. */
+/** Clicks the control a selector names once it can be clicked, or fails with the given problem. */
 async function click(selector: string, problem: string): Promise<void> {
-	const control = browser.$(selector);
-	await control.waitForClickable({ timeout: CONTROL_TIMEOUT_MS, timeoutMsg: problem });
-	await control.click();
+	await clickOnceClickable(async () => {
+		const control = await browser.$(selector).getElement();
+		return control.elementId ? control : null;
+	}, problem);
+}
+
+/**
+ * Clicks a control once it can be clicked, or fails with the given problem. The control is looked for
+ * afresh at each try (`find` looks once: null when the control is not there, or a failure with why not):
+ * a control drawn anew meanwhile, as the toggles of a view are each time the view is handed out, is
+ * another element, and the one found before has gone from the page. Waits as long as a control of Bases
+ * may take to appear. When the control is there to the end and cannot be clicked, the problem says why.
+ */
+async function clickOnceClickable(find: () => Promise<WebdriverIO.Element | null>, problem: string): Promise<void> {
+	const seen: { problem: string; hindrance: string | null; unexpected: Error | null } = { problem, hindrance: null, unexpected: null };
+	const clicked = await browser
+		.waitUntil(
+			async () => {
+				let control: WebdriverIO.Element | null;
+				try {
+					control = await find();
+					seen.problem = problem;
+				} catch (failure) {
+					seen.problem = failure instanceof Error ? failure.message : String(failure);
+					seen.hindrance = null;
+					return false;
+				}
+				if (control === null) {
+					seen.hindrance = null;
+					return false;
+				}
+				try {
+					seen.hindrance = await browser.execute(whatKeepsFromClicking, control);
+					if (seen.hindrance !== null) {
+						return false;
+					}
+					await control.click();
+					return true;
+				} catch (failure) {
+					// Gone from the page or covered between the look and the click: looked for again. Anything else is not waited out.
+					const there = await browser.execute((element) => element.isConnected, control).catch(() => false);
+					if (there && !coveredAsClicked(failure)) {
+						seen.unexpected = failure instanceof Error ? failure : new Error(String(failure));
+						return true;
+					}
+					seen.hindrance = there ? 'something came over it as it was clicked' : 'it went from the page as it was clicked';
+					return false;
+				}
+			},
+			{ timeout: CONTROL_TIMEOUT_MS, interval: 100 },
+		)
+		.then(
+			() => true,
+			() => false,
+		);
+	if (seen.unexpected !== null) {
+		throw seen.unexpected;
+	}
+	if (!clicked) {
+		throw new Error(seen.hindrance === null ? seen.problem : `${seen.problem} (A control was found for it, but ${seen.hindrance}.)`);
+	}
+}
+
+/**
+ * Why a user could not click an element right now, in words; null when a click would reach it. Run in
+ * the page. An element out of sight is scrolled into sight first, as a click scrolls to what it clicks.
+ */
+function whatKeepsFromClicking(element: HTMLElement): string | null {
+	if (!element.isConnected) {
+		return 'it went from the page';
+	}
+	if (element.getClientRects().length === 0) {
+		return 'it is not drawn';
+	}
+	if ((element as HTMLButtonElement).disabled) {
+		return 'it is disabled';
+	}
+	const middle = (): { x: number; y: number } => {
+		const { left, top, width, height } = element.getBoundingClientRect();
+		return { x: left + width / 2, y: top + height / 2 };
+	};
+	let { x, y } = middle();
+	if (x < 0 || y < 0 || x > window.innerWidth || y > window.innerHeight) {
+		element.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+		({ x, y } = middle());
+	}
+	const hit = document.elementFromPoint(x, y);
+	if (hit !== null && (hit === element || element.contains(hit))) {
+		return null;
+	}
+	const describe = (other: Element): string => `${other.tagName.toLowerCase()}${Array.from(other.classList, (name) => `.${name}`).join('')}`;
+	return hit === null ? 'its middle is outside the window' : `something else lies over it: ${describe(hit)}`;
+}
+
+/** Whether a click on an element that is on the page failed because something else lay over it, or came over it, as it was clicked. */
+function coveredAsClicked(failure: unknown): boolean {
+	const { name, message } = failure instanceof Error ? failure : { name: '', message: String(failure) };
+	return /element click intercepted|not interactable/i.test(`${name} ${message}`);
 }
 
 /**
