@@ -690,6 +690,9 @@ export interface ObsidianDriver {
 	/** How wide and how high, in pixels, the toggle a view of a base shows for a quick filter can be pressed. */
 	quickFilterToggleSize(base: string, view: string, caption: string): Promise<{ width: number; height: number }>;
 
+	/** Where in the window, in pixels from its left and top, the toggle a view of a base shows for a quick filter lies. */
+	quickFilterTogglePosition(base: string, view: string, caption: string): Promise<{ left: number; top: number }>;
+
 	/** The captions of the quick filters a view of a base shows a toggle for, in the order shown. */
 	togglesShownIn(base: string, view: string): Promise<string[]>;
 

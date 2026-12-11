@@ -834,6 +834,25 @@ export const quickFilters = {
 			},
 
 			/**
+			 * Where the toggle of the quick filter lies in the window right now, remembered: a pointer on
+			 * its way to the toggle goes there.
+			 */
+			async toggleAsItLies(caption: string) {
+				const before = await obsidian.quickFilterTogglePosition(base, view, caption);
+				return {
+					/** The toggle still lies where it lay when it was remembered, give or take a pixel: a pointer that went there reaches it. */
+					async shouldStillLieWhereItLay(): Promise<void> {
+						const now = await obsidian.quickFilterTogglePosition(base, view, caption);
+						const moved = Math.max(Math.abs(now.left - before.left), Math.abs(now.top - before.top));
+						assert.ok(
+							moved <= 1,
+							`The toggle of the quick filter "${caption}" in the view "${view}" of the base "${base}" has moved by ${Math.round(moved)} pixels, from ${Math.round(before.left)}, ${Math.round(before.top)} to ${Math.round(now.left)}, ${Math.round(now.top)}`,
+						);
+					},
+				};
+			},
+
+			/**
 			 * The toggle of the quick filter is not in sight as the view stands: the view has it, and it
 			 * cannot be pressed where it is without scrolling or looking for it.
 			 */

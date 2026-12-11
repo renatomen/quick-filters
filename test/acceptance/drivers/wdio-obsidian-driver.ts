@@ -1718,6 +1718,22 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		return size;
 	}
 
+	async quickFilterTogglePosition(base: string, view: string, caption: string): Promise<{ left: number; top: number }> {
+		await this.showView(base, view);
+		const position = await browser.execute((xpath) => {
+			const toggle = document.evaluate(xpath, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE).singleNodeValue as Element | null;
+			if (toggle === null) {
+				return null;
+			}
+			const { left, top } = toggle.getBoundingClientRect();
+			return { left, top };
+		}, toggleOf(caption));
+		if (position === null) {
+			throw new Error(`The view "${view}" of the base "${base}" shows no toggle for the quick filter "${caption}".`);
+		}
+		return position;
+	}
+
 	async clickQuickFilterToggleAt(place: Place, caption: string, which?: number): Promise<void> {
 		await clickOnceClickable(
 			() => this.controlInHeaderAt(place, which, 'button.quick-filters-toggle', caption),
@@ -2076,11 +2092,11 @@ export class WdioObsidianDriver implements ObsidianDriver {
 	async quickFilterMarkedAsOn(base: string, view: string, caption: string): Promise<boolean> {
 		await this.showView(base, view);
 		// The mark is a sign of its own inside the toggle, in front of the caption. It counts when it is
-		// drawn and takes room there; a toggle that is not on holds it without drawing it.
+		// drawn, visible, and takes room there; a toggle that is not on keeps its room without drawing it.
 		const marked = await browser.execute((xpath) => {
 			const toggle = document.evaluate(xpath, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE).singleNodeValue as Element | null;
 			const mark = toggle?.querySelector<HTMLElement>('.quick-filters-toggle-mark');
-			return toggle && !!mark && mark.isShown() && mark.getBoundingClientRect().width > 0;
+			return toggle && !!mark && mark.isShown() && getComputedStyle(mark).visibility === 'visible' && mark.getBoundingClientRect().width > 0;
 		}, toggleOf(caption));
 		if (marked === null) {
 			throw new Error(`The view "${view}" of the base "${base}" shows no toggle for the quick filter "${caption}".`);

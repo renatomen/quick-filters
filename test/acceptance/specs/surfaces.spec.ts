@@ -290,4 +290,25 @@ describe('A view with many pinned quick filters, in a pane beside another', () =
 		await quickFilters.inView('Counted beside', 'Everything').shouldShowOnTheListControlThatThisManyAreOn(1);
 		await quickFilters.inView('Counted beside', 'Everything').shouldHaveInSight('Needs review');
 	});
+
+	// A pointer on its way to one toggle while another is switched on, or is drawn as on once it applies, still reaches it.
+	it('should keep its other toggles where they lie as one of them is switched on', async () => {
+		await notes.create('Alpha', { tags: captions.map(tagOf) });
+		await notes.create('Beta');
+		await bases.create('Steady beside', {
+			quickFilters: captions.map((caption) => ({ caption, criteria: `file.hasTag("${tagOf(caption)}")` })),
+			views: [{ name: 'Everything', offers: captions.map((caption) => ({ caption, pinned: true })) }],
+		});
+		await notes.open('Beta', 'reading');
+		await bases.openBeside('Steady beside');
+		await bases.view('Steady beside', 'Everything').shouldShow('Alpha', 'Beta');
+		const next = await quickFilters.inView('Steady beside', 'Everything').toggleAsItLies('High priority');
+
+		await quickFilters.inView('Steady beside', 'Everything').switchOn('Project');
+
+		await bases.view('Steady beside', 'Everything').shouldShow('Alpha');
+		await quickFilters.inView('Steady beside', 'Everything').shouldShowAsOn('Project');
+		await quickFilters.inView('Steady beside', 'Everything').shouldShowOnTheListControlThatThisManyAreOn(1);
+		await next.shouldStillLieWhereItLay();
+	});
 });
