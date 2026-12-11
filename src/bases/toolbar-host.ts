@@ -56,9 +56,18 @@ export function toggleHostOf(controller: BasesController): ToggleHost | null {
  * something, such as a CSS snippet, hides the toolbar there. A place that is not drawn at all, such
  * as a tab behind another, hides nothing: its toolbar is drawn with it once it is shown.
  */
-function hidesHost(controller: BasesController): boolean {
+export function hidesHost(controller: BasesController): boolean {
 	const toolbar = controller.viewHeaderEl.querySelector(TOOLBAR);
 	return isDrawn(controller.viewContainerEl) && !(toolbar && isDrawn(toolbar));
+}
+
+/**
+ * The elements of a place that `hidesHost` looks at: the container of its view, and its toolbar
+ * when it has one. Each changes size when it starts or stops being drawn.
+ */
+export function drawingOfHost(controller: BasesController): Element[] {
+	const toolbar = controller.viewHeaderEl.querySelector(TOOLBAR);
+	return toolbar ? [controller.viewContainerEl, toolbar] : [controller.viewContainerEl];
 }
 
 /** Whether an element is drawn: it has a box on the page, so neither it nor anything it sits in is left out of the drawing. */

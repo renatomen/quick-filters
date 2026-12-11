@@ -5,7 +5,7 @@ import type { ViewState } from './capability';
 import { canEvaluate, readCriteria, whyInvalid } from './evaluator';
 import type { BasesController, BasesEntry, BasesTabView } from './internals';
 import { narrow, release } from './overlay';
-import { removeToggleHost, toggleHostOf, type ToggleHost } from './toolbar-host';
+import { drawingOfHost, hidesHost, removeToggleHost, toggleHostOf, type ToggleHost } from './toolbar-host';
 
 /** A view of a base that is live in Obsidian, as the rest of the plugin sees it. */
 export interface ViewHandle {
@@ -52,8 +52,17 @@ export interface ViewHandle {
  * for each: when the base is found, and again each time its place shows another view, another base, or none.
  */
 export class ViewLocator extends Component {
-	/** The places found so far, each with its view handle and its subscription to changes of view. */
-	private readonly found = new WeakMap<BasesController, { view: ViewHandle; subscription: EventRef }>();
+	/**
+	 * The places found so far, each with its view handle, its subscription to changes of view, and
+	 * whether it hid its host when it was last looked at.
+	 */
+	private readonly found = new WeakMap<BasesController, { view: ViewHandle; subscription: EventRef; hidden: boolean }>();
+	/**
+	 * Told when an element a place hides its host by changes size, as it does when it starts or stops
+	 * being drawn: a CSS snippet turned on or off, a tab brought to the front. Nothing else tells of it.
+	 * Whether the place hides its host is then looked at anew, a moment later, out of the drawing.
+	 */
+	private readonly sizes = new ResizeObserver(() => window.setTimeout(() => this.lookAtHosts()));
 
 	constructor(
 		private readonly app: App,
@@ -76,6 +85,7 @@ export class ViewLocator extends Component {
 		// The window of the workspace; one that is opened apart from it has a document of its own, not watched.
 		watch.observe(this.app.workspace.containerEl.doc.body, { childList: true, subtree: true });
 		this.register(() => watch.disconnect());
+		this.register(() => this.sizes.disconnect());
 	}
 
 	/** The view handles of the places that are live right now; one that was closed is no longer among them. */
@@ -96,7 +106,13 @@ export class ViewLocator extends Component {
 	}
 
 	private locate(): void {
-		for (const controller of placeControllers(this.app)) {
+		const controllers = placeControllers(this.app);
+		// Watched anew each time: a place that is gone is let go of, and a toolbar Bases made anew is watched.
+		this.sizes.disconnect();
+		for (const element of controllers.flatMap(drawingOfHost)) {
+			this.sizes.observe(element);
+		}
+		for (const controller of controllers) {
 			if (this.found.has(controller)) {
 				continue;
 			}
@@ -155,8 +171,25 @@ export class ViewLocator extends Component {
 			this.found.set(controller, {
 				view,
 				subscription: controller.events.on('view-changed', () => this.onView(view)),
+				hidden: hidesHost(controller),
 			});
 			this.onView(view);
+		}
+	}
+
+	/**
+	 * Hands out again each view whose place has started or stopped hiding its host since it was last
+	 * looked at: one that hides it is no longer narrowed, and one that shows it again is narrowed by
+	 * its switches once more.
+	 */
+	private lookAtHosts(): void {
+		for (const controller of placeControllers(this.app)) {
+			const found = this.found.get(controller);
+			const hidden = hidesHost(controller);
+			if (found && found.hidden !== hidden) {
+				found.hidden = hidden;
+				this.onView(found.view);
+			}
 		}
 	}
 }

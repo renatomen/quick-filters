@@ -873,4 +873,21 @@ describe('A view where its quick filters cannot be shown', () => {
 		await bases.view('Out of sight', 'Everything').shouldGoOnShowing('Alpha', 'Beta');
 		await quickFilters.inView('Out of sight', 'Everything').shouldShowTogglesFor();
 	});
+
+	it('should keep "Project" switched on, and narrow by it again, once the toolbar of the base is shown again', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('Back in sight', offeringProject);
+		await quickFilters.inView('Back in sight', 'Everything').switchOn('Project');
+		await bases.view('Back in sight', 'Everything').shouldShow('Alpha');
+		await bases.close('Back in sight');
+		await vault.hideTheToolbarOfEveryBase();
+		await bases.open('Back in sight');
+		await bases.view('Back in sight', 'Everything').shouldShow('Alpha', 'Beta');
+
+		await vault.showTheToolbarOfEveryBaseAgain();
+
+		await bases.view('Back in sight', 'Everything').shouldShow('Alpha');
+		await quickFilters.inView('Back in sight', 'Everything').shouldShowAsOn('Project');
+	});
 });
