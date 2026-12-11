@@ -1109,6 +1109,27 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		await closeMenus();
 	}
 
+	async sortViewByNoteNameAt(place: Place): Promise<void> {
+		const where = describePlace(place);
+		const found = await this.onScreenAt(place);
+		// Bases' own controls, as in a tab: the Sort button of the toolbar of the place, the property picker of the
+		// first sort row, then the file name entry of the list it opens.
+		const sortButton = await browser.execute((position) => {
+			const toolbar = (window as unknown as PageMemory).basesFound?.[position]?.viewHeaderEl;
+			return toolbar?.querySelector<HTMLElement>('.bases-toolbar-sort-menu .text-icon-button') ?? null;
+		}, found);
+		if (sortButton === null) {
+			throw new Error(`${where} has no sort control.`);
+		}
+		await browser.$(sortButton).click();
+		await click('.menu.bases-toolbar-sort-menu .bases-sort-property', `The sort control of ${where} offers no property to sort by.`);
+		await click(
+			'//div[contains(@class,"suggestion-container")]//div[contains(@class,"suggestion-item")][.//span[normalize-space()="file.name"]]',
+			`The sort control of ${where} does not offer the note name.`,
+		);
+		await closeMenus();
+	}
+
 	async showPropertyAsColumn(base: string, view: string, property: string): Promise<void> {
 		const where = `the view "${view}" of the base "${base}"`;
 		await this.showView(base, view);

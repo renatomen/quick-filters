@@ -318,6 +318,13 @@ export const bases = {
 				});
 			},
 
+			/** The file of the base holds a sort order for the view. */
+			async shouldHaveASortOrder(): Promise<void> {
+				await storedView(base, view, (stored) => {
+					assert.ok(stored.sorted, `The file of the base "${base}" holds no sort order for the view "${view}"`);
+				});
+			},
+
 			/** Shows a property of the notes as a column of the view through Bases, and waits until Bases has saved the base with the column. */
 			async showColumn(property: string): Promise<void> {
 				await obsidian.showPropertyAsColumn(base, view, property);

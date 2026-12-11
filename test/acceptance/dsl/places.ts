@@ -202,6 +202,14 @@ function at(place: Place, description: string, which?: number) {
 		},
 
 		/** Changes the base at the place to another of its views, through the list of views of Bases. */
+		/**
+		 * Sorts the view at the place by note name through Bases' own sort control there, and goes
+		 * straight on, as a user does who does not wait: Bases writes the change a moment later.
+		 */
+		async sortByNoteNameAndGoStraightOn(): Promise<void> {
+			await obsidian.sortViewByNoteNameAt(place);
+		},
+
 		async switchTo(view: string): Promise<void> {
 			await obsidian.switchView(place, view);
 		},

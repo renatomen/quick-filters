@@ -176,6 +176,28 @@ describe('A base embedded in a note', () => {
 
 	// Bases writes a change made in an embed a second later, and tells nobody that it is waiting: a quick filter
 	// saved or changed from there meanwhile would be written over. So only switching is offered there.
+	it('should lose neither change when a quick filter is unpinned in the tab of a base right after the base was sorted where it is embedded', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('Changed twice', {
+			quickFilters: [project],
+			views: [{ name: 'Everything', filter: 'file.basename != "Home"', offers: offeringProject }],
+		});
+		await notes.createHolding('Home', { text: 'The base, embedded:' }, { embed: 'Changed twice' });
+		await notes.open('Home', 'reading');
+		await bases.openBehind('Changed twice');
+		await places.embed('Changed twice', { in: 'Home' }).shouldShow('Alpha', 'Beta');
+
+		// Bases writes a change made in an embed a second after it is made.
+		await places.embed('Changed twice', { in: 'Home' }).sortByNoteNameAndGoStraightOn();
+		await places.tab('Changed twice').bringToFront();
+		await quickFilters.inView('Changed twice', 'Everything').unpin('Project');
+
+		// The sort reaches the file last, from the embed: by then the file holds the unpinning as well.
+		await bases.view('Changed twice', 'Everything').shouldHaveASortOrder();
+		await bases.view('Changed twice', 'Everything').shouldOffer({ caption: 'Project', pinned: false });
+	});
+
 	it('should not offer to change the quick filters of the base where it is embedded, and say to open the base in a tab of its own', async () => {
 		await notes.createTagged('Alpha', 'project');
 		await bases.create('Not from here', {

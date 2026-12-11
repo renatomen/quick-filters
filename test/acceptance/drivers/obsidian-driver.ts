@@ -356,6 +356,9 @@ export interface ObsidianDriver {
 	/** Sorts a view by note name, using Bases' own sort control. */
 	sortViewByNoteName(base: string, view: string): Promise<void>;
 
+	/** Sorts the view on screen at a place by note name, using Bases' own sort control there. */
+	sortViewByNoteNameAt(place: Place): Promise<void>;
+
 	/** Shows a property of the notes as a column of a view, using Bases' own Properties menu. */
 	showPropertyAsColumn(base: string, view: string, property: string): Promise<void>;
 
