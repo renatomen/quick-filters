@@ -5,7 +5,7 @@ import type { OfferedQuickFilter } from '../definitions/model';
 import type { SwitchStore } from '../state/switch-store';
 import type { Editing } from '../ui/editing';
 import type { ViewAction } from '../ui/menu';
-import type { BaseToChange } from './change';
+import { settle, type BaseToChange } from './change';
 import { discardCopy, EDIT, editByCopy } from './edit';
 import { Edits } from './edits';
 import { ADD_TO_VIEW, addQuickFilterToView, DELETE, deleteQuickFilter, PIN, pinQuickFilter, REMOVE_FROM_VIEW, removeQuickFilterFromView, RENAME, renameQuickFilter, UNPIN, whyNothingToAdd } from './manage';
@@ -30,12 +30,6 @@ export interface Offering {
 	/** How the view stands with narrowing right now. */
 	standing: () => ViewState;
 }
-
-/** How long an action waits for Bases to write a change of its own to the file of a base, which it does about two seconds after the change. */
-const SETTLING_MS = 5000;
-
-/** How often it is looked whether Bases has written it, meanwhile. */
-const LOOK_AGAIN_MS = 100;
 
 /**
  * The authoring actions: what a user can do, from a view, that changes the file of its base. Each
@@ -274,15 +268,7 @@ export class Authoring {
 		return {
 			app: this.around.app,
 			file,
-			settled: async () => {
-				for (let waited = 0; this.unsavedIn(file); waited += LOOK_AGAIN_MS) {
-					if (waited >= SETTLING_MS) {
-						return false;
-					}
-					await new Promise((resolve) => window.setTimeout(resolve, LOOK_AGAIN_MS));
-				}
-				return true;
-			},
+			settled: () => settle(() => this.unsavedIn(file)),
 		};
 	}
 

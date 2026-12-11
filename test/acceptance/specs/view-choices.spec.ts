@@ -694,5 +694,20 @@ describe('The quick filters a view chooses to offer', () => {
 			await quickFilters.inView('Column added', 'Everything').switchOn('Project');
 			await bases.view('Column added', 'Everything').shouldShow('Alpha');
 		});
+
+		// Its choices live in its own entry, which Bases renames with it (U2).
+		it('should still offer its quick filters, with their toggles, in a view renamed through Bases, in the tab it was renamed in', async () => {
+			await notes.createTagged('Alpha', 'project');
+			await notes.create('Beta');
+			await bases.create('View renamed', offeringProject);
+			await quickFilters.inView('View renamed', 'Everything').shouldShowTogglesFor('Project');
+
+			await bases.view('View renamed', 'Everything').renameTo('All notes');
+
+			await bases.view('View renamed', 'All notes').shouldOffer({ caption: 'Project', pinned: true });
+			await quickFilters.inView('View renamed', 'All notes').shouldShowTogglesFor('Project');
+			await quickFilters.inView('View renamed', 'All notes').switchOn('Project');
+			await bases.view('View renamed', 'All notes').shouldShow('Alpha');
+		});
 	});
 });

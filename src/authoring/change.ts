@@ -16,6 +16,26 @@ export interface BaseToChange {
 	settled: () => Promise<boolean>;
 }
 
+/** How long Bases is waited for to write a change of its own to the file of a base, which it does about two seconds after the change. */
+const SETTLING_MS = 5000;
+
+/** How often it is looked whether Bases has written it, meanwhile. */
+const LOOK_AGAIN_MS = 100;
+
+/**
+ * Waits until Bases holds no change of a base that it has not written to the file, as `unsaved`
+ * tells, for a bounded time. Answers whether that came about.
+ */
+export async function settle(unsaved: () => boolean): Promise<boolean> {
+	for (let waited = 0; unsaved(); waited += LOOK_AGAIN_MS) {
+		if (waited >= SETTLING_MS) {
+			return false;
+		}
+		await new Promise((resolve) => window.setTimeout(resolve, LOOK_AGAIN_MS));
+	}
+	return true;
+}
+
 /**
  * Why the file of a base was left as it is, on grounds that are the same for every action:
  * `unreadable`, what the file holds cannot be read as a base; `unsaved`, Bases holds a change of

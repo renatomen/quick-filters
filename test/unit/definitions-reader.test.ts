@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countViewsOffering, filterOnOneLine, readDefinitions, readNotOffered, readOffered, readViewFilter } from '../../src/definitions/reader';
+import { countViewsOffering, filterOnOneLine, holdsView, readDefinitions, readNotOffered, readOffered, readViewFilter } from '../../src/definitions/reader';
 
 describe('reading the quick filters a base defines', () => {
 	it('should return the caption and criteria of a well-formed definition', () => {
@@ -107,6 +107,18 @@ describe('reading the quick filters a view of a base offers', () => {
 		expect(readOffered(base, 'No such view')).toEqual([]);
 		expect(readOffered({ quickFilters: [project] }, 'Everything')).toEqual([]);
 		expect(readOffered(null, 'Everything')).toEqual([]);
+	});
+});
+
+describe('whether a base has a view', () => {
+	it('should say so of a name its file lists a view by, and not of another name, nor of what is not a base', () => {
+		const base = { views: [{ type: 'table', name: 'Everything' }, { name: 'Mine' }, 'not a view'] };
+
+		expect(holdsView(base, 'Everything')).toBe(true);
+		expect(holdsView(base, 'Mine')).toBe(true);
+		expect(holdsView(base, 'All notes')).toBe(false);
+		expect(holdsView({ views: 'Everything' }, 'Everything')).toBe(false);
+		expect(holdsView(null, 'Everything')).toBe(false);
 	});
 });
 

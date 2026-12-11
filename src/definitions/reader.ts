@@ -50,6 +50,11 @@ export function countViewsOffering(base: unknown, caption: string): number {
 	return listAt(base, 'views').filter((view) => listAt(view, 'quickFilters').some((choice) => mapOf(choice).caption === caption)).length;
 }
 
+/** Whether a base has a view by a name: an entry of its `views` list whose name it is. */
+export function holdsView(base: unknown, viewName: string): boolean {
+	return listAt(base, 'views').some((entry) => mapOf(entry).name === viewName);
+}
+
 /**
  * The filter a view of a base has of its own, as its entry holds it under `filters`: one expression
  * as text, or a group of conditions. The filter of the base, which holds for every view, is not it.

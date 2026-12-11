@@ -1,9 +1,10 @@
 import { parseYaml, Plugin } from 'obsidian';
 import { Authoring, type Offering } from './authoring/authoring';
+import { settle } from './authoring/change';
 import type { ViewState } from './bases/capability';
 import { ViewLocator, type ViewHandle } from './bases/locator';
 import type { QuickFilterDefinition } from './definitions/model';
-import { readOffered } from './definitions/reader';
+import { holdsView, readOffered } from './definitions/reader';
 import { placeKey, type Place } from './state/place-key';
 import { SwitchStore } from './state/switch-store';
 import { looksOf, type Look } from './ui/looks';
@@ -89,6 +90,16 @@ export default class QuickFiltersPlugin extends Plugin {
 		// written since: what was read then may be older than what the later hand-out reads.
 		if (this.handOuts.get(view) !== handOut) {
 			return;
+		}
+		// Bases tells at once of a view renamed in it, and writes the change to the file about two seconds later:
+		// until then the file holds no view by that name. The view is drawn as the file has it now, and handed out
+		// again once Bases has written, unless it has been handed out since or is gone.
+		if (baseFile && !holdsView(base, viewName) && view.holdsUnsavedChange()) {
+			void settle(() => view.holdsUnsavedChange()).then((written) => {
+				if (written && this.handOuts.get(view) === handOut && this.locator.liveViews().includes(view)) {
+					void this.showToggles(view);
+				}
+			});
 		}
 		const host = view.toggleHost();
 		if (!place || !host) {
