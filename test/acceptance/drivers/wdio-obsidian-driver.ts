@@ -254,7 +254,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 			if ('base' in part) {
 				return { base: baseFileOf(part.base) };
 			}
-			return 'embed' in part ? { embed: basePath(part.embed) } : part;
+			return 'embed' in part ? { embed: basePath(part.embed) + (part.view === undefined ? '' : `#${part.view}`) } : part;
 		});
 		const text = await browser.executeObsidian(
 			({ obsidian }, data, body) => {
@@ -1510,6 +1510,15 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		const control = browser.$(toggle);
 		await control.waitForClickable({ timeout: CONTROL_TIMEOUT_MS, timeoutMsg: `The toggle of "${caption}" at ${describePlace(place)} cannot be clicked.` });
 		await control.click();
+	}
+
+	async togglesShownAt(place: Place): Promise<string[]> {
+		const found = await this.onScreenAt(place);
+		// In one step, so a redraw cannot be caught half way.
+		return browser.execute((position) => {
+			const header = (window as unknown as PageMemory).basesFound?.[position]?.viewHeaderEl;
+			return Array.from(header?.querySelectorAll('button.quick-filters-toggle') ?? []).map((toggle) => toggle.textContent.trim());
+		}, found);
 	}
 
 	async notesShownAt(place: Place): Promise<{ view: string; notes: string[] }> {

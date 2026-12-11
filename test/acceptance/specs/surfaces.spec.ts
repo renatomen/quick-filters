@@ -15,6 +15,7 @@ describe('A base embedded in a note', () => {
 
 	const project = { caption: 'Project', criteria: 'file.hasTag("project")' };
 	const offeringProject = [{ caption: 'Project', pinned: true }];
+	const high = { caption: 'High', criteria: 'priority == "high"' };
 
 	// AE21, in each of the two ways a note shows the bases embedded in it.
 	for (const [mode, shown] of [
@@ -56,12 +57,32 @@ describe('A base embedded in a note', () => {
 		});
 	}
 
+	it('should offer the quick filters of the view an embed names', async () => {
+		await notes.create('Alpha', { priority: 'high' });
+		await notes.create('Beta', { priority: 'low' });
+		await bases.create('Two views', {
+			quickFilters: [project, high],
+			views: [
+				{ name: 'Everything', filter: 'file.basename != "Home"', offers: offeringProject },
+				{ name: 'By priority', filter: 'file.basename != "Home"', offers: [{ caption: 'High', pinned: true }] },
+			],
+		});
+		await notes.createHolding('Home', { text: 'The second view of the base, embedded:' }, { embed: 'Two views', view: 'By priority' });
+
+		await notes.open('Home', 'reading');
+
+		await places.embed('Two views', { in: 'Home' }).shouldHaveLiveView('By priority', 'reading');
+		await places.embed('Two views', { in: 'Home' }).shouldShowTogglesFor('High');
+		await places.embed('Two views', { in: 'Home' }).switchOn('High');
+		await places.embed('Two views', { in: 'Home' }).shouldShow('Alpha');
+	});
+
 	// Bases writes a change made in an embed a second later, and tells nobody that it is waiting: a quick filter
 	// saved or changed from there meanwhile would be written over. So only switching is offered there.
 	it('should not offer to change the quick filters of the base where it is embedded, and say to open the base in a tab of its own', async () => {
 		await notes.createTagged('Alpha', 'project');
 		await bases.create('Not from here', {
-			quickFilters: [project, { caption: 'High', criteria: 'priority == "high"' }],
+			quickFilters: [project, high],
 			views: [{ name: 'Projects', filter: 'file.hasTag("project")', offers: [{ caption: 'Project', pinned: false }] }],
 		});
 		await notes.createHolding('Home', { text: 'The base, embedded:' }, { embed: 'Not from here' });

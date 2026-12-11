@@ -54,6 +54,13 @@ function at(place: Place, description: string) {
 			await obsidian.openActionsOfViewAt(place);
 		},
 
+		/** The view on screen at the place shows a toggle for each of the quick filters given, by caption, in this order, and no other. */
+		async shouldShowTogglesFor(...captions: string[]): Promise<void> {
+			await eventually(async () => {
+				assert.deepEqual(await obsidian.togglesShownAt(place), captions, `${description} does not show the expected toggles`);
+			});
+		},
+
 		/** The view on screen at the place shows exactly the given notes. */
 		async shouldShow(...notes: string[]): Promise<void> {
 			await eventually(async () => {

@@ -1,8 +1,11 @@
 /** The properties of a note, by name. The property `tags` holds the tags of the note. */
 export type NoteProperties = Record<string, string | number | string[]>;
 
-/** One thing a note holds below its properties: some text, an embedded base, or a base written in the note itself. */
-export type NotePart = { text: string } | { embed: string } | { base: BaseDescription };
+/**
+ * One thing a note holds below its properties: some text, an embedded base (showing the view it
+ * names, or the first of its views), or a base written in the note itself.
+ */
+export type NotePart = { text: string } | { embed: string; view?: string } | { base: BaseDescription };
 
 /** How a note is shown: for reading, or for editing with its bases shown live. */
 export type NoteMode = 'reading' | 'editing';
@@ -524,6 +527,9 @@ export interface ObsidianDriver {
 
 	/** Switches a quick filter on, or off when it is on, in the base on screen at a place, with the toggle it shows there for it. */
 	clickQuickFilterToggleAt(place: Place, caption: string): Promise<void>;
+
+	/** The captions of the toggles the base on screen at a place shows right now, in order. */
+	togglesShownAt(place: Place): Promise<string[]>;
 
 	/** The names of the notes the base on screen at a place shows right now, with the view it shows them in. */
 	notesShownAt(place: Place): Promise<{ view: string; notes: string[] }>;
