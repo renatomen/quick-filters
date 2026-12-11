@@ -2,6 +2,7 @@ import { bases } from '../dsl/bases';
 import { devices } from '../dsl/devices';
 import { notes } from '../dsl/notes';
 import { places } from '../dsl/places';
+import { quickFilters } from '../dsl/quick-filters';
 import { vault } from '../dsl/vault';
 
 describe('A base embedded in a note', () => {
@@ -54,6 +55,24 @@ describe('A base embedded in a note', () => {
 			await places.embed('Further down', { in: 'Home' }).shouldShow('Alpha');
 		});
 	}
+
+	// Bases writes a change made in an embed a second later, and tells nobody that it is waiting: a quick filter
+	// saved or changed from there meanwhile would be written over. So only switching is offered there.
+	it('should not offer to change the quick filters of the base where it is embedded, and say to open the base in a tab of its own', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await bases.create('Not from here', {
+			quickFilters: [project, { caption: 'High', criteria: 'priority == "high"' }],
+			views: [{ name: 'Projects', filter: 'file.hasTag("project")', offers: [{ caption: 'Project', pinned: false }] }],
+		});
+		await notes.createHolding('Home', { text: 'The base, embedded:' }, { embed: 'Not from here' });
+		await notes.open('Home', 'reading');
+
+		await places.embed('Not from here', { in: 'Home' }).openActions();
+
+		await quickFilters.actions.shouldWithhold('Save filter as quick filter', /open the base in a tab of its own/i);
+		await quickFilters.actions.shouldWithhold('Add quick filter to this view', /open the base in a tab of its own/i);
+		await quickFilters.actions.dismiss();
+	});
 });
 
 /** Text that takes many screens, in paragraphs of a line each. */

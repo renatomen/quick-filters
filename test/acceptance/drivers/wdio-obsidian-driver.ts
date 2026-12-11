@@ -1142,6 +1142,25 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		await this.openQuickFilterActions(base, view);
 	}
 
+	async openActionsOfViewAt(place: Place): Promise<void> {
+		const found = await this.onScreenAt(place);
+		// The button is in the header of the place itself: a note can show several bases, each with its own.
+		const button = await browser.execute((position) => {
+			const header = (window as unknown as PageMemory).basesFound?.[position]?.viewHeaderEl;
+			return header?.querySelector<HTMLElement>('.bases-toolbar button.quick-filters-actions-button') ?? null;
+		}, found);
+		if (button === null) {
+			throw new Error(`${describePlace(place)} shows no button that opens the actions of quick filters.`);
+		}
+		const control = browser.$(button);
+		await control.waitForClickable({ timeout: CONTROL_TIMEOUT_MS, timeoutMsg: `The button of the actions of quick filters at ${describePlace(place)} cannot be clicked.` });
+		await control.click();
+		await browser.waitUntil(() => atRest(ACTIONS_MENU), {
+			timeout: CONTROL_TIMEOUT_MS,
+			timeoutMsg: `The button of the actions of quick filters at ${describePlace(place)} opened no menu.`,
+		});
+	}
+
 	async askToAddQuickFilterToView(base: string, view: string): Promise<void> {
 		const where = await this.openQuickFilterActions(base, view);
 		await click(menuItem(ADD_TO_VIEW_ACTION), `The actions of quick filters of ${where} do not offer to add a quick filter to it.`);

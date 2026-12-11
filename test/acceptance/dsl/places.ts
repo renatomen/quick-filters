@@ -49,6 +49,11 @@ function at(place: Place, description: string) {
 			await obsidian.clickQuickFilterToggleAt(place, caption);
 		},
 
+		/** Opens the actions of the quick filters of the view on screen at the place, with their button there, and leaves them open. */
+		async openActions(): Promise<void> {
+			await obsidian.openActionsOfViewAt(place);
+		},
+
 		/** The view on screen at the place shows exactly the given notes. */
 		async shouldShow(...notes: string[]): Promise<void> {
 			await eventually(async () => {

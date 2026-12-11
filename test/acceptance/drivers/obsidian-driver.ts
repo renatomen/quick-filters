@@ -403,6 +403,9 @@ export interface ObsidianDriver {
 	/** Opens the actions of the quick filters of a view of a base with their button, as a user does. Returns once the menu has come to rest. */
 	openActionsOfView(base: string, view: string): Promise<void>;
 
+	/** Opens the actions of the quick filters of the base on screen at a place with their button there, as a user does. Returns once the menu has come to rest. */
+	openActionsOfViewAt(place: Place): Promise<void>;
+
 	/**
 	 * Opens the actions of the quick filters of a view of a base and takes the one that adds a quick
 	 * filter to the view. Returns once what asks which one has come to rest. Fails when the actions
