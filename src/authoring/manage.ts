@@ -145,22 +145,18 @@ const NOT_PINNED = (caption: string, pinned: boolean) => ({
 	'view-gone': 'Nothing was changed: the base no longer has this view.',
 	'not-offered': 'Nothing was changed: this view no longer offers this quick filter.',
 	'as-asked': pinned ? `Nothing was changed: this view pins "${caption}" already.` : `Nothing was changed: this view does not pin "${caption}".`,
-	unreadable: `Nothing was changed: ${WHY_NOT_CHANGED.unreadable}`,
-	unsaved: `Nothing was changed: ${WHY_NOT_CHANGED.unsaved}`,
 	'not-open': `Nothing was changed: ${WHY_NOT_CHANGED['not-open']}`,
 	'not-saved': `Nothing was changed: ${WHY_NOT_CHANGED['not-saved']}`,
 });
 
 /**
  * Has a view of a base pin a quick filter it offers, so that the view keeps a toggle for it, or no
- * longer pin it, so that it is in the list of the view only: has the file of the base written,
- * once, with the choice the view makes of it saying so. Nothing is asked. Answers whether the file
- * was written; when it was not, why is said in a notice.
+ * longer pin it, so that it is in the list of the view only: changes the base Bases holds in memory,
+ * for Bases to save, with the choice the view makes of it saying so. Nothing is asked. Answers
+ * whether the base was changed; when it was not, why is said in a notice.
  */
 export async function pinQuickFilter(base: BaseToChange, viewName: string, caption: string, pinned: boolean): Promise<boolean> {
-	const how = (held: unknown) => withChoicePinned(held, { view: viewName, caption, pinned });
-	// Pinning goes through the base in memory; unpinning goes on writing the file until it moves too.
-	const outcome = pinned ? await changeInMemory(base, how) : await change(base, how);
+	const outcome = await changeInMemory(base, (held) => withChoicePinned(held, { view: viewName, caption, pinned }));
 	if ('refused' in outcome) {
 		new Notice(NOT_PINNED(caption, pinned)[outcome.refused]);
 		return false;

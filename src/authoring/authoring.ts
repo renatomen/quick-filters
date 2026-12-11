@@ -250,8 +250,8 @@ export class Authoring {
 	}
 
 	/**
-	 * Has a view of a base pin a quick filter it offers, or no longer pin it. Once its place has read
-	 * the file anew, the view draws a toggle for it, or none while it is off. Nothing is switched: the
+	 * Has a view of a base pin a quick filter it offers, or no longer pin it. Once the base has
+	 * answered, the view draws a toggle for it, or none while it is off. Nothing is switched: the
 	 * switches of the view go on as they were.
 	 */
 	private async pin({ baseFile, viewName }: Offering, caption: string, pinned: boolean): Promise<void> {
