@@ -18,7 +18,7 @@ export interface Surroundings {
 	switches: SwitchStore;
 	/** The views that are live right now. */
 	liveViews(): ViewHandle[];
-	/** Hands a view out again: its toggles, its list and what it says are drawn anew from the file of its base. */
+	/** Hands a view out again: its toggles, its list and what it says are drawn anew from what its place holds of its base. */
 	handOut(view: ViewHandle): void;
 }
 
@@ -36,10 +36,11 @@ export interface Offering {
 
 /**
  * The authoring actions: what a user can do, from a view, that changes the file of its base. Each
- * action has the file written once, through the one writer, then keeps what this device remembers
- * in step, and then has every live view of the base handed out again, in that order and in one
- * turn: a hand-out that was under way with the file as it was before is no longer the last one of
- * its view, and drops nothing.
+ * action has the file written once, through the one writer, and then, in the same turn, keeps what
+ * this device remembers in step. Every live place of the base then reads the file anew, a moment
+ * later, and the locator hands its views out again from what it holds. An action does not hand them
+ * out itself: right after the write a place still holds the base as it was, and a hand-out from it
+ * would forget the switch of a quick filter the action has just saved or renamed.
  */
 export class Authoring {
 	/** The quick filters that are being edited, by base and view. Kept for as long as the plugin runs, and nowhere else. */
@@ -140,9 +141,9 @@ export class Authoring {
 	 * Saves the filter a view has of its own as a quick filter, and switches that quick filter on
 	 * in the view, in its place, on this device: the view goes on showing the notes it showed.
 	 *
-	 * The order matters. A switch for a quick filter that the file does not offer is dropped at a
-	 * hand-out. So the quick filter is switched on only once the file is written, and every view
-	 * of the base is handed out anew right then, in the same turn.
+	 * The order matters. A switch for a quick filter that the base does not offer is dropped at a
+	 * hand-out. So the quick filter is switched on once the file is written, in the same turn, before
+	 * any place of the base has read it anew and handed its views out again.
 	 *
 	 * With `overEdited`, what is saved is offered to go over the quick filter that is being edited
 	 * in the view. Either way, an edit whose copy has left the view with what was saved is over.
@@ -167,7 +168,6 @@ export class Authoring {
 		if (place && view.baseFile === baseFile && view.viewName === viewName) {
 			this.around.switches.switchOn(place, viewName, saved.caption);
 		}
-		this.handOutViewsOf(baseFile);
 	}
 
 	/**
@@ -186,7 +186,6 @@ export class Authoring {
 		}
 		// By the path the base has now: it may have been renamed while its file was written.
 		this.edits.begin(baseFile.path, viewName, edit);
-		this.handOutViewsOf(baseFile);
 	}
 
 	/**
@@ -200,6 +199,8 @@ export class Authoring {
 			return;
 		}
 		this.edits.end(baseFile.path, viewName);
+		// The copy may have been gone already, and nothing written: no place reads the file anew then. Handed
+		// out from what they hold, the views draw no edit, and no switch is changed here to be forgotten.
 		this.handOutViewsOf(baseFile);
 	}
 
@@ -207,9 +208,9 @@ export class Authoring {
 	 * Renames a quick filter of the base of a view, and keeps it switched on under its new caption
 	 * wherever it was on, on this device.
 	 *
-	 * The order matters, as it does for saving. A switch for a caption the file does not offer is
-	 * dropped at a hand-out. So the switches follow the caption once the file is written, and every
-	 * view of the base is handed out anew right then, in the same turn.
+	 * The order matters, as it does for saving. A switch for a caption the base does not offer is
+	 * dropped at a hand-out. So the switches follow the caption once the file is written, in the same
+	 * turn, before any place of the base has read it anew and handed its views out again.
 	 */
 	private async rename({ baseFile }: Offering, caption: string): Promise<void> {
 		const renamed = await renameQuickFilter(this.toChange(baseFile), caption);
@@ -220,14 +221,13 @@ export class Authoring {
 		this.around.switches.renamed(baseFile.path, renamed.from, renamed.to);
 		// A copy of it that is being edited is saved over it under its new caption.
 		this.edits.renamed(baseFile.path, renamed.from, renamed.to);
-		this.handOutViewsOf(baseFile);
 	}
 
 	/**
 	 * Deletes a quick filter of the base of a view, after asking: the base no longer defines it, and
 	 * no view offers it. Its switches on this device are forgotten wherever the base is shown, and
-	 * every view of the base is handed out anew right then, in the same turn: a view that had it on
-	 * shows what it shows without it.
+	 * once each place of the base has read the file anew its views are handed out again: a view that
+	 * had it on shows what it shows without it.
 	 *
 	 * A hand-out forgets the switch of a quick filter its view no longer offers, but only in the
 	 * views that are handed out. The switches are forgotten here too, so that a view not on screen
@@ -244,40 +244,34 @@ export class Authoring {
 		// By the path the base has now: it may have been renamed while its file was written.
 		this.around.switches.forgotten(baseFile.path, deleted);
 		this.edits.forgotten(baseFile.path, deleted);
-		this.handOutViewsOf(baseFile);
 	}
 
 	/**
-	 * Has a view of a base offer one more of the quick filters its base defines, not pinned. Every
-	 * view of the base is handed out anew right then: the view lists it, switched off.
+	 * Has a view of a base offer one more of the quick filters its base defines, not pinned. Once its
+	 * place has read the file anew, the view lists it, switched off.
 	 */
 	private async addToView({ baseFile, viewName }: Offering): Promise<void> {
-		if ((await addQuickFilterToView(this.toChange(baseFile), viewName)) !== null) {
-			this.handOutViewsOf(baseFile);
-		}
+		await addQuickFilterToView(this.toChange(baseFile), viewName);
 	}
 
 	/**
-	 * Has a view of a base pin a quick filter it offers, or no longer pin it. Every view of the base
-	 * is handed out anew right then, and the view draws a toggle for it, or none while it is off.
-	 * Nothing is switched: the switches of the view go on as they were.
+	 * Has a view of a base pin a quick filter it offers, or no longer pin it. Once its place has read
+	 * the file anew, the view draws a toggle for it, or none while it is off. Nothing is switched: the
+	 * switches of the view go on as they were.
 	 */
 	private async pin({ baseFile, viewName }: Offering, caption: string, pinned: boolean): Promise<void> {
-		if (await pinQuickFilter(this.toChange(baseFile), viewName, caption, pinned)) {
-			this.handOutViewsOf(baseFile);
-		}
+		await pinQuickFilter(this.toChange(baseFile), viewName, caption, pinned);
 	}
 
 	/**
 	 * Has a view of a base stop offering a quick filter. Its switch is forgotten in that view of every
 	 * place that shows the base, shown right now or not, so that it is not on again when the view
-	 * offers the quick filter once more. Every view of the base is handed out anew right then, and
-	 * the other views go on as they were.
+	 * offers the quick filter once more. Once each place of the base has read the file anew its views
+	 * are handed out again, and the other views go on as they were.
 	 */
 	private async removeFromView({ baseFile, viewName }: Offering, caption: string): Promise<void> {
 		if (await removeQuickFilterFromView(this.toChange(baseFile), viewName, caption)) {
 			this.around.switches.removedFromView(baseFile.path, viewName, caption);
-			this.handOutViewsOf(baseFile);
 		}
 	}
 
@@ -295,11 +289,7 @@ export class Authoring {
 		return this.around.liveViews().some((live) => live.baseFile === baseFile && live.holdsUnsavedChange());
 	}
 
-	/**
-	 * Hands every live view of a base out again, once its file was written by an authoring action:
-	 * Bases tells of no change of view when a file changes under a view that stays as it is, so the
-	 * toggles and the list are drawn from here.
-	 */
+	/** Hands every live view of a base out again: its toggles, its list and what it says are drawn anew. */
 	private handOutViewsOf(baseFile: TFile): void {
 		for (const live of this.around.liveViews()) {
 			if (live.baseFile === baseFile) {

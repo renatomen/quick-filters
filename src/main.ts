@@ -1,10 +1,9 @@
-import { parseYaml, Plugin } from 'obsidian';
+import { Plugin } from 'obsidian';
 import { Authoring, type Offering } from './authoring/authoring';
-import { settle } from './authoring/change';
 import type { ViewState } from './bases/capability';
 import { ViewLocator, type ViewHandle } from './bases/locator';
 import type { QuickFilterDefinition } from './definitions/model';
-import { holdsView, readOffered } from './definitions/reader';
+import { readOffered } from './definitions/reader';
 import { placeKey, type Place } from './state/place-key';
 import { SwitchStore } from './state/switch-store';
 import { looksOf, type Look } from './ui/looks';
@@ -32,20 +31,18 @@ export default class QuickFiltersPlugin extends Plugin {
 		read: (): unknown => this.app.loadLocalStorage(SWITCHES_KEY),
 		write: (document) => this.app.saveLocalStorage(SWITCHES_KEY, document),
 	});
-	private readonly locator = new ViewLocator(this.app, (view) => void this.showToggles(view));
+	private readonly locator = new ViewLocator(this.app, (view) => this.showToggles(view));
 	/** What a user can do, from a view, that changes the file of its base. */
 	private readonly authoring = new Authoring({
 		app: this.app,
 		switches: this.switches,
 		liveViews: () => this.locator.liveViews(),
-		handOut: (view) => void this.showToggles(view),
+		handOut: (view) => this.showToggles(view),
 	});
 	/** What is said in passing, once for each reason for as long as the plugin runs. */
 	private readonly notices = new Notices();
 	/** The live views that show toggles. Kept by view handle only to find them again; no switch is kept here. */
 	private readonly drawn = new WeakMap<ViewHandle, Drawn>();
-	/** How many times each view has been handed out. A hand-out that is not the last one of its view draws nothing and drops nothing. */
-	private readonly handOuts = new WeakMap<ViewHandle, number>();
 
 	onload(): void {
 		this.addChild(this.locator);
@@ -67,40 +64,21 @@ export default class QuickFiltersPlugin extends Plugin {
 	}
 
 	/**
-	 * Shows, in the view, the control of the list of the quick filters the view offers, as the file
-	 * of its base has them, and a toggle for each one the view pins and for each one that narrows it,
+	 * Shows, in the view, the control of the list of the quick filters the view offers, as Bases holds
+	 * its base in memory at the place, and a toggle for each one the view pins and for each one that narrows it,
 	 * and narrows the view by the ones that are switched on in it, pinned or not. A click on a toggle, or a quick filter chosen from
 	 * the list, switches that quick filter on or off for that view in that place, wherever it is on screen.
 	 */
-	private async showToggles(view: ViewHandle): Promise<void> {
-		const handOut = (this.handOuts.get(view) ?? 0) + 1;
-		this.handOuts.set(view, handOut);
+	private showToggles(view: ViewHandle): void {
 		// A list that is open holds what a view offered before this.
 		closeList();
 		// What the place showed before may have been narrowed; the view it shows now is not, until its own switches are known.
 		this.drawn.delete(view);
 		view.narrowBy([]);
 		const { baseFile, place, viewName } = view;
-		const base: unknown = baseFile ? parseYaml(await this.app.vault.cachedRead(baseFile)) : null;
-		// The place may show something else by the time the file is read; the handle is handed out again for that.
-		if (view.baseFile !== baseFile || view.viewName !== viewName) {
-			return;
-		}
-		// The view may have been handed out again while the file was read, and the file may have been
-		// written since: what was read then may be older than what the later hand-out reads.
-		if (this.handOuts.get(view) !== handOut) {
-			return;
-		}
-		// Bases tells at once of a view renamed in it, and writes the change to the file about two seconds later:
-		// until then the file holds no view by that name. The view is drawn as the file has it now, and handed out
-		// again once Bases has written, unless it has been handed out since or is gone.
-		if (baseFile && !holdsView(base, viewName) && view.holdsUnsavedChange()) {
-			void settle(() => view.holdsUnsavedChange()).then((written) => {
-				if (written && this.handOuts.get(view) === handOut && this.locator.liveViews().includes(view)) {
-					void this.showToggles(view);
-				}
-			});
-		}
+		// What Bases holds in memory is what the place shows: a change made there, a view renamed say, is in it at
+		// once, while the file has it only once Bases has saved it, a moment later.
+		const base = view.baseInMemory();
 		const host = view.toggleHost();
 		if (!place || !host) {
 			return;

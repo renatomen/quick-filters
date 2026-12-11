@@ -1,4 +1,4 @@
-import type { BasesEntry as PublicBasesEntry, BasesView, QueryController, TFile } from 'obsidian';
+import type { BasesEntry as PublicBasesEntry, BasesView, BasesViewConfig, QueryController, TFile } from 'obsidian';
 import type { BasesView as BaseTabViewOfTypings } from '@obsidian-typings/obsidian-public-1.15.1';
 
 /**
@@ -64,8 +64,28 @@ export type BasesTabView = BaseTabViewOfTypings;
 /** One file a base lists, with everything an expression is evaluated against. */
 export type BasesEntry = PublicBasesEntry;
 
-/** The parsed base of a place. */
+/**
+ * The parsed base of a place, which Bases holds in memory and saves to the file a moment after each
+ * change made there. Its `unrecognizedData` holds the top-level keys Bases does not know, the
+ * section of quick filters among them, and is written back with the base.
+ */
 export type BasesQuery = NonNullable<BasesController['query']>;
+
+/**
+ * Each view of a parsed base, in the order of the base: an object of Obsidian's public
+ * `BasesViewConfig`, whose `get` gives a key of the view's entry Bases does not know. The package
+ * types them otherwise, as its `BasesSubView`.
+ */
+export type BasesViewEntries = Pick<BasesViewConfig, 'name' | 'get'>[];
+
+/**
+ * How Bases gives a place its parsed base: when the place is made, after each change made there
+ * (the same object), and when the file changes (a new one, only when its text differs). A property
+ * here, as `values` is, because the plugin puts a step of its own in its place.
+ */
+export interface TakesQuery {
+	setQuery: (query: BasesQuery | Error) => void;
+}
 
 /**
  * The class of a parsed base, reached as the constructor of a query. Its parser also reads criteria

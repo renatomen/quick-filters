@@ -1,8 +1,9 @@
 import type { Criteria, OfferedQuickFilter, QuickFilterDefinition } from './model';
 
 /**
- * The readers take what a base file holds once parsed. A base may be written by hand,
- * so nothing about its shape is taken for granted: what cannot be read is left out.
+ * The readers take what a base holds as plain data: parsed from its file, or as Bases holds it in
+ * memory. A base may be written by hand, so nothing about its shape is taken for granted: what
+ * cannot be read is left out.
  */
 
 /** The quick filters a base defines: its top-level `quickFilters` list, without the entries that have no caption or no criteria. */
@@ -48,11 +49,6 @@ export function readNotOffered(base: unknown, viewName: string): QuickFilterDefi
  */
 export function countViewsOffering(base: unknown, caption: string): number {
 	return listAt(base, 'views').filter((view) => listAt(view, 'quickFilters').some((choice) => mapOf(choice).caption === caption)).length;
-}
-
-/** Whether a base has a view by a name: an entry of its `views` list whose name it is. */
-export function holdsView(base: unknown, viewName: string): boolean {
-	return listAt(base, 'views').some((entry) => mapOf(entry).name === viewName);
 }
 
 /**

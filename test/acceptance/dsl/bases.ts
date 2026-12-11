@@ -361,6 +361,11 @@ export const bases = {
 				await storedView(base, newName);
 			},
 
+			/** Renames the view through Bases, and goes on at once: Bases saves the base with the new name a moment later. */
+			async renameToWithoutWaitingForBasesToSave(newName: string): Promise<void> {
+				await obsidian.renameView(base, view, newName);
+			},
+
 			/** Duplicates the view through Bases, and waits until Bases has saved the base with the copy. */
 			async duplicateAs(copyName: string): Promise<void> {
 				await obsidian.duplicateView(base, view, copyName);

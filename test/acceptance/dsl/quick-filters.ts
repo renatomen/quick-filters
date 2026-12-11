@@ -10,6 +10,15 @@ import { steadily } from './steadily';
  */
 const QUESTION_WINDOW_MS = 500;
 
+/**
+ * How soon a view is to show what it offers after a change made in Bases, without waiting for
+ * Bases to save the base, which it does about two seconds after the change.
+ */
+const AT_ONCE_MS = 1000;
+
+/** How long after a change made in Bases the base may still be saved by Bases: the same window as for its file. */
+const SAVE_WINDOW_MS = 4000;
+
 /** The least width and height of something to be pressed with a finger, in pixels. */
 const TOUCH_TARGET_PX = 44;
 
@@ -888,6 +897,22 @@ export const quickFilters = {
 					assert.equal(control.number, null, `${of} shows a number though no quick filter is on`);
 					assert.equal(control.name, 'Quick filters', `${of} says more than what it is though no quick filter is on`);
 				});
+			},
+
+			/**
+			 * The view shows a toggle for each of the quick filters, in this order, and for no other, at once,
+			 * and goes on showing them all the while Bases may still save the base.
+			 */
+			async shouldShowTogglesWithoutAGapFor(...captions: string[]): Promise<void> {
+				const check = async (): Promise<void> => {
+					assert.deepEqual(
+						await obsidian.togglesShownIn(base, view),
+						captions,
+						`The view "${view}" of the base "${base}" does not show the expected toggles`,
+					);
+				};
+				await eventually(check, AT_ONCE_MS);
+				await steadily(check, SAVE_WINDOW_MS);
 			},
 
 			/** The view shows a toggle for each of the quick filters, in this order, and for no other. */

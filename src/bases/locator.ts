@@ -1,6 +1,7 @@
 import { Component, type App, type EventRef, type TFile } from 'obsidian';
 import type { Criteria } from '../definitions/model';
 import type { Place } from '../state/place-key';
+import { readBaseInMemory, stopWatchingBaseInMemory, watchBaseInMemory } from './base-in-memory';
 import type { ViewState } from './capability';
 import { canEvaluate, readCriteria, whyInvalid } from './evaluator';
 import type { BasesController, BasesEntry, BasesTabView } from './internals';
@@ -15,6 +16,13 @@ export interface ViewHandle {
 	readonly baseFile: TFile | null;
 	/** The name of the view on screen; empty while the place shows no view. */
 	readonly viewName: string;
+	/**
+	 * What quick filters read of the base the place shows, as Bases holds it in memory there: the
+	 * plain data a base file holds, cut to the section of quick filters and, for each view, its name
+	 * and its choices. Bases saves the file from it a moment after each change made in the place, and
+	 * reads it anew from the file when the file changes. Null while the place shows no base.
+	 */
+	baseInMemory(): unknown;
 	/** Where the view shows its quick filters; null when the place cannot show them. */
 	toggleHost(): ToggleHost | null;
 	/**
@@ -49,7 +57,8 @@ export interface ViewHandle {
 
 /**
  * Finds the bases shown in tabs of their own and embedded in notes, and hands out one view handle
- * for each: when the base is found, and again each time its place shows another view, another base, or none.
+ * for each: when the base is found, again each time its place shows another view, another base, or
+ * none, and again each time what quick filters read of the base it holds in memory changes.
  */
 export class ViewLocator extends Component {
 	/**
@@ -101,6 +110,7 @@ export class ViewLocator extends Component {
 			if (subscription) {
 				controller.events.offref(subscription);
 				this.found.delete(controller);
+				stopWatchingBaseInMemory(controller);
 				removeToggleHost(controller);
 				release(controller);
 			}
@@ -140,6 +150,7 @@ export class ViewLocator extends Component {
 				get viewName() {
 					return controller.viewName;
 				},
+				baseInMemory: () => readBaseInMemory(controller.query),
 				toggleHost: () => {
 					const host = toggleHostOf(controller);
 					// A row the host moves to is watched as the toolbar was, for a place that starts or stops hiding it.
@@ -188,6 +199,11 @@ export class ViewLocator extends Component {
 				view,
 				subscription: controller.events.on('view-changed', () => this.onView(view)),
 				hidden: hidesHost(controller),
+			});
+			watchBaseInMemory(controller, () => {
+				if (this.found.get(controller)?.view === view) {
+					this.onView(view);
+				}
 			});
 			this.onView(view);
 		}

@@ -281,6 +281,24 @@ describe('The quick filters a view chooses to offer', () => {
 		});
 	});
 
+	it('should offer a quick filter added to the file of its base by hand in a view that stays open', async () => {
+		await notes.create('Alpha', { tags: ['project'], priority: 'high' });
+		await notes.create('Beta', { priority: 'low' });
+		const pinning = (...captions: string[]) => ({
+			quickFilters: [project, high],
+			views: [{ name: 'Everything', offers: captions.map((caption) => ({ caption, pinned: true })) }],
+		});
+		await bases.create('Added by hand', { ...pinning('Project'), quickFilters: [project] });
+		await quickFilters.inView('Added by hand', 'Everything').shouldShowTogglesFor('Project');
+
+		// As someone who edits the file of the base by hand does, or a device that syncs it, with the view open and laid out as it was.
+		await bases.base('Added by hand').writeFile(pinning('Project', 'High'));
+
+		await quickFilters.inView('Added by hand', 'Everything').shouldShowTogglesFor('Project', 'High');
+		await quickFilters.inView('Added by hand', 'Everything').switchOn('High');
+		await bases.view('Added by hand', 'Everything').shouldShow('Alpha');
+	});
+
 	describe('in the list of the view', () => {
 		// "High" is offered without a toggle, among many others.
 		const offeringMany = {
@@ -708,6 +726,21 @@ describe('The quick filters a view chooses to offer', () => {
 			await quickFilters.inView('View renamed', 'All notes').shouldShowTogglesFor('Project');
 			await quickFilters.inView('View renamed', 'All notes').switchOn('Project');
 			await bases.view('View renamed', 'All notes').shouldShow('Alpha');
+		});
+
+		// Bases holds the base in memory and saves it to its file about two seconds after the change.
+		it('should offer its quick filters under its new name at once, with no gap, in a view renamed through Bases', async () => {
+			await notes.createTagged('Alpha', 'project');
+			await notes.create('Beta');
+			await bases.create('Renamed at once', offeringProject);
+			await quickFilters.inView('Renamed at once', 'Everything').shouldShowTogglesFor('Project');
+
+			await bases.view('Renamed at once', 'Everything').renameToWithoutWaitingForBasesToSave('All notes');
+
+			await quickFilters.inView('Renamed at once', 'All notes').shouldShowTogglesWithoutAGapFor('Project');
+			await bases.view('Renamed at once', 'All notes').shouldOffer({ caption: 'Project', pinned: true });
+			await quickFilters.inView('Renamed at once', 'All notes').switchOn('Project');
+			await bases.view('Renamed at once', 'All notes').shouldShow('Alpha');
 		});
 	});
 });
