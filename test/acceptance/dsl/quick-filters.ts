@@ -10,6 +10,9 @@ import { steadily } from './steadily';
  */
 const QUESTION_WINDOW_MS = 500;
 
+/** The least width and height of something to be pressed with a finger, in pixels. */
+const TOUCH_TARGET_PX = 44;
+
 /** The open list of quick filters says this, and nothing else, of each of the quick filters. */
 async function shouldBeListedAs(expected: ToggleDrawing, inWords: string, captions: string[]): Promise<void> {
 	await eventually(async () => {
@@ -629,6 +632,11 @@ export const quickFilters = {
 				await obsidian.switchOffQuickFilter(base, view, caption);
 			},
 
+			/** Switches the quick filter on, or off when it is on, with a tap of a finger on its toggle, as on a touch screen. */
+			async tap(caption: string): Promise<void> {
+				await obsidian.tapQuickFilterToggle(base, view, caption);
+			},
+
 			/**
 			 * Switches the quick filter on or off with the keyboard alone, as a user who uses no pointer
 			 * does: goes to its toggle in the view key by key, and presses the key that switches it.
@@ -807,6 +815,20 @@ export const quickFilters = {
 					assert.ok(
 						await obsidian.quickFilterToggleInSight(base, view, caption),
 						`The toggle of the quick filter "${caption}" is not in sight in the view "${view}" of the base "${base}"`,
+					);
+				});
+			},
+
+			/**
+			 * The toggle of the quick filter is large enough to be pressed with a finger: at least 44 pixels
+			 * high and as wide, the least a target for touch should be.
+			 */
+			async shouldBeLargeEnoughToTouch(caption: string): Promise<void> {
+				await eventually(async () => {
+					const { width, height } = await obsidian.quickFilterToggleSize(base, view, caption);
+					assert.ok(
+						width >= TOUCH_TARGET_PX && height >= TOUCH_TARGET_PX,
+						`The toggle of the quick filter "${caption}" in the view "${view}" of the base "${base}" is ${Math.round(width)} by ${Math.round(height)} pixels, smaller than ${TOUCH_TARGET_PX} by ${TOUCH_TARGET_PX}`,
 					);
 				});
 			},

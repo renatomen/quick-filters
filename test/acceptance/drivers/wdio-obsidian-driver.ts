@@ -610,11 +610,11 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		const drawnBefore = await browser.execute(
 			(position, selector) => {
 				const memory = window as unknown as PageMemory;
-				memory.listControlBefore = memory.basesFound?.[position]?.viewHeaderEl?.querySelector(selector) ?? null;
+				memory.listControlBefore = memory.basesFound?.[position]?.viewHeaderEl.parentElement?.querySelector(selector) ?? null;
 				return memory.listControlBefore !== null;
 			},
 			found,
-			LIST_CONTROL_IN_TOOLBAR,
+			LIST_CONTROL_OF_PLACE,
 		);
 		await control.click();
 		await click(rowOfView(view), `${where} has no view "${view}" to change to.`);
@@ -625,11 +625,11 @@ export class WdioObsidianDriver implements ObsidianDriver {
 					browser.execute(
 						(position, selector) => {
 							const memory = window as unknown as PageMemory;
-							const now = memory.basesFound?.[position]?.viewHeaderEl?.querySelector(selector) ?? null;
+							const now = memory.basesFound?.[position]?.viewHeaderEl.parentElement?.querySelector(selector) ?? null;
 							return now !== null && now !== memory.listControlBefore;
 						},
 						found,
-						LIST_CONTROL_IN_TOOLBAR,
+						LIST_CONTROL_OF_PLACE,
 					),
 				{ timeout: CONTROL_TIMEOUT_MS, timeoutMsg: `${where} did not draw its quick filters for the view "${view}" it changed to.` },
 			);
@@ -1279,7 +1279,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 
 	async openActionsOfViewAt(place: Place): Promise<void> {
 		await clickOnceClickable(
-			() => this.controlInHeaderAt(place, undefined, '.bases-toolbar button.quick-filters-actions-button'),
+			() => this.controlInHeaderAt(place, undefined, 'button.quick-filters-actions-button'),
 			`${describePlace(place)} shows no button that opens the actions of quick filters.`,
 		);
 		await browser.waitUntil(() => atRest(ACTIONS_MENU), {
@@ -1619,6 +1619,34 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		await this.clickToggle(base, view, caption);
 	}
 
+	async tapQuickFilterToggle(base: string, view: string, caption: string): Promise<void> {
+		await this.showView(base, view);
+		await clickOnceClickable(
+			async () => {
+				const control = await browser.$(toggleOf(caption)).getElement();
+				return control.elementId ? control : null;
+			},
+			`The view "${view}" of the base "${base}" shows no toggle for the quick filter "${caption}".`,
+			tap,
+		);
+	}
+
+	async quickFilterToggleSize(base: string, view: string, caption: string): Promise<{ width: number; height: number }> {
+		await this.showView(base, view);
+		const size = await browser.execute((xpath) => {
+			const toggle = document.evaluate(xpath, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE).singleNodeValue as Element | null;
+			if (toggle === null) {
+				return null;
+			}
+			const { width, height } = toggle.getBoundingClientRect();
+			return { width, height };
+		}, toggleOf(caption));
+		if (size === null) {
+			throw new Error(`The view "${view}" of the base "${base}" shows no toggle for the quick filter "${caption}".`);
+		}
+		return size;
+	}
+
 	async clickQuickFilterToggleAt(place: Place, caption: string, which?: number): Promise<void> {
 		await clickOnceClickable(
 			() => this.controlInHeaderAt(place, which, 'button.quick-filters-toggle', caption),
@@ -1636,7 +1664,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		const found = await this.onScreenAt(place, which);
 		const control = await browser.execute(
 			(position, wanted, name) => {
-				const header = (window as unknown as PageMemory).basesFound?.[position]?.viewHeaderEl;
+				const header = (window as unknown as PageMemory).basesFound?.[position]?.viewHeaderEl.parentElement;
 				const controls = Array.from(header?.querySelectorAll<HTMLElement>(wanted) ?? []);
 				return controls.find((candidate) => name === null || candidate.textContent.trim() === name) ?? null;
 			},
@@ -1651,7 +1679,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		const found = await this.onScreenAt(place);
 		// In one step, so a redraw cannot be caught half way.
 		return browser.execute((position) => {
-			const header = (window as unknown as PageMemory).basesFound?.[position]?.viewHeaderEl;
+			const header = (window as unknown as PageMemory).basesFound?.[position]?.viewHeaderEl.parentElement;
 			return Array.from(header?.querySelectorAll('button.quick-filters-toggle') ?? []).map((toggle) => toggle.textContent.trim());
 		}, found);
 	}
@@ -1673,7 +1701,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		const pressed = await browser.execute(
 			(positions, wanted) =>
 				positions.map((position) => {
-					const header = (window as unknown as PageMemory).basesFound?.[position]?.viewHeaderEl;
+					const header = (window as unknown as PageMemory).basesFound?.[position]?.viewHeaderEl.parentElement;
 					const toggle = Array.from(header?.querySelectorAll('button.quick-filters-toggle') ?? []).find((candidate) => candidate.textContent.trim() === wanted);
 					return toggle ? toggle.getAttribute('aria-pressed') === 'true' : null;
 				}),
@@ -1945,7 +1973,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		// In one step, so a redraw cannot be caught half way.
 		return browser.execute(
 			(selector) => Array.from(document.querySelectorAll(selector)).map((toggle) => toggle.textContent.trim()),
-			`${ACTIVE_TAB} .bases-header button.quick-filters-toggle`,
+			`${ACTIVE_TAB} button.quick-filters-toggle`,
 		);
 	}
 
@@ -2099,7 +2127,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 				if (behind.length !== 1 || !tab) {
 					return `is open in ${behind.length} tabs that are behind another tab, not in one`;
 				}
-				const toggle = Array.from(tab.view.containerEl.querySelectorAll('.bases-header button.quick-filters-toggle')).find(
+				const toggle = Array.from(tab.view.containerEl.querySelectorAll('button.quick-filters-toggle')).find(
 					(button) => button.textContent.trim() === shownCaption,
 				);
 				if (!toggle) {
@@ -2132,7 +2160,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 						const showsView = Array.from(pane.querySelectorAll<HTMLElement>('.bases-view')).some(
 							(el) => el.dataset.viewName === viewName,
 						);
-						const toggle = Array.from(pane.querySelectorAll('.bases-header button.quick-filters-toggle')).find(
+						const toggle = Array.from(pane.querySelectorAll('button.quick-filters-toggle')).find(
 							(button) => button.textContent.trim() === shownCaption,
 						);
 						return showsView && toggle ? toggle.getAttribute('aria-pressed') === 'true' : null;
@@ -2561,11 +2589,14 @@ const UNAVAILABLE_WORDS = '.quick-filters-unavailable';
 /** The tab that is in front in the main area. */
 const ACTIVE_TAB = '.workspace-leaf.mod-active';
 
-/** The control that opens the list of quick filters of a base, in the toolbar of the base: a button of the plugin. */
-const LIST_CONTROL_IN_TOOLBAR = '.bases-toolbar button.quick-filters-list-control';
+/**
+ * The control that opens the list of quick filters of a place: a button of the plugin, in the toolbar of the place
+ * or in the row of its own the plugin puts right under the header of the place. Looked for in what holds both.
+ */
+const LIST_CONTROL_OF_PLACE = 'button.quick-filters-list-control';
 
 /** The control that opens the list of quick filters of the base in front. */
-const LIST_CONTROL = `${ACTIVE_TAB} .bases-header ${LIST_CONTROL_IN_TOOLBAR}`;
+const LIST_CONTROL = `${ACTIVE_TAB} ${LIST_CONTROL_OF_PLACE}`;
 
 /** The list of quick filters, open over the window: one of Obsidian's own lists to choose from, which the plugin marks as its own. */
 const QUICK_FILTER_LIST = '.prompt.quick-filters-list';
@@ -2573,8 +2604,8 @@ const QUICK_FILTER_LIST = '.prompt.quick-filters-list';
 /** The box of the open list of quick filters that what is searched for is typed in. */
 const QUICK_FILTER_LIST_SEARCH = `${QUICK_FILTER_LIST} .prompt-input`;
 
-/** The button that opens the actions of quick filters of the base in front: a button of the plugin in the toolbar of the base. */
-const ACTIONS_BUTTON = `${ACTIVE_TAB} .bases-header .bases-toolbar button.quick-filters-actions-button`;
+/** The button that opens the actions of quick filters of the base in front: a button of the plugin, beside the control of the list. */
+const ACTIONS_BUTTON = `${ACTIVE_TAB} button.quick-filters-actions-button`;
 
 /** The menu Obsidian has open over the window. */
 const ACTIONS_MENU = 'body > .menu';
@@ -2694,8 +2725,13 @@ async function click(selector: string, problem: string): Promise<void> {
  * a control drawn anew meanwhile, as the toggles of a view are each time the view is handed out, is
  * another element, and the one found before has gone from the page. Waits as long as a control of Bases
  * may take to appear. When the control is there to the end and cannot be clicked, the problem says why.
+ * It is pressed with a click unless `press` says how else, such as with a tap.
  */
-async function clickOnceClickable(find: () => Promise<WebdriverIO.Element | null>, problem: string): Promise<void> {
+async function clickOnceClickable(
+	find: () => Promise<WebdriverIO.Element | null>,
+	problem: string,
+	press: (control: WebdriverIO.Element) => Promise<unknown> = (control) => control.click(),
+): Promise<void> {
 	const seen: { problem: string; hindrance: string | null; unexpected: Error | null } = { problem, hindrance: null, unexpected: null };
 	const clicked = await browser
 		.waitUntil(
@@ -2718,7 +2754,7 @@ async function clickOnceClickable(find: () => Promise<WebdriverIO.Element | null
 					if (seen.hindrance !== null) {
 						return false;
 					}
-					await control.click();
+					await press(control);
 					return true;
 				} catch (failure) {
 					// Gone from the page or covered between the look and the click: looked for again. Anything else is not waited out.
@@ -2743,6 +2779,11 @@ async function clickOnceClickable(find: () => Promise<WebdriverIO.Element | null
 	if (!clicked) {
 		throw new Error(seen.hindrance === null ? seen.problem : `${seen.problem} (A control was found for it, but ${seen.hindrance}.)`);
 	}
+}
+
+/** Presses an element with a finger, as on a touch screen: a touch put down on its middle and lifted again. */
+async function tap(control: WebdriverIO.Element): Promise<void> {
+	await browser.action('pointer', { parameters: { pointerType: 'touch' } }).move({ origin: control }).down().up().perform();
 }
 
 /**
@@ -2909,7 +2950,7 @@ function toggleOf(caption: string): string {
 		throw new Error(`The driver cannot look up a quick filter whose caption holds a double quote: ${caption}`);
 	}
 	return (
-		'//div[contains(@class,"workspace-leaf") and contains(@class,"mod-active")]//div[contains(@class,"bases-header")]' +
+		'//div[contains(@class,"workspace-leaf") and contains(@class,"mod-active")]' +
 		`//button[contains(@class,"quick-filters-toggle")][normalize-space()="${caption}"]`
 	);
 }

@@ -91,6 +91,28 @@
 	align-items: center;
 }
 
+/* The row of its own, right under the header of a view, that holds its controls and toggles where the toolbar does not. */
+.quick-filters-row {
+	display: flex;
+	align-items: center;
+	gap: var(--size-2-2);
+	padding: var(--size-2-2) var(--size-4-2);
+	border-bottom: var(--border-width) solid var(--background-modifier-border);
+}
+
+/* A row left empty while the view hides it takes no room. */
+.quick-filters-row:empty {
+	padding: 0;
+	border-bottom: none;
+}
+
+/* On a phone what is pressed in the row is large enough for a finger: 44 pixels each way at least. */
+.is-phone .quick-filters-row .quick-filters-toggle,
+.is-phone .quick-filters-row .quick-filters-controls button {
+	min-width: 44px;
+	min-height: 44px;
+}
+
 /* What a row of the list says of its quick filter, in words beside the caption: on, off, applying or unavailable. */
 .quick-filters-row-state {
 	color: var(--text-muted);

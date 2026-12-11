@@ -544,6 +544,9 @@ export interface ObsidianDriver {
 	/** Switches a quick filter that is on in a view of a base off again, with the toggle the view shows for it. */
 	switchOffQuickFilter(base: string, view: string, caption: string): Promise<void>;
 
+	/** Switches a quick filter on, or off when it is on, in a view of a base, with a tap of a finger on the toggle the view shows for it. */
+	tapQuickFilterToggle(base: string, view: string, caption: string): Promise<void>;
+
 	/**
 	 * Switches a quick filter on, or off when it is on, in the base on screen at a place, with the toggle it
 	 * shows there for it. Where the place is on screen more than once, as a base embedded twice in one note,
@@ -662,6 +665,9 @@ export interface ObsidianDriver {
 	 * whole within the window and with nothing drawn over it. Nothing is scrolled to find out.
 	 */
 	quickFilterToggleInSight(base: string, view: string, caption: string): Promise<boolean>;
+
+	/** How wide and how high, in pixels, the toggle a view of a base shows for a quick filter can be pressed. */
+	quickFilterToggleSize(base: string, view: string, caption: string): Promise<{ width: number; height: number }>;
 
 	/** The captions of the quick filters a view of a base shows a toggle for, in the order shown. */
 	togglesShownIn(base: string, view: string): Promise<string[]>;
