@@ -20,6 +20,7 @@ import type {
 	QuickFilterDefinition,
 	StoredBase,
 	ToggleDrawing,
+	ViewLayout,
 	ViewSignals,
 } from './obsidian-driver';
 
@@ -163,6 +164,31 @@ type BasesEntry = object;
 const LAYOUT_ICON: Record<Layout, string> = {
 	table: 'lucide-table',
 	cards: 'lucide-layout-grid',
+};
+
+/**
+ * The view type a base file names for each layout. The one of another plugin is the type of the plugin
+ * the acceptance tests install beside this one (`test/acceptance/vault/.obsidian/plugins/roll-view`).
+ */
+const VIEW_TYPE: Record<ViewLayout, string> = {
+	table: 'table',
+	cards: 'cards',
+	list: 'list',
+	'of another plugin': 'roll',
+};
+
+/**
+ * Where a view of each type draws the files it shows, by the type its element carries in
+ * `data-view-type`: each `entry` is one file, whose name is in `name` inside it (the entry itself when
+ * there is none), as the path a link goes to or as the name shown. Bases shows a note's name without
+ * its `.md`. Relies on undocumented Bases markup, and on the markup of the plugin behind `VIEW_TYPE`.
+ */
+const FILES_DRAWN: Record<string, { entry: string; name: string | null; as: 'link' | 'shown name' }> = {
+	table: { entry: '.bases-tbody .bases-tr', name: '[data-property="file.name"] .internal-link', as: 'link' },
+	// A card of Bases' own, out of sight, measures the cards; it names no property.
+	cards: { entry: '.bases-cards-item', name: '[data-property="file.name"] .bases-cards-line', as: 'shown name' },
+	list: { entry: '.bases-list-item', name: '.internal-link', as: 'link' },
+	roll: { entry: '.roll-view-entry', name: null, as: 'shown name' },
 };
 
 /** The menu the Views button of a base opens, and the settings page of one view inside it. */
@@ -788,9 +814,9 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		await this.openBase(base);
 
 		// Read what is on screen, in one step so a redraw cannot be caught half way.
-		// Relies on undocumented Bases markup: the view element carries its name, and each
-		// row of the table links to its file from the file name cell.
-		const shown = await browser.executeObsidian(({ app, obsidian }, viewName) => {
+		// Relies on undocumented Bases markup: the view element carries its name and its type, and
+		// each type draws its files as `FILES_DRAWN` says.
+		const shown = await browser.executeObsidian(({ app, obsidian }, viewName, drawn) => {
 			const tab = app.workspace.getActiveViewOfType(obsidian.ItemView);
 			const viewEls = Array.from(tab?.containerEl.querySelectorAll<HTMLElement>('.bases-view') ?? []);
 			const viewEl = viewEls.find((el) => el.dataset.viewName === viewName);
@@ -806,15 +832,25 @@ export class WdioObsidianDriver implements ObsidianDriver {
 					].join(', '),
 				};
 			}
+			const type = viewEl.dataset.viewType ?? '';
+			const how = drawn[type];
+			if (!how) {
+				return { unread: type };
+			}
 			return {
-				files: Array.from(viewEl.querySelectorAll('.bases-tbody .bases-tr')).map(
-					(row) => row.querySelector('[data-property="file.name"] .internal-link')?.getAttribute('data-href') ?? '',
-				),
+				files: Array.from(viewEl.querySelectorAll(how.entry)).map((entry) => {
+					const nameEl = how.name === null ? entry : entry.querySelector(how.name);
+					const name = (how.as === 'link' ? nameEl?.getAttribute('data-href') : nameEl?.textContent?.trim()) ?? '';
+					return how.as === 'shown name' && name !== '' && !name.includes('.') ? `${name}.md` : name;
+				}),
 			};
-		}, view);
+		}, view, FILES_DRAWN);
 
 		if ('instead' in shown) {
 			throw new Error(`The view "${view}" of the base "${base}" is not on screen: ${shown.instead}.`);
+		}
+		if ('unread' in shown) {
+			throw new Error(`The view "${view}" of the base "${base}" is of the type "${shown.unread}", whose notes the driver cannot read.`);
 		}
 		return noteNames(shown.files);
 	}
@@ -822,7 +858,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 	async notesShownInEachPaneOf(base: string, view: string): Promise<string[][]> {
 		// All panes are read in one step, so that they are compared as they are at one moment.
 		const shownFiles = await browser.executeObsidian(
-			({ app, obsidian }, path, viewName) =>
+			({ app, obsidian }, path, viewName, drawn) =>
 				app.workspace
 					.getLeavesOfType('bases')
 					.filter((leaf) => leaf.view instanceof obsidian.FileView && leaf.view.file?.path === path)
@@ -830,18 +866,22 @@ export class WdioObsidianDriver implements ObsidianDriver {
 						const viewEl = Array.from(leaf.view.containerEl.querySelectorAll<HTMLElement>('.bases-view')).find(
 							(el) => el.dataset.viewName === viewName,
 						);
-						return viewEl
-							? Array.from(viewEl.querySelectorAll('.bases-tbody .bases-tr')).map(
-									(row) => row.querySelector('[data-property="file.name"] .internal-link')?.getAttribute('data-href') ?? '',
-								)
+						const how = drawn[viewEl?.dataset.viewType ?? ''];
+						return viewEl && how
+							? Array.from(viewEl.querySelectorAll(how.entry)).map((entry) => {
+									const nameEl = how.name === null ? entry : entry.querySelector(how.name);
+									const name = (how.as === 'link' ? nameEl?.getAttribute('data-href') : nameEl?.textContent?.trim()) ?? '';
+									return how.as === 'shown name' && name !== '' && !name.includes('.') ? `${name}.md` : name;
+								})
 							: null;
 					}),
 			basePath(base),
 			view,
+			FILES_DRAWN,
 		);
 		return shownFiles.map((files) => {
 			if (files === null) {
-				throw new Error(`The view "${view}" is not on screen in every pane the base "${base}" is open in.`);
+				throw new Error(`The view "${view}" is not on screen, in a type whose notes the driver can read, in every pane the base "${base}" is open in.`);
 			}
 			return noteNames(files);
 		});
@@ -1646,8 +1686,8 @@ export class WdioObsidianDriver implements ObsidianDriver {
 
 	/** The notes the base whose controller is at a position in the page's memory shows, read as `notesShownAt` reads them. */
 	private async notesShownBy(place: Place, found: number): Promise<{ view: string; notes: string[] }> {
-		// Read what is on screen, in one step so a redraw cannot be caught half way: each row of the table links to its file from the file name cell.
-		const shown = await browser.execute((position) => {
+		// Read what is on screen, in one step so a redraw cannot be caught half way: each type of view draws its files as `FILES_DRAWN` says.
+		const shown = await browser.execute((position, drawn) => {
 			const controller = (window as unknown as PageMemory).basesFound?.[position];
 			const viewEl = controller?.viewContainerEl;
 			if (!viewEl) {
@@ -1664,18 +1704,28 @@ export class WdioObsidianDriver implements ObsidianDriver {
 					return 'not wholly in sight';
 				}
 			}
+			const type = viewEl.dataset.viewType ?? '';
+			const how = drawn[type];
+			if (!how) {
+				return { unread: type };
+			}
 			return {
 				view: viewEl.dataset.viewName ?? '',
-				files: Array.from(viewEl.querySelectorAll('.bases-tbody .bases-tr')).map(
-					(row) => row.querySelector('[data-property="file.name"] .internal-link')?.getAttribute('data-href') ?? '',
-				),
+				files: Array.from(viewEl.querySelectorAll(how.entry)).map((entry) => {
+					const nameEl = how.name === null ? entry : entry.querySelector(how.name);
+					const name = (how.as === 'link' ? nameEl?.getAttribute('data-href') : nameEl?.textContent?.trim()) ?? '';
+					return how.as === 'shown name' && name !== '' && !name.includes('.') ? `${name}.md` : name;
+				}),
 			};
-		}, found);
+		}, found, FILES_DRAWN);
 		if (shown === null) {
 			throw new Error(`${describePlace(place)} is no longer there.`);
 		}
 		if (shown === 'not wholly in sight') {
 			throw new Error(`${describePlace(place)} was not wholly in sight; it is scrolled into sight now.`);
+		}
+		if ('unread' in shown) {
+			throw new Error(`${describePlace(place)} shows a view of the type "${shown.unread}", whose notes the driver cannot read.`);
 		}
 		return { view: shown.view, notes: noteNames(shown.files) };
 	}
@@ -2919,7 +2969,7 @@ function baseFileOf(base: BaseDescription): BaseFile {
 		...(base.formulas ? { formulas: base.formulas } : {}),
 		...(base.filter ? { filters: { and: [base.filter] } } : {}),
 		views: base.views.map(({ name, layout, filter, offers, countsNotes, groupedBy, limit }) => ({
-			type: layout ?? 'table',
+			type: VIEW_TYPE[layout ?? 'table'],
 			name,
 			...(filter ? { filters: typeof filter === 'string' ? { and: [filter] } : filter } : {}),
 			...(limit ? { limit } : {}),

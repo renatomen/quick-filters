@@ -82,6 +82,12 @@ export type QuickFilterAction = 'edit' | 'rename' | 'delete' | 'remove' | 'pin' 
 /** How a view lays out its notes. */
 export type Layout = 'table' | 'cards';
 
+/**
+ * How a view of a new base lays out its notes: one of Bases' own layouts, or the layout of a view type
+ * another plugin adds to Bases.
+ */
+export type ViewLayout = Layout | 'list' | 'of another plugin';
+
 /** What the file of a base is to hold. */
 export interface BaseDescription {
 	/** Its views, in order. Each starts as a table. */
@@ -97,7 +103,7 @@ export interface BaseDescription {
 export interface ViewDescription {
 	name: string;
 	/** How the view lays out its notes; as a table when nothing is said. */
-	layout?: Layout;
+	layout?: ViewLayout;
 	/**
 	 * The view's own filter; without one the view lists every file in the vault. One expression is
 	 * stored the way Bases stores a filter of one condition, a group as it is given.

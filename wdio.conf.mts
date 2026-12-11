@@ -12,6 +12,10 @@ if (process.env.CI) {
 	console.log('obsidian-cache-key:', JSON.stringify(obsidianVersions));
 }
 
+// Installed beside this plugin: a plugin of the tests' own that adds a view type to Bases, as a community
+// plugin does, so that the quick filters can be tried on a view drawn by another plugin.
+const otherViewTypePlugin = 'test/acceptance/vault/.obsidian/plugins/roll-view';
+
 // Specifications in this folder run at phone size under emulated mobile, and nowhere else.
 const phoneSpecs = './test/acceptance/specs/phone/**/*.spec.ts';
 // The size of a phone. Obsidian shows its tablet interface from 600 pixels up.
@@ -25,7 +29,7 @@ export const config: WebdriverIO.Config = {
 	// Each release runs twice: as the desktop app with every specification but the phone ones, and
 	// with its mobile interface at phone size with the phone ones only.
 	capabilities: obsidianVersions.flatMap<WebdriverIO.Capabilities>(([appVersion, installerVersion]) => {
-		const obsidianOptions = { appVersion, installerVersion, plugins: ['.'], vault: 'test/acceptance/vault' };
+		const obsidianOptions = { appVersion, installerVersion, plugins: ['.', otherViewTypePlugin], vault: 'test/acceptance/vault' };
 		return [
 			{
 				browserName: 'obsidian',

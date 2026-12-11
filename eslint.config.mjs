@@ -21,7 +21,7 @@ export default defineConfig(
 			},
 			parserOptions: {
 				projectService: {
-					allowDefaultProject: ['eslint.config.mjs', 'manifest.json', 'wdio.conf.mts', 'vitest.config.ts'],
+					allowDefaultProject: ['eslint.config.mjs', 'manifest.json', 'wdio.conf.mts', 'vitest.config.ts', 'test/acceptance/vault/.obsidian/plugins/roll-view/main.js'],
 				},
 				tsconfigRootDir: import.meta.dirname,
 				extraFileExtensions: ['.json'],

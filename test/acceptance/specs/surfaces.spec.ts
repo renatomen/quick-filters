@@ -193,5 +193,29 @@ describe('A base embedded in a note', () => {
 	});
 });
 
+describe('A view of a type another plugin adds to Bases', () => {
+	beforeEach(async () => {
+		await vault.empty();
+		await devices.rememberNoSwitches();
+	});
+
+	const project = { caption: 'Project', criteria: 'file.hasTag("project")' };
+
+	// AE22. The other plugin draws the view its own way; Bases gives it its notes.
+	it('should show only the project notes in a view of a type another plugin adds, with "Project" switched on', async () => {
+		await notes.createTagged('Alpha', 'project');
+		await notes.create('Beta');
+		await bases.create('Rolled', {
+			quickFilters: [project],
+			views: [{ name: 'Everything', layout: 'of another plugin', offers: [{ caption: 'Project', pinned: true }] }],
+		});
+		await bases.view('Rolled', 'Everything').shouldShow('Alpha', 'Beta');
+
+		await quickFilters.inView('Rolled', 'Everything').switchOn('Project');
+
+		await bases.view('Rolled', 'Everything').shouldShow('Alpha');
+	});
+});
+
 /** Text that takes many screens, in paragraphs of a line each. */
 const manyScreensOfText = Array.from({ length: 300 }, (_, line) => `Line ${line + 1} of what the note says before the base.`).join('\n\n');

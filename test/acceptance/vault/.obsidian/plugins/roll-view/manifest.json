@@ -1,0 +1,9 @@
+{
+	"id": "roll-view",
+	"name": "Roll view (test fixture)",
+	"version": "1.0.0",
+	"minAppVersion": "1.10.0",
+	"description": "Adds a view type to Bases that lists the files of a view, one line each. A stand-in for another plugin in the acceptance tests of Bases Quick Filters.",
+	"author": "Bases Quick Filters",
+	"isDesktopOnly": false
+}
