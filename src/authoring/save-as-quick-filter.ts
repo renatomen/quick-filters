@@ -1,8 +1,8 @@
 import { Notice } from 'obsidian';
 import { filterOnOneLine, readViewFilter } from '../definitions/reader';
-import { captionTaken, savableOf, withFilterSaved, type Refusal } from '../definitions/writer';
+import { captionTaken, savableOf, withFilterSaved, type Refusal } from '../definitions/changes';
 import { askCaption, askWhether, askWhich } from '../ui/prompts';
-import { changeInMemory, readInMemory, WHY_NOT_CHANGED, type BaseToChange, type NotChangedInMemory } from './change';
+import { changeInMemory, readInMemory, WHY_NOT_CHANGED, type BaseToChange, type NotChanged } from './change';
 
 /** What the action is called, in the menu of a view and on the dialog that asks for the caption. */
 export const SAVE_FILTER = 'Save filter as quick filter';
@@ -19,15 +19,14 @@ const WHAT_TO_SAVE = 'Save which part of the filter?';
 /** What the dialog says of a caption with nothing in it. */
 export const NO_CAPTION = 'A quick filter needs a caption.';
 
-/** What is said when nothing was saved, for each reason the file of the base was left as it is. */
-const REFUSALS: Record<Refusal | NotChangedInMemory, string> = {
+/** What is said when nothing was saved, for each reason the base was left as it is. */
+const REFUSALS: Record<Refusal | NotChanged, string> = {
 	'no-caption': 'Nothing was saved: a quick filter needs a caption.',
 	'view-gone': 'Nothing was saved: the base no longer has this view.',
 	'no-filter': 'Nothing was saved: this view has no filter of its own.',
 	'filter-changed': 'Nothing was saved: the filter of this view has changed. Try again.',
 	'caption-taken': 'Nothing was saved: the base already has a quick filter with this caption.',
 	'not-a-list': 'Nothing was saved: the quick filters in the file of this base are not written as a list.',
-	unreadable: `Nothing was saved: ${WHY_NOT_CHANGED.unreadable}`,
 	'not-open': `Nothing was saved: ${WHY_NOT_CHANGED['not-open']}`,
 	'not-saved': `Nothing was saved: ${WHY_NOT_CHANGED['not-saved']}`,
 };
@@ -129,7 +128,7 @@ export async function saveFilterAsQuickFilter(target: BaseToChange, viewName: st
 	if (caption === null) {
 		return null;
 	}
-	// A quick filter is replaced only on a yes that names it. The writer refuses one it was not told to replace.
+	// A quick filter is replaced only on a yes that names it. The change refuses one it was not told to replace.
 	const taken = captionTaken(base, caption);
 	const replace =
 		taken !== undefined &&

@@ -1,5 +1,5 @@
 import { Notice } from 'obsidian';
-import { withCopyDiscarded, withCriteriaCopied } from '../definitions/writer';
+import { withCopyDiscarded, withCriteriaCopied } from '../definitions/changes';
 import { changeInMemory, WHY_NOT_CHANGED, type BaseToChange } from './change';
 import type { Edit } from './edits';
 

@@ -1,6 +1,6 @@
 import { Notice } from 'obsidian';
 import { countViewsOffering, readNotOffered } from '../definitions/reader';
-import { captionOfAnother, captionTaken, withChoiceAdded, withChoicePinned, withChoiceRemoved, withQuickFilterDeleted, withQuickFilterRenamed } from '../definitions/writer';
+import { captionOfAnother, captionTaken, withChoiceAdded, withChoicePinned, withChoiceRemoved, withQuickFilterDeleted, withQuickFilterRenamed } from '../definitions/changes';
 import { askCaption, askWhether, askWhich } from '../ui/prompts';
 import { changeInMemory, readInMemory, WHY_NOT_CHANGED, type BaseToChange } from './change';
 import { NO_CAPTION } from './save-as-quick-filter';
@@ -105,7 +105,7 @@ export interface RenamedTo {
  *
  * No caption, and the caption of another quick filter of the base, whatever its capitals, are
  * refused as they are typed, with why said under the box; its own caption with other capitals is
- * taken. The writer refuses them again in the file it writes.
+ * taken. The change refuses them again in the base as it is when it is made.
  *
  * Answers with the two captions; with nothing when the caption was not given, or the base could
  * not be changed so, which is said in a notice.

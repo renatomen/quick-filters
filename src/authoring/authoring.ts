@@ -5,7 +5,7 @@ import type { OfferedQuickFilter } from '../definitions/model';
 import type { SwitchStore } from '../state/switch-store';
 import type { Editing } from '../ui/editing';
 import type { ViewAction } from '../ui/menu';
-import { settle, type BaseToChange } from './change';
+import type { BaseToChange } from './change';
 import { discardCopy, EDIT, editByCopy } from './edit';
 import { Edits } from './edits';
 import { ADD_TO_VIEW, addQuickFilterToView, DELETE, deleteQuickFilter, PIN, pinQuickFilter, REMOVE_FROM_VIEW, removeQuickFilterFromView, RENAME, renameQuickFilter, UNPIN, whyNothingToAdd } from './manage';
@@ -16,15 +16,11 @@ export interface Surroundings {
 	app: App;
 	/** Which quick filters are switched on, on this device. */
 	switches: SwitchStore;
-	/** The views that are live right now. */
-	liveViews(): ViewHandle[];
-	/** Hands a view out again: its toggles, its list and what it says are drawn anew from what its place holds of its base. */
-	handOut(view: ViewHandle): void;
 	/** A base file, as Bases holds it in memory in every live place that shows it. */
 	baseInMemory(file: TFile): BaseInMemory;
 }
 
-/** Why the file of a base is not changed from an embed of it, where an action that would is offered all the same. */
+/** Why a base is not changed from an embed of it, where an action that would is offered all the same. */
 export const NOT_FROM_AN_EMBED = 'Open the base in a tab of its own to change its quick filters.';
 
 /** A view of a base as it was handed out: what the actions offered in it are about. */
@@ -37,12 +33,13 @@ export interface Offering {
 }
 
 /**
- * The authoring actions: what a user can do, from a view, that changes the file of its base. Each
- * action has the file written once, through the one writer, and then, in the same turn, keeps what
- * this device remembers in step. Every live place of the base then reads the file anew, a moment
- * later, and the locator hands its views out again from what it holds. An action does not hand them
- * out itself: right after the write a place still holds the base as it was, and a hand-out from it
- * would forget the switch of a quick filter the action has just saved or renamed.
+ * The authoring actions: what a user can do, from a view, that changes its base. Each action
+ * changes the base Bases holds in memory, in every live place that shows it, has Bases save it and
+ * reads the file back (KTD8); then, in the turn the base answers, it keeps what this device
+ * remembers in step. The locator holds back every hand-out of the views of those places meanwhile,
+ * and hands them out once after that turn, from the base with the change: so a hand-out never
+ * forgets the switch of a quick filter the action has just saved or renamed. An action does not
+ * hand views out itself.
  */
 export class Authoring {
 	/** The quick filters that are being edited, by base and view. Kept for as long as the plugin runs, and nowhere else. */
@@ -100,12 +97,11 @@ export class Authoring {
 	}
 
 	/**
-	 * The actions as they are offered in a view: each one withheld, with why, where the view cannot
-	 * tell whether Bases holds a change it has not written to the file yet. An action waits for such a
-	 * change to be written before it writes; one that wrote meanwhile would be written over by Bases.
+	 * The actions as they are offered in a view: each one withheld, with why, where the base is
+	 * embedded in a note. They are offered in a tab of the base's own only (U24.1).
 	 */
 	private fromHere({ view }: Offering, actions: ViewAction[]): ViewAction[] {
-		return view.tellsUnsavedChange ? actions : actions.map((action) => ({ ...action, withheld: () => Promise.resolve(NOT_FROM_AN_EMBED) }));
+		return view.inATabOfItsOwn ? actions : actions.map((action) => ({ ...action, withheld: () => Promise.resolve(NOT_FROM_AN_EMBED) }));
 	}
 
 	/** Why no quick filter can be edited in a view right now, in words; nothing when one can. */
@@ -124,8 +120,8 @@ export class Authoring {
 	 * done about it from where the view says so; nothing when none is being edited there.
 	 */
 	editingIn(offering: Offering): Editing | null {
-		// Where the actions are withheld, so is what ends an edit: both write the file of the base.
-		if (!offering.view.tellsUnsavedChange) {
+		// Where the actions are withheld, so is what ends an edit: both change the base.
+		if (!offering.view.inATabOfItsOwn) {
 			return null;
 		}
 		const edit = this.edits.of(offering.baseFile.path, offering.viewName);
@@ -269,18 +265,8 @@ export class Authoring {
 		}
 	}
 
-	/** The file of a base, as an action gets at it: read and written once Bases has written what it holds of the base. */
+	/** A base, as an action gets at it: through the base Bases holds in memory wherever it is shown. */
 	private toChange(file: TFile): BaseToChange {
-		return {
-			app: this.around.app,
-			file,
-			settled: () => settle(() => this.unsavedIn(file)),
-			inMemory: this.around.baseInMemory(file),
-		};
-	}
-
-	/** Whether Bases holds, in any live view of a base, a change of the base that it has not written to the file yet. */
-	private unsavedIn(baseFile: TFile): boolean {
-		return this.around.liveViews().some((live) => live.baseFile === baseFile && live.holdsUnsavedChange());
+		return { app: this.around.app, file, inMemory: this.around.baseInMemory(file) };
 	}
 }

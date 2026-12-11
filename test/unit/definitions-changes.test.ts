@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { captionOfAnother, captionTaken, savableOf, withChoiceAdded, withChoicePinned, withChoiceRemoved, withCopyDiscarded, withCriteriaCopied, withFilterSaved, withQuickFilterDeleted, withQuickFilterRenamed } from '../../src/definitions/writer';
+import { captionOfAnother, captionTaken, savableOf, withChoiceAdded, withChoicePinned, withChoiceRemoved, withCopyDiscarded, withCriteriaCopied, withFilterSaved, withQuickFilterDeleted, withQuickFilterRenamed } from '../../src/definitions/changes';
 
 const tagged = 'file.hasTag("project")';
 const high = 'priority == "high"';

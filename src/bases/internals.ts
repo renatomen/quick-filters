@@ -57,9 +57,8 @@ export interface BasesLiveView {
 
 /**
  * The view of a tab that shows a base: Obsidian's view of a file kept as text, which holds what
- * the file is to hold and writes it a moment after it changes. Its `dirty` is set when Bases
- * changes the base itself and cleared when the view starts to write, before the file is written;
- * `savePromise` is the writing under way.
+ * the file is to hold and writes it two seconds after Bases changes the base there. Its own `save()`
+ * writes what it holds at once, and waits for a writing under way first.
  */
 export type BasesTabView = BaseTabViewOfTypings;
 

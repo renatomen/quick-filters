@@ -44,16 +44,10 @@ export interface ViewHandle {
 	 */
 	whyInvalid(criteria: Criteria[]): (string | null)[];
 	/**
-	 * Whether Bases holds a change of the base, made in the place, that it has not written to the
-	 * file yet: it writes one a moment after it is made. Until then the file does not hold what the
-	 * place shows, and what is written to the file meanwhile is written over.
+	 * Whether the place is a tab of the base's own, not a base embedded in a note. The authoring
+	 * actions are offered only there (U24.1).
 	 */
-	holdsUnsavedChange(): boolean;
-	/**
-	 * Whether `holdsUnsavedChange` can be told at the place. Not in a note: Bases writes a change made
-	 * in an embed of a base a second after it is made, and nothing tells that one is waiting meanwhile.
-	 */
-	readonly tellsUnsavedChange: boolean;
+	readonly inATabOfItsOwn: boolean;
 }
 
 /**
@@ -244,8 +238,7 @@ export class ViewLocator extends Component {
 					};
 					narrow(controller, query ? criteria.map((one) => readCriteria(query, one)) : [], tell, judgeAgain);
 				},
-				holdsUnsavedChange: () => holdsUnsavedChange(this.app, controller),
-				tellsUnsavedChange: !embedded,
+				inATabOfItsOwn: !embedded,
 				whyInvalid: (criteria) => {
 					const { query } = controller;
 					const entries = entriesOf(controller);
@@ -354,14 +347,6 @@ function asElement(node: Node): Element | null {
 /** Every entry of the results of a place, past any step put where Bases takes them out, this plugin's included. */
 function entriesOf(controller: BasesController): BasesEntry[] {
 	return Array.from(Map.prototype.values.call(controller.results) as IterableIterator<BasesEntry>);
-}
-
-/** Whether the tab a controller runs holds a change of its base that it has not written to the file yet. */
-function holdsUnsavedChange(app: App, controller: BasesController): boolean {
-	// A tab that has not been shown yet has no view of a base, and holds no change.
-	const view = tabOf(app, controller);
-	// The view stops saying it has a change when it starts to write it: the file has it only once the writing is over.
-	return !!view && (view.dirty === true || (view.savePromise ?? null) !== null);
 }
 
 function isController(candidate: unknown): candidate is BasesController {

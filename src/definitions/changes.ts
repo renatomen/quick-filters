@@ -1,53 +1,18 @@
-import type { TFile, Vault } from 'obsidian';
 import type { Criteria } from './model';
 
 /**
- * The one place a base is written from, and what each authoring action makes of a base.
+ * What each authoring action makes of a base: pure functions of the base as plain data, which
+ * answer with the base as it is to be, or refuse. Nothing here reads or writes a file: the base they
+ * are given is the one Bases holds in memory, and Bases saves what they make of it (KTD8).
  *
- * What is written is worked out from what the file holds at the moment it is written, parsed, and
- * from that alone: never from a view on screen, which quick filters may be narrowing. Nothing is
- * written on a guess: when what was asked for cannot be done to the base as it is, the answer is a
- * refusal, and the file is left alone.
+ * What a change makes is worked out from that base alone: never from a view on screen, which quick
+ * filters may be narrowing. Nothing is changed on a guess: when what was asked for cannot be done to
+ * the base as it is, the answer is a refusal, and the base is left alone.
  */
 
-/** How the text of a base file is read and written: Obsidian's own reading and writing of YAML. */
-export interface Yaml {
-	parse(text: string): unknown;
-	stringify(value: unknown): string;
-}
-
-/** What a change makes of a base: the base as it is to be written, with whatever else the change has to tell. */
+/** What a change makes of a base: the base as it is to be, with whatever else the change has to tell. */
 export interface Changed {
 	base: unknown;
-}
-
-/**
- * Changes the file of a base, for an authoring action: one reading of the file, one change, one
- * writing, with nothing else getting at the file in between. This is the only writing of a base
- * there is. What the change is, is said by `change`, one of the functions below: it is given the
- * base the file holds at that moment, parsed, and answers with the base as it is to be written,
- * or refuses. The file is written only when the change is made; refused, or unreadable, it is not
- * touched. What comes back is what `change` answered.
- */
-export async function changeBase<Made extends Changed, Reason extends string>(
-	vault: Vault,
-	yaml: Yaml,
-	file: TFile,
-	change: (base: unknown) => Made | { refused: Reason },
-): Promise<Made | { refused: Reason | 'unreadable' }> {
-	let outcome = { refused: 'unreadable' } as Made | { refused: Reason | 'unreadable' };
-	await vault.process(file, (text) => {
-		let base: unknown;
-		try {
-			base = yaml.parse(text);
-		} catch {
-			// What cannot be read cannot be changed: handed back as it is, the file is not written.
-			return text;
-		}
-		outcome = change(base);
-		return 'base' in outcome ? yaml.stringify(outcome.base) : text;
-	});
-	return outcome;
 }
 
 /** Saving the filter of a view as a quick filter. */
@@ -82,9 +47,8 @@ export interface Saved {
  * - `filter-changed`: the filter of the view is not the one that was to be saved, or has no such condition to save.
  * - `caption-taken`: the base already defines a quick filter with that caption, whatever its capitals, and replacing it was not asked for.
  * - `not-a-list`: where the base keeps its quick filters, or the view its choices, there is something else than a list.
- * - `unreadable`: what the file holds cannot be read as a base at all.
  */
-export type Refusal = 'no-caption' | 'view-gone' | 'no-filter' | 'filter-changed' | 'caption-taken' | 'not-a-list' | 'unreadable';
+export type Refusal = 'no-caption' | 'view-gone' | 'no-filter' | 'filter-changed' | 'caption-taken' | 'not-a-list';
 
 /**
  * A base with the filter of one of its views saved as a quick filter, or one of the conditions
@@ -515,7 +479,7 @@ function withChoices(view: unknown, change: (choices: unknown[]) => unknown[]): 
  * The caption, as the base spells it, of a quick filter the base defines with a caption, whatever
  * its capitals, that is another than the one it defines with the caption `own`; nothing when
  * there is none. This is what renaming `own` to that caption would be refused for, as far as the
- * base given tells: the writer finds out again in the file it writes.
+ * base given tells: the change finds out again in the base as it is when it is made.
  */
 export function captionOfAnother(base: unknown, own: string, caption: string): string | undefined {
 	const definitions = listOf(mapOf(base)?.quickFilters) ?? [];
@@ -535,7 +499,7 @@ function another(definitions: unknown[], own: number, caption: string): unknown 
 /**
  * The caption, as the base spells it, of the quick filter a base already defines with a caption,
  * whatever its capitals; nothing when it defines none. This is what saving with that caption would
- * replace, as far as the base given tells: the writer finds out again in the file it writes.
+ * replace, as far as the base given tells: the change finds out again in the base as it is when it is made.
  */
 export function captionTaken(base: unknown, caption: string): string | undefined {
 	const held = (listOf(mapOf(base)?.quickFilters) ?? []).map((definition) => mapOf(definition)?.caption).find((one) => sameCaption(one, caption));
