@@ -249,6 +249,27 @@ describe('A base written in a note', () => {
 			await places.writtenBase(1, { in: 'Home' }).shouldShow('Alpha', 'Beta');
 			await home.shouldBeExactlyAsItWas();
 		});
+
+		// KTD6: a base written in a note is known by which of the note's bases it is.
+		it(`should keep apart the switches of two bases written in one note ${shown}, also once the note is opened again`, async () => {
+			const written = { quickFilters: [project], views: [{ name: 'Everything', filter: 'file.basename != "Home"', offers: offeringProject }] };
+			await notes.createTagged('Alpha', 'project');
+			await notes.create('Beta');
+			await notes.createHolding('Home', { text: 'One base:' }, { base: written }, { text: 'And another, the same:' }, { base: written });
+			await notes.open('Home', mode);
+			await places.writtenBase(1, { in: 'Home' }).shouldShow('Alpha', 'Beta');
+			await places.writtenBase(2, { in: 'Home' }).shouldShow('Alpha', 'Beta');
+
+			await places.writtenBase(2, { in: 'Home' }).switchOn('Project');
+
+			await places.writtenBase(2, { in: 'Home' }).shouldShow('Alpha');
+			await places.writtenBase(1, { in: 'Home' }).shouldGoOnShowing('Alpha', 'Beta');
+			await notes.close('Home');
+			await notes.open('Home', mode);
+			await places.writtenBase(2, { in: 'Home' }).shouldShow('Alpha');
+			await places.writtenBase(2, { in: 'Home' }).shouldShowAsOn('Project');
+			await places.writtenBase(1, { in: 'Home' }).shouldGoOnShowing('Alpha', 'Beta');
+		});
 	}
 });
 
