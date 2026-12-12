@@ -1,0 +1,53 @@
+name: Release
+
+# Pushing a tag that is the plugin's version, with no "v" in front (for example 0.1.0), as the
+# community directory expects, builds the plugin and attaches its three files to a draft release.
+on:
+  push:
+    tags:
+      - '*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build and attach the release assets
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22.x
+          cache: npm
+
+      - name: Check the tag is the version in manifest.json and versions.json
+        run: |
+          tag="$GITHUB_REF_NAME"
+          version=$(node -p "JSON.parse(require('fs').readFileSync('manifest.json', 'utf8')).version")
+          if [ "$tag" != "$version" ]; then
+            echo "::error::The tag \"$tag\" is not the version in manifest.json (\"$version\")."
+            exit 1
+          fi
+          if ! node -e "process.exit(JSON.parse(require('fs').readFileSync('versions.json', 'utf8'))[process.argv[1]] ? 0 : 1)" "$version"; then
+            echo "::error::versions.json has no entry for $version."
+            exit 1
+          fi
+
+      - run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Create a draft release with main.js, manifest.json and styles.css
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" main.js manifest.json styles.css \
+            --draft \
+            --title "$GITHUB_REF_NAME" \
+            --notes "Bases Quick Filters $GITHUB_REF_NAME."
