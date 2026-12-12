@@ -3,6 +3,7 @@
 	"version": "0.1.0",
 	"description": "Narrow any Bases view with named, reusable quick filters, without changing the base file.",
 	"author": "Renato Mendonca",
+	"license": "MIT",
 	"private": true,
 	"main": "main.js",
 	"type": "module",
