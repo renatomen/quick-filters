@@ -1981,7 +1981,12 @@ export class WdioObsidianDriver implements ObsidianDriver {
 				const { top, bottom } = viewEl.getBoundingClientRect();
 				if (top < sight.top || bottom > sight.bottom) {
 					viewEl.scrollIntoView({ block: 'nearest' });
-					return 'not wholly in sight';
+					// Where it was, so that a base that never comes wholly into sight says why.
+					const at = (n: number) => Math.round(n * 10) / 10;
+					return {
+						outOfSight: `its top at ${at(top)} and bottom at ${at(bottom)}, the note showing ${at(sight.top)} to ${at(sight.bottom)}, `
+							+ `scrolled to ${at(scroller.scrollTop)} of ${scroller.scrollHeight} with ${scroller.clientHeight} in sight`,
+					};
 				}
 			}
 			const type = viewEl.dataset.viewType ?? '';
@@ -2001,8 +2006,8 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		if (shown === null) {
 			throw new Error(`${describePlace(place)} is no longer there.`);
 		}
-		if (shown === 'not wholly in sight') {
-			throw new Error(`${describePlace(place)} was not wholly in sight; it is scrolled into sight now.`);
+		if ('outOfSight' in shown) {
+			throw new Error(`${describePlace(place)} was not wholly in sight (${shown.outOfSight}); it is scrolled into sight now.`);
 		}
 		if ('unread' in shown) {
 			throw new Error(`${describePlace(place)} shows a view of the type "${shown.unread}", whose notes the driver cannot read.`);
