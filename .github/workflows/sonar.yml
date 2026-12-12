@@ -87,8 +87,9 @@ jobs:
         shell: bash
         run: |
           api() {
+            local endpoint="$1"
             curl --fail-with-body --silent --show-error --max-time 20 \
-              -H "Authorization: Bearer $SONAR_TOKEN" "https://sonarcloud.io/api/$1"
+              -H "Authorization: Bearer $SONAR_TOKEN" "https://sonarcloud.io/api/$endpoint"
           }
           id=$(sed -n 's/^ceTaskId=//p' .scannerwork/report-task.txt)
           [[ "$id" =~ ^[A-Za-z0-9_-]+$ ]]
