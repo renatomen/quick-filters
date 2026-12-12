@@ -62,7 +62,7 @@ When the plugin saves a change, Bases writes the whole base in its own layout, a
 - Bases embedded in a note (`![[Tasks.base]]`), in reading view and in live preview. A base embedded in a note keeps switches of its own there, apart from the base's tab and other notes (two embeds of one base in the same note share them), and offers the same actions as the base's tab.
 - Bases written in a note in a ` ```base ` block, in reading view and in live preview. Each block keeps its own switches. A block is not served when its note is shown inside another note, on a canvas or in a hover preview.
 - Bases' built-in views (table, cards, list, board) and view types that other plugins add to Bases.
-- Desktop, phones and tablets. The plugin is not desktop-only. Phones and tablets have been tried only under the desktop app's mobile emulation so far, not on a real device.
+- Desktop, phones and tablets. The plugin is not desktop-only. It has been tried on one real Android phone; iOS and tablets only under the desktop app's mobile emulation so far.
 
 ## Supported Obsidian version, and when Obsidian changes
 
@@ -81,7 +81,7 @@ Obsidian also shows a notice once: "Quick filters are unavailable: a view cannot
 - **A view renamed with Bases' own controls** keeps its quick filters and toggles. The switches that were on in it stay remembered under its old name on this device, so it starts with none on.
 - **An outside write lost to an embed's save.** Bases saves a change made in an embedded base about a second later. If another program or a sync service writes the base file within that second, Bases writes over it. The same holds for any change you make in an embed with Bases' own controls.
 - **Deleting a quick filter while you edit it** leaves its copy in the view's filter as ordinary filter conditions.
-- **Not yet checked by hand** with a screen reader, on macOS's system menus, or on a real phone or tablet.
+- **Not yet checked by hand** with a screen reader, on macOS's system menus, on an iPhone or iPad, or on a real tablet.
 
 ## Installing
 
