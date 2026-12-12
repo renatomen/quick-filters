@@ -1,4 +1,8 @@
 .compound-engineering/*.local.yaml
+.env
+.env.*
+.scannerwork/
+coverage/
 
 # npm
 node_modules

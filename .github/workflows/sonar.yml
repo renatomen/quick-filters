@@ -1,0 +1,136 @@
+name: SonarQube
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+
+jobs:
+  coverage:
+    name: Unit coverage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.REVISION }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22.x
+      - run: node --test test/sonar/verdict.test.mjs
+      - run: npm ci --ignore-scripts
+      - run: npm run test:coverage
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: unit-coverage
+          path: coverage/lcov.info
+          if-no-files-found: error
+          retention-days: 1
+
+  scan:
+    name: Analyze the submitted revision
+    needs: coverage
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      report: ${{ steps.evidence.outputs.report }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.REVISION }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unit-coverage
+          path: coverage
+      - name: Check source and coverage paths before authentication
+        shell: bash
+        run: |
+          test "$(git rev-parse HEAD)" = "$REVISION"
+          git rev-parse --verify refs/remotes/origin/main
+          test ! -e .scannerwork/report-task.txt
+          grep -q '^DA:' coverage/lcov.info
+          git ls-files 'src/*.ts' | sort > "$RUNNER_TEMP/sources"
+          sed -n 's/^SF://p' coverage/lcov.info | sort > "$RUNNER_TEMP/covered"
+          diff -u "$RUNNER_TEMP/sources" "$RUNNER_TEMP/covered"
+      - uses: SonarSource/sonarqube-auth-action@b372e2c2930aadfcc4f4399446da1e12772709ad # v1.2.0
+        id: auth
+        with:
+          project-key: renatomen_quick-filters
+      - name: Verify project binding
+        env:
+          ORGANIZATION: ${{ steps.auth.outputs.organization }}
+          PROJECT: ${{ steps.auth.outputs.project-key }}
+        run: |
+          test "$ORGANIZATION" = renatomen
+          test "$PROJECT" = renatomen_quick-filters
+      - uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        with:
+          args: >-
+            -Dsonar.organization=renatomen
+            -Dsonar.projectKey=renatomen_quick-filters
+            -Dsonar.scm.revision=${{ env.REVISION }}
+      - name: Read the quality gate for this submission
+        id: evidence
+        shell: bash
+        run: |
+          api() {
+            local endpoint="$1"
+            curl --fail-with-body --silent --show-error --max-time 20 \
+              -H "Authorization: Bearer $SONAR_TOKEN" "https://sonarcloud.io/api/$endpoint"
+          }
+          id=$(sed -n 's/^ceTaskId=//p' .scannerwork/report-task.txt)
+          [[ "$id" =~ ^[A-Za-z0-9_-]+$ ]]
+          deadline=$((SECONDS + 300))
+          while true; do
+            task=$(api "ce/task?id=$id" | jq -ce '.task | {id, status, analysisId, organization, componentKey, pullRequest, branch}')
+            case $(jq -r .status <<< "$task") in
+              SUCCESS) break ;;
+              PENDING|IN_PROGRESS) ;;
+              *) echo "Analysis failed $task"; exit 1 ;;
+            esac
+            if (( SECONDS >= deadline )); then echo "Timed out waiting for $id"; exit 1; fi
+            sleep 5
+          done
+          analysis=$(jq -er .analysisId <<< "$task")
+          [[ "$analysis" =~ ^[A-Za-z0-9_-]+$ ]]
+          gate=$(api "qualitygates/project_status?analysisId=$analysis" | jq -ce '.projectStatus | {status, conditions}')
+          echo "Analysis $analysis on $REVISION returned $gate"
+          report=$(jq -cn --arg revision "$REVISION" --arg taskId "$id" --arg analysisId "$analysis" \
+            --argjson task "$task" --argjson gate "$gate" '{ $revision, $taskId, $analysisId, $task, $gate }')
+          echo "report=$report" >> "$GITHUB_OUTPUT"
+
+  verdict:
+    name: SonarQube verdict
+    needs: [coverage, scan]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.REVISION }}
+          persist-credentials: false
+      - name: Require successful checks and an explicit zero
+        env:
+          COVERAGE: ${{ needs.coverage.result }}
+          SCAN: ${{ needs.scan.result }}
+          REPORT: ${{ needs.scan.outputs.report }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          node --input-type=module <<'JS'
+          import { verify } from './scripts/sonar-verdict.mjs';
+          const { COVERAGE, SCAN, REPORT, REVISION, PR } = process.env;
+          verify({ coverage: COVERAGE, scan: SCAN, report: JSON.parse(REPORT || 'null'), revision: REVISION, pr: PR });
+          JS

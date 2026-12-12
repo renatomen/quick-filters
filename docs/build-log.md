@@ -56,6 +56,18 @@ Batches so far: a build session takes a batch of three to five increments; after
 
 ## Increment ledger
 
+### Development workflow (2026-12-13)
+
+Follow the [workflow plan](plans/2026-12-13-1148-chore-development-workflow-plan.md) for checked integration and the feature freeze. The original ledger below records the earlier direct-to-main process. Keep feature work paused until a fresh integrated analysis reports zero open issues with green checks.
+
+| Increment | Local evidence | Hosted verification |
+|---|---|---|
+| U1.1 Require a SonarQube verdict on the submitted revision | Build and lint passed, 168 unit tests, 230 acceptance examples in 14 files, 27 verdict tests. Removing the issue-count assertion in a disposable copy failed five tests. LCOV covers all 31 source paths. | Check the setup PR, negative controls and merged revision before proceeding. Initial scan of `881496b` reported 109 issues. Coverage is advisory. |
+
+The first hosted run indexed all 98 tracked files, imported LCOV and rejected one new shell finding (S7679). Name the endpoint argument in the helper. Cloud reported that the legacy source and test scope properties have no effect, so the driver probe and the main inventory must verify classification.
+
+### Original plugin build
+
 Status values: todo, in progress, done (with commit), blocked.
 
 | Increment | Status | Commit | Note |
