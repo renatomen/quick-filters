@@ -13,6 +13,11 @@ describe('A base embedded in a note', () => {
 		await devices.rememberNoSwitches();
 	});
 
+	// A list of quick filters that a specification left open would lie over everything the next one does.
+	afterEach(async () => {
+		await quickFilters.dismissList();
+	});
+
 	const project = { caption: 'Project', criteria: 'file.hasTag("project")' };
 	const offeringProject = [{ caption: 'Project', pinned: true }];
 	const high = { caption: 'High', criteria: 'priority == "high"' };
@@ -196,6 +201,30 @@ describe('A base embedded in a note', () => {
 		// The sort reaches the file last, from the embed: by then the file holds the unpinning as well.
 		await bases.view('Changed twice', 'Everything').shouldHaveASortOrder();
 		await bases.view('Changed twice', 'Everything').shouldOffer({ caption: 'Project', pinned: false });
+	});
+
+	// A list closes when a view is drawn anew only when it is the list of that view (owner decision of 2026-12-12).
+	it('should leave the list of quick filters of a base in a pane beside it open, as it was, when a base embedded in the note is drawn anew', async () => {
+		await notes.createTagged('Alpha', 'project');
+		const embedded = (offers: { caption: string; pinned: boolean }[]) => ({
+			quickFilters: [project, high],
+			views: [{ name: 'Everything', filter: 'file.basename != "Home"', offers }],
+		});
+		await bases.create('Embedded beside', embedded(offeringProject));
+		await bases.create('Listed beside', { quickFilters: [project], views: [{ name: 'Everything', offers: offeringProject }] });
+		await notes.createHolding('Home', { text: 'The base, embedded:' }, { embed: 'Embedded beside' });
+		await notes.open('Home', 'reading');
+		await places.embed('Embedded beside', { in: 'Home' }).shouldShow('Alpha');
+		await bases.openBeside('Listed beside');
+		await quickFilters.inView('Listed beside', 'Everything').openList();
+		await quickFilters.inView('Listed beside', 'Everything').shouldFindInList('Project');
+		const drawn = await places.embed('Embedded beside', { in: 'Home' }).rememberedAsDrawn();
+
+		// As a sync brings it from another device: the embedded base offers one more quick filter.
+		await bases.base('Embedded beside').writeFile(embedded([...offeringProject, { caption: 'High', pinned: false }]));
+		await drawn.shouldBeDrawnAgain();
+
+		await quickFilters.inView('Listed beside', 'Everything').shouldFindInList('Project');
 	});
 
 	// R24: the same authoring actions as the base itself (owner decision of 2026-12-12).

@@ -10,7 +10,7 @@ import { looksOf, type Look } from './ui/looks';
 import { drawEditing } from './ui/editing';
 import { drawActionsControl } from './ui/menu';
 import { Notices } from './ui/notices';
-import { closeList, drawListControl } from './ui/picker';
+import { closeList, closeListOf, drawListControl } from './ui/picker';
 import { drawToggles } from './ui/toggles';
 
 /** The one key the switch document is kept under on a device. Obsidian keeps it apart for each vault. */
@@ -78,8 +78,8 @@ export default class QuickFiltersPlugin extends Plugin {
 		const base = view.baseInMemory();
 		const host = view.toggleHost();
 		if (!place || !host) {
-			// A list that is open holds what a view offered before this.
-			closeList();
+			// The list of the view, when it is open, has nothing left to be the list of.
+			closeListOf(view);
 			return;
 		}
 		// How the view last said it stands with narrowing.

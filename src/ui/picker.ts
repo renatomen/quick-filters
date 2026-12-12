@@ -56,7 +56,8 @@ export interface ListControl {
  *
  * A list that is open stays open when the view it is the list of is drawn anew offering what it
  * offered, as `of` tells: what is typed in it, its rows and a menu open in one of them stay as they
- * are, and it goes on with what is given here. Otherwise it closes.
+ * are, and it goes on with what is given here. When the view offers anything else, the list closes.
+ * The list of another view is left as it is.
  */
 export function drawListControl(
 	app: App,
@@ -99,11 +100,13 @@ export function drawListControl(
 		openList = { list, of };
 		mine = list;
 	};
-	if (openList?.of.view === of.view && openList.of.offer() === of.offer()) {
-		openList.list.offerAnew(quickFilters, lookOf, onChoose, actionsOf, whyInvalid);
-		own(openList.list);
-	} else {
-		closeList();
+	if (openList?.of.view === of.view) {
+		if (openList.of.offer() === of.offer()) {
+			openList.list.offerAnew(quickFilters, lookOf, onChoose, actionsOf, whyInvalid);
+			own(openList.list);
+		} else {
+			closeList();
+		}
 	}
 	control.addEventListener('click', () => {
 		const list = new QuickFilterList(app, quickFilters, lookOf, onChoose, actionsOf, whyInvalid);
@@ -124,6 +127,13 @@ export function drawListControl(
 /** Closes the list of quick filters, when one is open. */
 export function closeList(): void {
 	openList?.list.close();
+}
+
+/** Closes the list of quick filters of a view, when it is open. */
+export function closeListOf(view: object): void {
+	if (openList?.of.view === view) {
+		closeList();
+	}
 }
 
 /** The list of quick filters that is open, and what it is the list of, when one is. Obsidian shows one list of its kind at a time. */
