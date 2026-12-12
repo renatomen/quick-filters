@@ -76,6 +76,18 @@ export interface ToggleDrawing {
 	disabled: boolean;
 }
 
+/** How the toggle of a quick filter is drawn, apart from its colours. */
+export interface ToggleLook {
+	/** Its ends are round: its corners are rounded by half its height at least. */
+	pill: boolean;
+	/** How many signs (icons) it holds besides its caption. */
+	signs: number;
+	/** Its inside is painted. */
+	filled: boolean;
+	/** A line is drawn around it. */
+	outlined: boolean;
+}
+
 /** Something a user can do about one quick filter, from the actions in its row of the list of quick filters. */
 export type QuickFilterAction = 'edit' | 'rename' | 'delete' | 'remove' | 'pin' | 'unpin';
 
@@ -756,10 +768,11 @@ export interface ObsidianDriver {
 	focusRingShownOnToggle(base: string, view: string, caption: string): Promise<boolean>;
 
 	/**
-	 * Whether the toggle a view of a base shows for a quick filter carries the mark of being on: a
-	 * sign drawn with its caption, which does not rest on colour.
+	 * How the toggle a view of a base shows for a quick filter is drawn: whether its ends are round
+	 * (a pill), whether it holds a sign besides its caption, whether its inside is filled, and whether
+	 * it has an outline. Filled or only outlined tells on from off by more than colour.
 	 */
-	quickFilterMarkedAsOn(base: string, view: string, caption: string): Promise<boolean>;
+	quickFilterToggleLook(base: string, view: string, caption: string): Promise<ToggleLook>;
 
 	/** Whether the toggle a view of a base shows for a quick filter is drawn as one that cannot be switched. */
 	quickFilterShownAsDisabled(base: string, view: string, caption: string): Promise<boolean>;

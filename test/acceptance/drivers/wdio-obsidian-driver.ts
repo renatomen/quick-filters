@@ -20,6 +20,7 @@ import type {
 	QuickFilterDefinition,
 	StoredBase,
 	ToggleDrawing,
+	ToggleLook,
 	ViewLayout,
 	ViewSignals,
 } from './obsidian-driver';
@@ -2260,19 +2261,35 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		}, toggleOf(caption));
 	}
 
-	async quickFilterMarkedAsOn(base: string, view: string, caption: string): Promise<boolean> {
+	async quickFilterToggleLook(base: string, view: string, caption: string): Promise<ToggleLook> {
 		await this.showView(base, view);
-		// The mark is a sign of its own inside the toggle, in front of the caption. It counts when it is
-		// drawn, visible, and takes room there; a toggle that is not on keeps its room without drawing it.
-		const marked = await browser.execute((xpath) => {
-			const toggle = document.evaluate(xpath, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE).singleNodeValue as Element | null;
-			const mark = toggle?.querySelector<HTMLElement>('.quick-filters-toggle-mark');
-			return toggle && !!mark && mark.isShown() && getComputedStyle(mark).visibility === 'visible' && mark.getBoundingClientRect().width > 0;
+		// Read from the drawn style. A colour counts as painted when it is not wholly transparent.
+		const look = await browser.execute((xpath) => {
+			const toggle = document.evaluate(xpath, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE).singleNodeValue as HTMLElement | null;
+			if (toggle === null) {
+				return null;
+			}
+			const painted = (colour: string): boolean => {
+				const parts = colour.match(/[\d.]+/g)?.map(Number) ?? [];
+				return parts.length >= 3 && (parts.length < 4 || (parts[3] ?? 0) > 0);
+			};
+			const style = getComputedStyle(toggle);
+			const { height } = toggle.getBoundingClientRect();
+			const radius = style.borderTopLeftRadius.endsWith('%')
+				? (parseFloat(style.borderTopLeftRadius) / 100) * height
+				: parseFloat(style.borderTopLeftRadius);
+			return {
+				pill: radius >= height / 2 - 0.5,
+				signs: toggle.querySelectorAll('svg, .svg-icon').length,
+				filled: painted(style.backgroundColor),
+				// A line one pixel of the screen wide can be less than one pixel of the page on a scaled screen.
+				outlined: parseFloat(style.borderTopWidth) > 0 && style.borderTopStyle !== 'none' && painted(style.borderTopColor),
+			};
 		}, toggleOf(caption));
-		if (marked === null) {
+		if (look === null) {
 			throw new Error(`The view "${view}" of the base "${base}" shows no toggle for the quick filter "${caption}".`);
 		}
-		return marked;
+		return look;
 	}
 
 	async quickFilterShownAsDisabled(base: string, view: string, caption: string): Promise<boolean> {

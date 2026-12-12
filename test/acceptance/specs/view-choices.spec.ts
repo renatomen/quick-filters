@@ -123,17 +123,19 @@ describe('The quick filters a view chooses to offer', () => {
 			await quickFilters.inView('Keys only', 'Everything').shouldShowAsOn('Project');
 		});
 
-		it('should be marked as on with more than colour', async () => {
+		it('should be a pill of its caption alone, outlined when off and filled when on, so that on is told by more than colour', async () => {
 			await notes.createTagged('Alpha', 'project');
 			await notes.create('Beta');
 			await bases.create('Marked', pinningProjectOnly);
 			await bases.view('Marked', 'Everything').shouldShow('Alpha', 'Beta');
-			await quickFilters.inView('Marked', 'Everything').shouldNotCarryTheMarkOfOn('Project');
+			await quickFilters.inView('Marked', 'Everything').shouldBeDrawnAsAPill('Project');
+			await quickFilters.inView('Marked', 'Everything').shouldBeOutlined('Project');
 
 			await quickFilters.inView('Marked', 'Everything').switchOn('Project');
 
 			await quickFilters.inView('Marked', 'Everything').shouldShowAsOn('Project');
-			await quickFilters.inView('Marked', 'Everything').shouldCarryTheMarkOfOn('Project');
+			await quickFilters.inView('Marked', 'Everything').shouldBeDrawnAsAPill('Project');
+			await quickFilters.inView('Marked', 'Everything').shouldBeFilled('Project');
 		});
 
 		it('should show that the keyboard is on a toggle while it is applying, as when it is on', async () => {
@@ -584,7 +586,7 @@ describe('The quick filters a view chooses to offer', () => {
 			await bases.view('Shown while on', 'Everything').shouldShow('Alpha');
 			await quickFilters.inView('Shown while on', 'Everything').shouldShowTogglesFor('Project', 'High');
 			await quickFilters.inView('Shown while on', 'Everything').shouldShowAsOn('High');
-			await quickFilters.inView('Shown while on', 'Everything').shouldCarryTheMarkOfOn('High');
+			await quickFilters.inView('Shown while on', 'Everything').shouldBeFilled('High');
 			await quickFilters.inView('Shown while on', 'Everything').shouldShowAsOff('Project');
 		});
 

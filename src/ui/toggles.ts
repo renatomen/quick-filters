@@ -1,4 +1,3 @@
-import { setIcon } from 'obsidian';
 import type { ToggleHost } from '../bases/toolbar-host';
 import type { OfferedQuickFilter } from '../definitions/model';
 import { canSwitch, type Look } from './looks';
@@ -71,9 +70,8 @@ export function drawToggles(
 			cls: 'quick-filters-toggle',
 			attr: { 'aria-pressed': 'false' },
 		});
-		// The mark of on, in front of the caption: the styles draw it on a toggle that says it is pressed,
-		// so that on is not told by colour alone. Assistive technology is told by the pressed state, not by the mark.
-		setIcon(toggle.createSpan({ cls: 'quick-filters-toggle-mark', attr: { 'aria-hidden': 'true' } }), 'check');
+		// The caption alone: the styles tell on from off by a filled pill or an outlined one, not by colour
+		// alone. Assistive technology is told by the pressed state.
 		toggle.appendText(quickFilter.caption);
 		toggle.addEventListener('click', () => {
 			if (toggle.getAttribute('aria-disabled') !== 'true') {

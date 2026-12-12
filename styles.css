@@ -11,49 +11,54 @@
 	display: none;
 }
 
-.quick-filters-toggle {
+/*
+ * A toggle is a pill holding its caption alone: only outlined while off, filled while on, so that on is
+ * told by more than colour. The outline is drawn in both, the same width, so that a toggle keeps its
+ * width as it is switched and the toggles after it stay where they lie: a pointer on its way to one of
+ * them still reaches it. A pointer over a toggle never fills it. The selectors name the row of toggles
+ * as well, to come before Obsidian's own styles of buttons.
+ */
+.quick-filters-toggles .quick-filters-toggle {
 	height: auto;
-	padding: var(--size-2-1) var(--size-4-2);
+	padding: var(--size-2-1) var(--size-4-3);
+	border: var(--border-width) solid var(--background-modifier-border);
+	border-radius: 999px;
+	background-color: transparent;
+	color: var(--text-normal);
 	font-size: var(--font-ui-small);
 	white-space: nowrap;
 }
 
+.quick-filters-toggles .quick-filters-toggle:not(:focus-visible) {
+	box-shadow: none;
+}
+
+.quick-filters-toggles .quick-filters-toggle:hover {
+	border-color: var(--interactive-accent);
+	background-color: transparent;
+}
+
 /* A toggle that is switched on. */
-.quick-filters-toggle[aria-pressed='true'] {
+.quick-filters-toggles .quick-filters-toggle[aria-pressed='true'] {
+	border-color: var(--interactive-accent);
 	background-color: var(--interactive-accent);
 	color: var(--text-on-accent);
 }
 
-.quick-filters-toggle[aria-pressed='true']:hover {
+.quick-filters-toggles .quick-filters-toggle[aria-pressed='true']:hover {
+	border-color: var(--interactive-accent-hover);
 	background-color: var(--interactive-accent-hover);
 }
 
-/*
- * The check mark of a toggle. It is drawn only on a toggle that is on: on is told by more than colour.
- * It takes its room on every toggle, so that a toggle keeps its width as it is switched and the toggles
- * after it stay where they lie: a pointer on its way to one of them still reaches it.
- */
-.quick-filters-toggle-mark {
-	display: inline-flex;
-	visibility: hidden;
-	margin-inline-end: var(--size-2-2);
-	--icon-size: var(--icon-xs);
-	--icon-stroke: var(--icon-xs-stroke-width);
-}
-
-.quick-filters-toggle[aria-pressed='true'] .quick-filters-toggle-mark {
-	visibility: visible;
-}
-
 /* A toggle that is applying: its quick filter is switched on, and the notes are not known to be narrowed by it yet. */
-.quick-filters-toggle[aria-busy='true'] {
+.quick-filters-toggles .quick-filters-toggle[aria-busy='true'] {
 	box-shadow: inset 0 0 0 var(--border-width) var(--interactive-accent);
 	color: var(--text-accent);
 	cursor: progress;
 }
 
 /* The ring of applying is a shadow, and so is the focus ring Obsidian draws around a button: a toggle that is applying and has the keyboard shows both. */
-.quick-filters-toggle[aria-busy='true']:focus-visible {
+.quick-filters-toggles .quick-filters-toggle[aria-busy='true']:focus-visible {
 	box-shadow:
 		inset 0 0 0 var(--border-width) var(--interactive-accent),
 		0 0 0 3px var(--background-modifier-border-focus);

@@ -949,26 +949,31 @@ export const quickFilters = {
 				});
 			},
 
-			/**
-			 * The toggle of the quick filter carries the mark of a quick filter that is on: a sign drawn
-			 * with its caption, which tells on from off to someone who cannot tell the colours apart.
-			 */
-			async shouldCarryTheMarkOfOn(caption: string): Promise<void> {
+			/** The toggle of the quick filter is a pill, with round ends, that holds its caption and no sign besides. */
+			async shouldBeDrawnAsAPill(caption: string): Promise<void> {
 				await eventually(async () => {
-					assert.ok(
-						await obsidian.quickFilterMarkedAsOn(base, view, caption),
-						`The view "${view}" of the base "${base}" does not mark the quick filter "${caption}" as on with more than colour`,
-					);
+					const look = await obsidian.quickFilterToggleLook(base, view, caption);
+					assert.ok(look.pill, `The toggle of the quick filter "${caption}" in the view "${view}" of the base "${base}" does not have round ends`);
+					assert.strictEqual(look.signs, 0, `The toggle of the quick filter "${caption}" in the view "${view}" of the base "${base}" holds a sign besides its caption`);
 				});
 			},
 
-			/** The toggle of the quick filter is there, and does not carry the mark of a quick filter that is on. */
-			async shouldNotCarryTheMarkOfOn(caption: string): Promise<void> {
+			/**
+			 * The toggle of the quick filter is filled, as a quick filter that is on is drawn: on is told
+			 * from off by more than colour, to someone who cannot tell the colours apart.
+			 */
+			async shouldBeFilled(caption: string): Promise<void> {
 				await eventually(async () => {
-					assert.ok(
-						!(await obsidian.quickFilterMarkedAsOn(base, view, caption)),
-						`The view "${view}" of the base "${base}" marks the quick filter "${caption}" as on`,
-					);
+					const look = await obsidian.quickFilterToggleLook(base, view, caption);
+					assert.ok(look.filled, `The toggle of the quick filter "${caption}" in the view "${view}" of the base "${base}" is not filled`);
+				});
+			},
+
+			/** The toggle of the quick filter is only outlined, as a quick filter that is off is drawn: not filled. */
+			async shouldBeOutlined(caption: string): Promise<void> {
+				await eventually(async () => {
+					const look = await obsidian.quickFilterToggleLook(base, view, caption);
+					assert.ok(look.outlined && !look.filled, `The toggle of the quick filter "${caption}" in the view "${view}" of the base "${base}" is not drawn outlined and unfilled (outlined: ${look.outlined}, filled: ${look.filled})`);
 				});
 			},
 
