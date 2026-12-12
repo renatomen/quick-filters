@@ -5,6 +5,8 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  # The daily canary (canary.yml) runs this same job.
+  workflow_call:
 
 permissions:
   contents: read

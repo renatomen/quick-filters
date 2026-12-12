@@ -1,0 +1,19 @@
+name: Canary
+
+# The daily canary (KTD11): the whole of CI's verification against the latest public Obsidian,
+# which wdio.conf.mts resolves afresh on every run. The acceptance suite includes the
+# characterization specifications (bases-characterization.spec.ts), which record the undocumented
+# Bases behaviour the plugin relies on, so a release of Obsidian that changes it fails this run.
+on:
+  schedule:
+    # Every day at 06:17 UTC.
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Against the latest public Obsidian
+    uses: ./.github/workflows/ci.yml
