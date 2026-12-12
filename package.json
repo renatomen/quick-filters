@@ -13,7 +13,8 @@
 		"lint": "eslint . --max-warnings 0 && tsc -noEmit -skipLibCheck && tsc -noEmit -p test",
 		"test:unit": "vitest run",
 		"pretest:acceptance": "npm run build",
-		"test:acceptance": "wdio run ./wdio.conf.mts"
+		"test:acceptance": "wdio run ./wdio.conf.mts",
+		"prepare": "node -e \"try { require('child_process').execSync('git config core.hooksPath .githooks', { stdio: 'ignore' }) } catch {}\""
 	},
 	"keywords": [],
 	"devDependencies": {

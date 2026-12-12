@@ -1,0 +1,9 @@
+#!/bin/sh
+# No file of this repository may name an AI tool as an author or co-author.
+# The hooks themselves name the patterns, so they are not checked.
+added=$(git diff --cached --no-color -U0 -- . ':(exclude).githooks/' | grep -E '^\+[^+]' || true)
+if printf '%s\n' "$added" | grep -qiE 'co-authored-by:|noreply@anthropic|generated with \[?claude'; then
+	echo "pre-commit: a staged change names an AI tool as an author or co-author; take it out." >&2
+	printf '%s\n' "$added" | grep -iE 'co-authored-by:|noreply@anthropic|generated with \[?claude' | head -5 >&2
+	exit 1
+fi

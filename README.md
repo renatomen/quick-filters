@@ -97,7 +97,7 @@ npm run test:unit        # Vitest
 npm run test:acceptance  # builds, then runs the WebdriverIO specifications in Obsidian
 ```
 
-The acceptance suite downloads Obsidian into `.obsidian-cache/` on its first run. Releases are made by pushing a tag equal to the version in `manifest.json` (no `v` in front); `.github/workflows/release.yml` builds the plugin and attaches the three files to a draft release.
+`npm install` also points git at the hooks in `.githooks/`: every commit has the configured identity as its only author, and no commit message or file names an AI tool as an author or co-author. The acceptance suite downloads Obsidian into `.obsidian-cache/` on its first run. Releases are made by pushing a tag equal to the version in `manifest.json` (no `v` in front); `.github/workflows/release.yml` builds the plugin and attaches the three files to a draft release.
 
 ## License
 

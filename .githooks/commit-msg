@@ -1,0 +1,27 @@
+#!/bin/sh
+# The owner is the only author of this repository. A commit message may name no co-author,
+# and no tool as its author or generator. Installed by `npm install` (the `prepare` script).
+msg_file="$1"
+
+if grep -qiE '^[[:space:]]*co-authored-by:' "$msg_file"; then
+	echo "commit-msg: a Co-authored-by line is not allowed; the owner is the only author." >&2
+	exit 1
+fi
+if grep -qiE 'generated (with|by)|noreply@anthropic|claude|anthropic|chatgpt|openai|copilot' "$msg_file"; then
+	echo "commit-msg: the message names an AI tool or says it was generated; take that out." >&2
+	exit 1
+fi
+
+# The author and committer are the identity configured for this repository.
+me_name=$(git config user.name)
+me_email=$(git config user.email)
+for ident in "$(git var GIT_AUTHOR_IDENT)" "$(git var GIT_COMMITTER_IDENT)"; do
+	case "$ident" in
+		"$me_name <$me_email>"*) ;;
+		*)
+			who=$(printf '%s' "$ident" | sed -E 's/ [0-9]+ [+-][0-9]{4}$//')
+			echo "commit-msg: '$who' is not the configured identity '$me_name <$me_email>'." >&2
+			exit 1
+			;;
+	esac
+done
