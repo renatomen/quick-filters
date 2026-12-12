@@ -53,7 +53,9 @@ jobs:
           key: obsidian-cache-${{ runner.os }}-${{ hashFiles('obsidian-versions-lock.txt') }}
 
       # Obsidian needs a display. Xvfb provides one and herbstluftwm manages its windows,
-      # which some Obsidian features rely on.
+      # which some Obsidian features rely on. Every window floats: a tiling manager would
+      # split the screen among the Obsidians that run at once, leaving each a sliver, where
+      # on Windows each keeps the 1024 by 800 that Obsidian opens with.
       - name: Start a virtual display
         run: |
           sudo apt-get update -q
@@ -62,7 +64,9 @@ jobs:
           echo "DISPLAY=$DISPLAY" >> "$GITHUB_ENV"
           Xvfb "$DISPLAY" -screen 0 1280x1024x24 +extension GLX -noreset &
           sleep 1
-          herbstluftwm &
+          printf '#!/bin/sh\nherbstclient rule floating=on\n' > "$RUNNER_TEMP/herbstluftwm-autostart"
+          chmod +x "$RUNNER_TEMP/herbstluftwm-autostart"
+          herbstluftwm --autostart "$RUNNER_TEMP/herbstluftwm-autostart" &
           sleep 1
 
       - name: Acceptance tests
