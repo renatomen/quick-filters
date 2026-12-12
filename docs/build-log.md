@@ -40,7 +40,7 @@ These apply to every increment.
 - Acceptance layers: `specs/` and `dsl/` use domain language only. Selectors, Obsidian internals and WebdriverIO calls live only in `test/acceptance/drivers/wdio-obsidian-driver.ts`, behind `obsidian-driver.ts`. Names start with "should". Wait with `dsl/eventually.ts`, never a fixed sleep. Outcomes are read from the screen, never from plugin state. The driver acts as a user would.
 - Product code: every Bases internal stays under `src/bases/`. Switching never writes a base or note. No `innerHTML`, no inline styles, no default hotkeys.
 - Narrowing entry point, since U8.1 (`3891cbc`): the plugin narrows what Bases takes out of a controller's results (an own `values` on that Map), not the search step. This supersedes the wording of KTD1 in the plan, as U8's Approach allows; `src/bases/overlay.ts` explains why.
-- Writing a base, from U17 on (KTD8): only an authoring action writes, only in `src/definitions/writer.ts`, only through Obsidian's `vault.process`, one write per action. What to write is worked out from the text of the file, never from the live query, so a narrowed view cannot leak criteria into the file. Switching still writes nothing.
+- Writing a base: only an authoring action writes, one change per action. From U17 to U30 that was `vault.process` in `src/definitions/writer.ts`; since U31 (`04e0ee3` to `bf3523a`) the change is made to the base Bases holds in memory and Bases saves it (`src/bases/change-in-memory.ts`), and no file write API is left in `src/`. Switching still writes nothing.
 - Gates before every commit: `npm run lint`, `npm run test:unit`, `npm run test:acceptance`. Never skip or deselect; an unfinished specification uses `specs/expected-failure.ts` and is named in the commit message.
 - One increment per commit, straight to `main`, explicit paths only, subject like `feat(U3.4): ...`, trailer as above. The same commit adds the ledger row and any dated finding here.
 - Never stop `Obsidian.exe` by name. Do not touch `.compound-engineering/`, the plan or the dated research notes. Add no npm dependency without need.
@@ -869,6 +869,7 @@ One line each, newest last.
 
 ## Open items for the owner
 
+- Two failures seen once each on Linux only, not investigated (2026-12-12): CI run 48937246682 at `eca6c57`, the embed spec of `surfaces.spec.ts` that saves a view's filter as a quick filter and keeps a sort made just before ("does not show the quick filter \"Project\" as on"); the canary run 48942488735, the spec of `phone/authoring.spec.ts` that pins and unpins from a row of the list ("does not show the expected toggles"). Each passed on the other runs; CI run 48958488865 at `5ea5bdf` (with the pills of `5573e5b`) passed 14 of 14 spec files on Linux.
 - Done (2026-12-12): the remote is on GitHub, CI passes on Linux, 0.1.0-beta.1 is released.
 - Open question recorded in the plan: is a write-on-switch setting deferred or outside the product's identity.
 - A canary against early-access Obsidian needs a Catalyst account.
