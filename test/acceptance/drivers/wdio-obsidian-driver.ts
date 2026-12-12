@@ -115,6 +115,8 @@ interface PageMemory {
 	basesFound?: BasesController[];
 	/** The control of the list of quick filters a place showed before its view was changed, while the change is waited for. */
 	listControlBefore?: Element | null;
+	/** The controls of the list of quick filters that places showed when they were remembered, by what each is remembered by. */
+	listControlsRemembered?: Element[];
 	/** For each controller held back from working out its notes: how it is asked to, and whether it was asked since. */
 	basesHeldBack?: WeakMap<BasesController, { ask: () => void; asked: boolean }>;
 	/** What each watched controller has signalled; the files a view held are kept by path. */
@@ -640,6 +642,42 @@ export class WdioObsidianDriver implements ObsidianDriver {
 			drawn: signals.drawn.map(({ view, files }) => ({ view, notes: noteNames(files).sort() })),
 			changedTo: signals.changedTo,
 		};
+	}
+
+	async rememberQuickFiltersDrawnAt(place: Place): Promise<number> {
+		const found = await this.onScreenAt(place);
+		// The control of the list is drawn anew each time quick filters are drawn at the place, whatever the view offers.
+		const remembered = await browser.execute(
+			(position, selector) => {
+				const memory = window as unknown as PageMemory;
+				const control = memory.basesFound?.[position]?.viewHeaderEl.parentElement?.querySelector(selector) ?? null;
+				if (control === null) {
+					return null;
+				}
+				memory.listControlsRemembered ??= [];
+				return memory.listControlsRemembered.push(control) - 1;
+			},
+			found,
+			LIST_CONTROL_OF_PLACE,
+		);
+		if (remembered === null) {
+			throw new Error(`${describePlace(place)} shows no quick filters to remember.`);
+		}
+		return remembered;
+	}
+
+	async quickFiltersDrawnAgainAt(place: Place, remembered: number): Promise<boolean> {
+		const found = await this.onScreenAt(place);
+		return browser.execute(
+			(position, selector, which) => {
+				const memory = window as unknown as PageMemory;
+				const now = memory.basesFound?.[position]?.viewHeaderEl.parentElement?.querySelector(selector) ?? null;
+				return now !== null && now !== memory.listControlsRemembered?.[which];
+			},
+			found,
+			LIST_CONTROL_OF_PLACE,
+			remembered,
+		);
 	}
 
 	async switchView(place: Place, view: string): Promise<void> {

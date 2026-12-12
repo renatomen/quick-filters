@@ -69,8 +69,6 @@ export default class QuickFiltersPlugin extends Plugin {
 	 * the list, switches that quick filter on or off for that view in that place, wherever it is on screen.
 	 */
 	private showToggles(view: ViewHandle): void {
-		// A list that is open holds what a view offered before this.
-		closeList();
 		// What the place showed before may have been narrowed; the view it shows now is not, until its own switches are known.
 		this.drawn.delete(view);
 		view.narrowBy([]);
@@ -80,6 +78,8 @@ export default class QuickFiltersPlugin extends Plugin {
 		const base = view.baseInMemory();
 		const host = view.toggleHost();
 		if (!place || !host) {
+			// A list that is open holds what a view offered before this.
+			closeList();
 			return;
 		}
 		// How the view last said it stands with narrowing.
@@ -122,6 +122,19 @@ export default class QuickFiltersPlugin extends Plugin {
 				return offering && quickFilter ? this.authoring.actionsOfQuickFilter(offering, quickFilter) : [];
 			},
 			invalid,
+			// The list of the view, when it is open, stays open as long as the view offers the same, as the list shows it:
+			// each quick filter by caption, whether it is pinned, why it is invalid, and whether it is switched on.
+			{
+				view,
+				offer: () => {
+					const now = view.place;
+					const switchedOn = now ? this.switches.switchedOn(now, viewName) : [];
+					return JSON.stringify({
+						viewName,
+						offered: offered.map(({ caption, pinned }) => [caption, pinned, invalid.get(caption) ?? null, switchedOn.includes(caption)]),
+					});
+				},
+			},
 		);
 		// What can be done about the quick filters of the view as a whole, in a menu beside the control of the list.
 		drawActionsControl(host, offering ? this.authoring.actionsOfView(offering) : []);

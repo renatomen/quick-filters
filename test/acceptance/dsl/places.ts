@@ -258,6 +258,19 @@ function at(place: Place, description: string, which?: number) {
 			await obsidian.workOutAgainAt(place);
 		},
 
+		/** Remembers how quick filters are drawn at the place right now. */
+		async rememberedAsDrawn() {
+			const remembered = await obsidian.rememberQuickFiltersDrawnAt(place);
+			return {
+				/** Quick filters are drawn anew at the place since they were remembered, as they are each time Obsidian shows the view there anew. */
+				async shouldBeDrawnAgain(): Promise<void> {
+					await eventually(async () => {
+						assert.ok(await obsidian.quickFiltersDrawnAgainAt(place, remembered), `Quick filters have not been drawn anew at ${lowerFirst(description)}`);
+					});
+				},
+			};
+		},
+
 		/** Changes the base at the place to another of its views, through the list of views of Bases. */
 		/**
 		 * Sorts the view at the place by note name through Bases' own sort control there, and goes

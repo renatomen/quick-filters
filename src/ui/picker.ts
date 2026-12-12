@@ -15,6 +15,18 @@ const NO_MATCH = 'No quick filters match';
 /** What a row of the list says of its quick filter, beside the caption: read by whoever looks at it, and read out. */
 const STATES: Record<Look, string> = { off: 'Off', applying: 'Applying', on: 'On', disabled: 'Unavailable', invalid: 'Invalid' };
 
+/** What a list of quick filters is the list of. */
+export interface ListOf {
+	/** The view the list is opened from: the same each time the view is drawn. */
+	view: object;
+	/**
+	 * What the view offers, as the list shows it, as data: the same for two drawings of the view
+	 * exactly when they offer the same quick filters, alike in all the list shows of them. Asked when
+	 * the view is drawn anew while its list is open.
+	 */
+	offer(): string;
+}
+
 /** The control of the list of a view, as it is told that its quick filters are drawn another way. */
 export interface ListControl {
 	/**
@@ -41,6 +53,10 @@ export interface ListControl {
  * toggle is. It counts the ones seen to narrow the view and no other, and shows no number for none.
  *
  * When the control the host held had the keyboard, the one drawn has it afterwards.
+ *
+ * A list that is open stays open when the view it is the list of is drawn anew offering what it
+ * offered, as `of` tells: what is typed in it, its rows and a menu open in one of them stay as they
+ * are, and it goes on with what is given here. Otherwise it closes.
  */
 export function drawListControl(
 	app: App,
@@ -50,6 +66,7 @@ export function drawListControl(
 	onChoose: (quickFilter: QuickFilterDefinition) => void,
 	actionsOf: (quickFilter: QuickFilterDefinition) => ViewAction[],
 	whyInvalid: ReadonlyMap<string, string>,
+	of: ListOf,
 ): ListControl {
 	const held = host.controls.querySelector<HTMLElement>(`.${LIST_CONTROL_CLASS}`);
 	// The host may be in a window of its own, which has its own keyboard focus.
@@ -70,17 +87,27 @@ export function drawListControl(
 		count.setText(on > 0 ? String(on) : '');
 		control.setAttribute('aria-label', on > 0 ? `${LIST_CONTROL_NAME}: ${on} on` : LIST_CONTROL_NAME);
 	};
-	// The list this control opened, while it is open.
+	// The list this control opened, or took over from the control of the view drawn before, while it is open.
 	let mine: QuickFilterList | null = null;
-	control.addEventListener('click', () => {
-		const list = new QuickFilterList(app, quickFilters, lookOf, onChoose, actionsOf, whyInvalid);
+	const own = (list: QuickFilterList): void => {
 		list.setCloseCallback(() => {
-			if (openList === list) {
+			if (openList?.list === list) {
 				openList = null;
 			}
 			mine = null;
 		});
-		openList = mine = list;
+		openList = { list, of };
+		mine = list;
+	};
+	if (openList?.of.view === of.view && openList.of.offer() === of.offer()) {
+		openList.list.offerAnew(quickFilters, lookOf, onChoose, actionsOf, whyInvalid);
+		own(openList.list);
+	} else {
+		closeList();
+	}
+	control.addEventListener('click', () => {
+		const list = new QuickFilterList(app, quickFilters, lookOf, onChoose, actionsOf, whyInvalid);
+		own(list);
 		list.open();
 	});
 	if (hadKeyboard) {
@@ -96,11 +123,11 @@ export function drawListControl(
 
 /** Closes the list of quick filters, when one is open. */
 export function closeList(): void {
-	openList?.close();
+	openList?.list.close();
 }
 
-/** The list of quick filters that is open, when one is. Obsidian shows one list of its kind at a time. */
-let openList: QuickFilterList | null = null;
+/** The list of quick filters that is open, and what it is the list of, when one is. Obsidian shows one list of its kind at a time. */
+let openList: { list: QuickFilterList; of: ListOf } | null = null;
 
 /**
  * The list of the quick filters a view offers: one of Obsidian's own lists to choose from, with a
@@ -113,11 +140,11 @@ class QuickFilterList extends FuzzySuggestModal<QuickFilterDefinition> {
 
 	constructor(
 		app: App,
-		private readonly quickFilters: QuickFilterDefinition[],
-		private readonly lookOf: (quickFilter: QuickFilterDefinition) => Look,
-		private readonly onChoose: (quickFilter: QuickFilterDefinition) => void,
-		private readonly actionsOf: (quickFilter: QuickFilterDefinition) => ViewAction[],
-		private readonly whyInvalid: ReadonlyMap<string, string>,
+		private quickFilters: QuickFilterDefinition[],
+		private lookOf: (quickFilter: QuickFilterDefinition) => Look,
+		private onChoose: (quickFilter: QuickFilterDefinition) => void,
+		private actionsOf: (quickFilter: QuickFilterDefinition) => ViewAction[],
+		private whyInvalid: ReadonlyMap<string, string>,
 	) {
 		super(app);
 		this.modalEl.addClass('quick-filters-list');
@@ -135,6 +162,24 @@ class QuickFilterList extends FuzzySuggestModal<QuickFilterDefinition> {
 			// The keys are used up: nothing is chosen by them.
 			return false;
 		});
+	}
+
+	/**
+	 * Goes on with what a view drawn anew gives, in place of what the list was opened with: the
+	 * same quick filters, told apart by caption. What is on screen stays as it is.
+	 */
+	offerAnew(
+		quickFilters: QuickFilterDefinition[],
+		lookOf: (quickFilter: QuickFilterDefinition) => Look,
+		onChoose: (quickFilter: QuickFilterDefinition) => void,
+		actionsOf: (quickFilter: QuickFilterDefinition) => ViewAction[],
+		whyInvalid: ReadonlyMap<string, string>,
+	): void {
+		this.quickFilters = quickFilters;
+		this.lookOf = lookOf;
+		this.onChoose = onChoose;
+		this.actionsOf = actionsOf;
+		this.whyInvalid = whyInvalid;
 	}
 
 	override getItems(): QuickFilterDefinition[] {

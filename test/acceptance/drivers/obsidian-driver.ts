@@ -279,6 +279,15 @@ export interface ObsidianDriver {
 	/** The signals collected at a place since it was watched. */
 	signalsOf(place: Place): Promise<ViewSignals>;
 
+	/**
+	 * Remembers the controls quick filters are drawn with at a place right now, and answers with what
+	 * they are remembered by. Fails when the place shows none.
+	 */
+	rememberQuickFiltersDrawnAt(place: Place): Promise<number>;
+
+	/** Whether quick filters have been drawn anew at a place since the controls remembered by `remembered`, as they are each time the view there is shown anew. */
+	quickFiltersDrawnAgainAt(place: Place, remembered: number): Promise<boolean>;
+
 	/** Changes the base on screen at a place to another of its views, through the list of views of Bases. */
 	switchView(place: Place, view: string): Promise<void>;
 

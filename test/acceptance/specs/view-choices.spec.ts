@@ -494,20 +494,77 @@ describe('The quick filters a view chooses to offer', () => {
 			await quickFilters.inView('Keys to the list', 'Second').shouldShowThatTheKeyboardIsOnTheListControl();
 		});
 
-		it('should not be left in a list that is open when the file of the base changes underneath and the view is drawn again', async () => {
+		// A list closes when a view is drawn anew only when what the view offers changed (owner decision of 2026-12-12).
+		describe('when the view is drawn anew while the list is open', () => {
 			const laidOutAs = (layout: 'table' | 'cards') => ({
 				quickFilters: [project, high],
-				views: [{ name: 'Everything', layout, offers: [{ caption: 'Project', pinned: true }] }],
+				views: [
+					{
+						name: 'Everything',
+						layout,
+						offers: [
+							{ caption: 'Project', pinned: true },
+							{ caption: 'High', pinned: false },
+						],
+					},
+				],
 			});
-			await bases.create('List over a change', laidOutAs('table'));
-			await bases.open('List over a change');
-			await quickFilters.inView('List over a change', 'Everything').openList();
-			await quickFilters.inView('List over a change', 'Everything').shouldFindInList('Project');
 
-			// As a sync brings it from another device: the view laid out another way.
-			await bases.base('List over a change').writeFile(laidOutAs('cards'));
+			it('should stay open, with the same quick filters as they were, when nothing the view offers changed', async () => {
+				await notes.createTagged('Alpha', 'project');
+				await bases.create('List over a change', laidOutAs('table'));
+				await bases.open('List over a change');
+				await quickFilters.inView('List over a change', 'Everything').openList();
+				await quickFilters.inView('List over a change', 'Everything').chooseFromList('Project');
+				await quickFilters.inView('List over a change', 'Everything').shouldListAsOn('Project');
+				const drawn = await places.tab('List over a change').rememberedAsDrawn();
 
-			await quickFilters.shouldShowNoList();
+				// As a sync brings it from another device: the view laid out another way, and nothing else.
+				await bases.base('List over a change').writeFile(laidOutAs('cards'));
+				await drawn.shouldBeDrawnAgain();
+
+				await quickFilters.inView('List over a change', 'Everything').shouldFindInList('Project', 'High');
+				await quickFilters.inView('List over a change', 'Everything').shouldListAsOn('Project');
+				await quickFilters.inView('List over a change', 'Everything').shouldListAsOff('High');
+			});
+
+			it('should keep the actions of a quick filter open in it, and take the one chosen', async () => {
+				await bases.create('Actions over a change', laidOutAs('table'));
+				await bases.open('Actions over a change');
+				await quickFilters.inView('Actions over a change', 'Everything').openActionsOf('Project');
+				const drawn = await places.tab('Actions over a change').rememberedAsDrawn();
+
+				await bases.base('Actions over a change').writeFile(laidOutAs('cards'));
+				await drawn.shouldBeDrawnAgain();
+
+				await quickFilters.actions.shouldOffer('Unpin');
+				await quickFilters.actions.takeWithKeyboard('Unpin');
+				await bases.view('Actions over a change', 'Everything').shouldOffer({ caption: 'Project', pinned: false }, { caption: 'High', pinned: false });
+			});
+
+			it('should not be left open when what the view offers changed', async () => {
+				await bases.create('Offer over a change', laidOutAs('table'));
+				await bases.open('Offer over a change');
+				await quickFilters.inView('Offer over a change', 'Everything').openList();
+				await quickFilters.inView('Offer over a change', 'Everything').shouldFindInList('Project', 'High');
+
+				// As a hand writes it in the file: one more quick filter, offered in the view.
+				await bases.base('Offer over a change').writeFile({
+					quickFilters: [project, high, low],
+					views: [
+						{
+							name: 'Everything',
+							offers: [
+								{ caption: 'Project', pinned: true },
+								{ caption: 'High', pinned: false },
+								{ caption: 'Low', pinned: false },
+							],
+						},
+					],
+				});
+
+				await quickFilters.shouldShowNoList();
+			});
 		});
 	});
 
