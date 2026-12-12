@@ -98,3 +98,7 @@ npm run test:acceptance  # builds, then runs the WebdriverIO specifications in O
 ```
 
 The acceptance suite downloads Obsidian into `.obsidian-cache/` on its first run. Releases are made by pushing a tag equal to the version in `manifest.json` (no `v` in front); `.github/workflows/release.yml` builds the plugin and attaches the three files to a draft release.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
