@@ -8,10 +8,21 @@ Flight recorder for the build of Bases Quick Filters. Dated, factual, short. Upd
 2. In `docs/plans/2026-12-10-001-feat-bases-quick-filters-plan.md` read `Goal Capsule`, KTD13, `Verification Contract`, `Definition of Done`, and only the unit you are in.
 3. Run `git log --oneline` and compare with the ledger below; the first increment without a commit is next.
 4. Run the gates that exist (`npm run build`, `npm run lint`, `npm run test:unit`, `npm run test:acceptance`) before building on top.
+5. Read "Where things stand" below first: every unit of the plan is built, so work now comes from the owner one ask at a time.
+
+## Where things stand (end of 2026-12-12)
+
+- Every unit of the plan (U1 to U31) is built and verified; the ledger below is complete. Gates at `5573e5b`: lint exit 0; 168 unit tests in 9 files; 14 of 14 spec files on Obsidian 1.15.1 in 3 m 33 s.
+- The repository is public on GitHub (`renatomen/quick-filters`), made 2026-12-12 and made again the same day after the second rewrite of the history. CI (`.github/workflows/ci.yml`) runs lint, unit and acceptance on Linux on every push; `canary.yml` runs daily; `release.yml` makes a draft release from a tag. Pushes are made only when the owner asks for them.
+- Released: 0.1.0-beta.1, a pre-release from `343f66e` (tag `0.1.0-beta.1`, assets `main.js`, `manifest.json`, `styles.css`). The version bump was its own commit (`a5d51d8`: `manifest.json`, `package.json`, `package-lock.json`, `versions.json`); the tag equals the version, with no `v`.
+- On `main` since the beta, not released: `70b0774` (docs: the run on a real Android phone) and `5573e5b` (toggles drawn as pills of their caption alone, filled when on and outlined when off; asked for by the owner). A next release needs a version bump commit like `a5d51d8`, a tag equal to it, and the draft published by hand.
+- The owner's own vault runs a build of `5573e5b` (installed by hand on 2026-12-12; its manifest still says 0.1.0-beta.1).
+- Asked of the owner and not answered yet: whether the outline of a toggle that is off should be stronger than the theme's border colour (faint on a phone's light theme); whether the line under a greyed action in the menu of the actions should wrap on a phone; whether the README should say why saving moves the view's filter into the quick filter (the owner asked whether that was expected; it is, by design).
+- The owner learned the flow from a walk-through: build a filter with Bases' Filter editor (on a phone, behind the gear, Display, then Filter), then Quick filter actions, Save filter as quick filter, caption. Quick filters are defined for the whole base and each view chooses which it offers (Add quick filter to this view).
 
 ## Working agreements (owner decisions, 2026-12-10)
 
-- Trunk-based development: every commit goes straight to `main`. No feature branches, no pull requests. (The owner first chose a feature branch, then small pull requests, then replaced both with trunk-based the same day.) Nothing is pushed; the repository has no remote. Creating one and pushing is the owner's step.
+- Trunk-based development: every commit goes straight to `main`. No feature branches, no pull requests. (The owner first chose a feature branch, then small pull requests, then replaced both with trunk-based the same day.) The repository has a public remote since 2026-12-12 (see "Where things stand"); a push is made only when the owner asks.
 - One increment (one numbered scenario, such as U3.2) per isolated commit (KTD13). `main` passes every gate after every commit.
 - Never land a whole unit at once. Build nothing before a scenario needs it.
 - A scenario too large for one small commit: land its specification as an expected failure, grow toward it in small commits, remove the marker when it passes. Never skip or deselect a specification.
@@ -858,7 +869,7 @@ One line each, newest last.
 
 ## Open items for the owner
 
-- Create a hosted remote and push `main` when CI, the canary and releases are wanted.
+- Done (2026-12-12): the remote is on GitHub, CI passes on Linux, 0.1.0-beta.1 is released.
 - Open question recorded in the plan: is a write-on-switch setting deferred or outside the product's identity.
 - A canary against early-access Obsidian needs a Catalyst account.
 - Done on Android (findings of 2026-12-12): a quick filter saved and switched on a real phone. Still to check: iOS and a real tablet. Decide whether the line under a greyed action in the menu of the actions should wrap on a phone instead of being cut off.
