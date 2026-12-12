@@ -1979,7 +1979,10 @@ export class WdioObsidianDriver implements ObsidianDriver {
 			if (scroller) {
 				const sight = scroller.getBoundingClientRect();
 				const { top, bottom } = viewEl.getBoundingClientRect();
-				if (top < sight.top || bottom > sight.bottom) {
+				// Within a pixel: a base can lie at a fraction of a pixel while the note scrolls by whole ones, so
+				// no scroll brings it exactly in line (seen on Linux: its bottom at 800.1, the note's at 800).
+				const slack = 1;
+				if (top < sight.top - slack || bottom > sight.bottom + slack) {
 					viewEl.scrollIntoView({ block: 'nearest' });
 					// Where it was, so that a base that never comes wholly into sight says why.
 					const at = (n: number) => Math.round(n * 10) / 10;
