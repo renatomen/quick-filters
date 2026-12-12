@@ -16,7 +16,7 @@ Flight recorder for the build of Bases Quick Filters. Dated, factual, short. Upd
 - Never land a whole unit at once. Build nothing before a scenario needs it.
 - A scenario too large for one small commit: land its specification as an expected failure, grow toward it in small commits, remove the marker when it passes. Never skip or deselect a specification.
 - Work autonomously until done. Stop only on a stop condition in the Goal Capsule, or on something only the owner can do.
-- Commit subjects name the increment, for example `feat(U1.2): ...`. The owner is the only author: no commit names a co-author or an AI tool, which the hooks in `.githooks/` enforce (owner decision of 2026-12-12; the history was rewritten that day to take such lines out of every commit, and the commit ids this log cites are those of the rewritten history).
+- Commit subjects name the increment, for example `feat(U1.2): ...`. The owner is the only author: no commit names a co-author or an AI tool, which the hooks in `.githooks/` enforce (owner decision of 2026-12-12; the history was rewritten that day to take such lines out of every commit, and the commit ids this log cites are those of the rewritten history). No other project is named in the repository either, beyond the packages it depends on (owner decision of 2026-12-12): the history was rewritten a second time that day, taking the dated research notes out of every commit and naming no other plugin or tool in the plan, this log and the commit messages; the commit ids cited here and in commit messages are those of that history.
 - Do not edit `.compound-engineering/`. No personal data in requests to outside services.
 
 ## Rules for every increment
