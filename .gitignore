@@ -10,7 +10,7 @@ node_modules
 # Build output: the bundle is attached to releases, not committed
 main.js
 # ... but for the plugin the acceptance tests install beside it, which is source
-!test/acceptance/vault/.obsidian/plugins/roll-view/main.js
+!test/acceptance/fixtures/roll-view/main.js
 *.map
 
 # Obsidian plugin data

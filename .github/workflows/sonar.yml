@@ -118,10 +118,10 @@ jobs:
     if: always()
     runs-on: ubuntu-latest
     steps:
-      # Use the protected policy for PRs. Only the initial base predates this script.
+      # Evaluate PR evidence with the policy already on the protected branch.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.base.sha != '881496bc3147b544c4a00d1e83fc0249d48c4c6e' && github.event.pull_request.base.sha || env.REVISION }}
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
           persist-credentials: false
       - name: Require successful checks and an explicit zero
         env:

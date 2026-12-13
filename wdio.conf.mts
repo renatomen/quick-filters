@@ -14,7 +14,7 @@ if (process.env.CI) {
 
 // Installed beside this plugin: a plugin of the tests' own that adds a view type to Bases, as a community
 // plugin does, so that the quick filters can be tried on a view drawn by another plugin.
-const otherViewTypePlugin = 'test/acceptance/vault/.obsidian/plugins/roll-view';
+const otherViewTypePlugin = 'test/acceptance/fixtures/roll-view';
 
 // Specifications in this folder run at phone size under emulated mobile, and nowhere else.
 const phoneSpecs = './test/acceptance/specs/phone/**/*.spec.ts';
