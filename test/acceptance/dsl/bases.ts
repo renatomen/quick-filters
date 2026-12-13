@@ -10,6 +10,7 @@ import type {
 	StoredView,
 	ViewDescription,
 } from '../drivers/obsidian-driver';
+import { ordered } from './collections';
 import { eventually } from './eventually';
 import { steadily } from './steadily';
 
@@ -186,11 +187,11 @@ export const bases = {
 
 			/** The base is open in two panes, and the view shows these notes in the one and in the other. */
 			async shouldShowInBothPanes(...notes: string[]): Promise<void> {
-				const expected = [...notes].sort();
+				const expected = ordered(notes);
 				await eventually(async () => {
 					const shown = await obsidian.notesShownInEachPaneOf(base, view);
 					assert.deepEqual(
-						shown.map((inOnePane) => [...inOnePane].sort()),
+						shown.map((inOnePane) => ordered(inOnePane)),
 						[expected, expected],
 						`The view "${view}" of the base "${base}" does not show the expected notes in both panes`,
 					);
@@ -201,8 +202,8 @@ export const bases = {
 				await eventually(async () => {
 					const shown = await obsidian.notesShownIn(base, view);
 					assert.deepEqual(
-						[...shown].sort(),
-						[...notes].sort(),
+						ordered(shown),
+						ordered(notes),
 						`The view "${view}" of the base "${base}" does not show the expected notes`,
 					);
 				});
@@ -213,7 +214,7 @@ export const bases = {
 				await this.shouldShow(...notes);
 				await steadily(async () => {
 					const shown = await obsidian.notesShownIn(base, view);
-					assert.deepEqual([...shown].sort(), [...notes].sort(), `The view "${view}" of the base "${base}" did not go on showing its notes`);
+					assert.deepEqual(ordered(shown), ordered(notes), `The view "${view}" of the base "${base}" did not go on showing its notes`);
 				}, NARROWING_WINDOW_MS);
 			},
 
@@ -233,8 +234,8 @@ export const bases = {
 				await eventually(async () => {
 					const shown = await obsidian.groupsShownIn(base, view);
 					assert.deepEqual(
-						[...shown].sort(),
-						[...groups].sort(),
+						ordered(shown),
+						ordered(groups),
 						`The view "${view}" of the base "${base}" does not show the expected groups`,
 					);
 				});
@@ -287,8 +288,8 @@ export const bases = {
 						await eventually(async () => {
 							const met = await obsidian.notesMeeting(base, view, criteria);
 							assert.deepEqual(
-								[...met].sort(),
-								[...notes].sort(),
+								ordered(met),
+								ordered(notes),
 								`Bases does not find the criteria ${criteria} met by the expected notes of the view "${view}" of the base "${base}"`,
 							);
 						});

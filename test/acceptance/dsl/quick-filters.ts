@@ -22,16 +22,29 @@ const SAVE_WINDOW_MS = 4000;
 /** The least width and height of something to be pressed with a finger, in pixels. */
 const TOUCH_TARGET_PX = 44;
 
+function quoted(text: string | null): string {
+	return text === null ? 'nothing' : `"${text}"`;
+}
+
+function listed(items: readonly string[]): string {
+	return items.map(quoted).join(', ');
+}
+
+/** Keep observations on the shared window serial and stop at the first mismatch. */
+function checkCaptions(captions: string[], check: (caption: string) => Promise<void>): Promise<void> {
+	return captions.reduce((previous, caption) => previous.then(() => check(caption)), Promise.resolve());
+}
+
 /** The open list of quick filters says this, and nothing else, of each of the quick filters. */
 async function shouldBeListedAs(expected: ToggleDrawing, inWords: string, captions: string[]): Promise<void> {
 	await eventually(async () => {
-		for (const caption of captions) {
+		await checkCaptions(captions, async caption => {
 			assert.deepEqual(
 				await obsidian.quickFilterListedAs(caption),
 				expected,
 				`The list of quick filters does not list the quick filter "${caption}" ${inWords} and nothing else`,
 			);
-		}
+		});
 	});
 }
 
@@ -60,7 +73,7 @@ export const quickFilters = {
 			const notices = await obsidian.noticesShown();
 			assert.ok(
 				notices.length === 1 && /quick filters are unavailable/i.test(notices[0] ?? ''),
-				`Obsidian does not show one notice that says quick filters are unavailable; it shows ${notices.length === 0 ? 'none' : notices.map((notice) => `"${notice}"`).join(', ')}`,
+				`Obsidian does not show one notice that says quick filters are unavailable; it shows ${listed(notices) || 'none'}`,
 			);
 		});
 	},
@@ -74,7 +87,7 @@ export const quickFilters = {
 			const notices = await obsidian.noticesShown();
 			assert.ok(
 				notices.length === 1 && /nothing was saved/i.test(notices[0] ?? '') && why.test(notices[0] ?? ''),
-				`Obsidian does not show one notice that says nothing was saved and why (${why}); it shows ${notices.length === 0 ? 'none' : notices.map((notice) => `"${notice}"`).join(', ')}`,
+				`Obsidian does not show one notice that says nothing was saved and why (${why}); it shows ${listed(notices) || 'none'}`,
 			);
 		});
 	},
@@ -88,7 +101,7 @@ export const quickFilters = {
 			const notices = await obsidian.noticesShown();
 			assert.ok(
 				notices.length === 1 && /nothing was changed/i.test(notices[0] ?? '') && why.test(notices[0] ?? ''),
-				`Obsidian does not show one notice that says nothing was changed and why (${why}); it shows ${notices.length === 0 ? 'none' : notices.map((notice) => `"${notice}"`).join(', ')}`,
+				`Obsidian does not show one notice that says nothing was changed and why (${why}); it shows ${listed(notices) || 'none'}`,
 			);
 		});
 	},
@@ -102,7 +115,7 @@ export const quickFilters = {
 			const notices = await obsidian.noticesShown();
 			assert.ok(
 				notices.length === 1 && /nothing was renamed/i.test(notices[0] ?? '') && why.test(notices[0] ?? ''),
-				`Obsidian does not show one notice that says nothing was renamed and why (${why}); it shows ${notices.length === 0 ? 'none' : notices.map((notice) => `"${notice}"`).join(', ')}`,
+				`Obsidian does not show one notice that says nothing was renamed and why (${why}); it shows ${listed(notices) || 'none'}`,
 			);
 		});
 	},
@@ -113,7 +126,7 @@ export const quickFilters = {
 			const notices = await obsidian.noticesShown();
 			assert.ok(
 				notices.length === 1 && words.test(notices[0] ?? ''),
-				`Obsidian does not show one notice that says ${words}; it shows ${notices.length === 0 ? 'none' : notices.map((notice) => `"${notice}"`).join(', ')}`,
+				`Obsidian does not show one notice that says ${words}; it shows ${listed(notices) || 'none'}`,
 			);
 		});
 	},
@@ -234,7 +247,7 @@ export const quickFilters = {
 				const asked = await obsidian.whetherAsked();
 				assert.ok(asked !== null, 'Nothing asks whether to delete a quick filter');
 				assert.ok(/delete/i.test(asked) && asked.includes(`"${caption}"`), `What asks does not ask whether to delete the quick filter "${caption}"; it says "${asked}"`);
-				assert.match(asked, new RegExp(`\\b${views} views? `), `What asks does not say that ${views} of the views of the base offer the quick filter "${caption}"; it says "${asked}"`);
+				assert.match(asked, new RegExp(String.raw`\b${views} views? `), `What asks does not say that ${views} of the views of the base offer the quick filter "${caption}"; it says "${asked}"`);
 			});
 		},
 
@@ -291,7 +304,7 @@ export const quickFilters = {
 				const offered = await obsidian.actionsShown();
 				for (const title of titles) {
 					const action = offered.find((candidate) => candidate.title === title);
-					assert.ok(action, `No menu is open that offers "${title}"; what is offered: ${offered.map((candidate) => `"${candidate.title}"`).join(', ') || 'nothing'}`);
+					assert.ok(action, `No menu is open that offers "${title}"; what is offered: ${listed(offered.map(candidate => candidate.title)) || 'nothing'}`);
 					assert.ok(!action.withheld, `The menu shows "${title}" as something that cannot be done`);
 				}
 			});
@@ -311,7 +324,7 @@ export const quickFilters = {
 			await eventually(async () => {
 				const offered = await obsidian.actionsShown();
 				const action = offered.find((candidate) => candidate.title === title);
-				assert.ok(action, `No menu is open that shows "${title}"; what is shown: ${offered.map((candidate) => `"${candidate.title}"`).join(', ') || 'nothing'}`);
+				assert.ok(action, `No menu is open that shows "${title}"; what is shown: ${listed(offered.map(candidate => candidate.title)) || 'nothing'}`);
 				assert.ok(action.withheld, `The menu offers "${title}" as something that can be done`);
 				assert.match(action.says ?? '', why, `The menu does not say why "${title}" cannot be done`);
 			});
@@ -420,7 +433,7 @@ export const quickFilters = {
 				assert.equal(
 					offered,
 					null,
-					`Saving the filter of the view "${view}" of the base "${base}" asks what of the filter to save, and offers ${(offered ?? []).map((part) => `"${part}"`).join(', ')}`,
+					`Saving the filter of the view "${view}" of the base "${base}" asks what of the filter to save, and offers ${listed(offered ?? [])}`,
 				);
 			},
 
@@ -465,9 +478,10 @@ export const quickFilters = {
 			async shouldSayInListWhichKeyOpensActions(): Promise<void> {
 				await eventually(async () => {
 					const said = await obsidian.keysSaidInQuickFilterList();
+					const actions = said.map(({ keys, does }) => `${keys}: ${does}`);
 					assert.ok(
 						said.some(({ keys, does }) => keys === 'shift ↵' && /actions/i.test(does)),
-						`The list of quick filters does not say which keys open the actions of a quick filter; it says ${said.map(({ keys, does }) => `"${keys}: ${does}"`).join(', ') || 'nothing'}`,
+						`The list of quick filters does not say which keys open the actions of a quick filter; it says ${listed(actions) || 'nothing'}`,
 					);
 				});
 			},
@@ -1019,7 +1033,7 @@ export const quickFilters = {
 					const said = await obsidian.unavailabilitySaidIn(base, view);
 					assert.ok(
 						said !== null && /unavailable/i.test(said),
-						`The view "${view}" of the base "${base}" does not say that quick filters are unavailable; it says ${said === null ? 'nothing' : `"${said}"`}`,
+						`The view "${view}" of the base "${base}" does not say that quick filters are unavailable; it says ${quoted(said)}`,
 					);
 				});
 			},
@@ -1035,12 +1049,12 @@ export const quickFilters = {
 			/** The toggle of each of the quick filters is there, and is drawn as one that cannot be switched. */
 			async shouldShowAsDisabled(...captions: string[]): Promise<void> {
 				await eventually(async () => {
-					for (const caption of captions) {
+					await checkCaptions(captions, async caption => {
 						assert.ok(
 							await obsidian.quickFilterShownAsDisabled(base, view, caption),
 							`The view "${view}" of the base "${base}" does not show the quick filter "${caption}" as disabled`,
 						);
-					}
+					});
 				});
 			},
 
@@ -1088,7 +1102,7 @@ export const quickFilters = {
 					const described = await obsidian.whatToggleSaysOfItself(base, view, caption);
 					assert.ok(
 						described !== null && /\binvalid\b/i.test(described),
-						`${of} does not show the quick filter "${caption}" as invalid; its toggle says ${described === null ? 'nothing' : `"${described}"`} of itself`,
+						`${of} does not show the quick filter "${caption}" as invalid; its toggle says ${quoted(described)} of itself`,
 					);
 					assert.ok(
 						saying === undefined || saying.test(described),
@@ -1104,7 +1118,7 @@ export const quickFilters = {
 			async shouldLetKeyboardReadWhyInvalid(caption: string, why: RegExp): Promise<void> {
 				const said = await obsidian.whatToggleSaysWhenKeyboardReachesIt(base, view, caption);
 				const of = `The toggle of the quick filter "${caption}" in the view "${view}" of the base "${base}", reached with the keyboard,`;
-				assert.ok(said !== null && /\binvalid\b/i.test(said), `${of} does not say it is invalid; it says ${said === null ? 'nothing' : `"${said}"`}`);
+				assert.ok(said !== null && /\binvalid\b/i.test(said), `${of} does not say it is invalid; it says ${quoted(said)}`);
 				assert.ok(why.test(said), `${of} does not say why it is invalid; it says "${said}"`);
 			},
 
