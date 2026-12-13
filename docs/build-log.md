@@ -113,6 +113,8 @@ The [first integrated scan](https://github.com/renatomen/quick-filters/actions/r
 
 **U5** [Pill actions, AE28–AE30](plans/2026-12-13-1735-feat-quick-filter-pill-actions-plan.md). On `f931eb2` neither right-click nor holding a pill offered Edit. After sharing the list menu, right-click offers Edit and Unpin, Shift+F10 lets the user unpin and a touch hold followed by dismissal leaves High off. The keyboard driver starts from ordinary toolbar navigation. Build, lint, 236 unit and 27 verdict tests, coverage and both affected host specifications passed. Physical phone gestures remain unverified. See the PR for Linux and analysis results.
 
+**U5.1** [AE8](plans/2026-12-13-1554-feat-quick-filter-drafts-plan.md). [Integrated Linux](https://github.com/renatomen/quick-filters/actions/runs/49068140571/job/150935202342) on `a5fd5f4` saw no preview after Edit. Twelve instrumented local phone entries passed, with the outgoing list and incoming draft briefly present together. The trace cannot establish which event was missed on Linux. The driver now waits for the actual menu entry to settle, taps it on the phone and requires the editor to arrive as well as the list to disappear. Twelve touch entries in the same session and the unchanged phone examples passed. Removed the diagnostic loop. No action retries, timeout increases or plugin changes. Build, lint, 236 unit and 27 verdict tests and coverage passed. See the repair PR for both Linux and analysis checks.
+
 ### Original plugin build
 
 Status values: todo, in progress, done (with commit), blocked.
