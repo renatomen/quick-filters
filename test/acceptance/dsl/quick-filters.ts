@@ -50,6 +50,33 @@ async function shouldBeListedAs(expected: ToggleDrawing, inWords: string, captio
 }
 
 export const quickFilters = {
+	draft: {
+		async name(caption: string): Promise<void> {
+			await obsidian.nameNewQuickFilter(caption);
+		},
+
+		async requirePriority(priority: string): Promise<void> {
+			await obsidian.addPriorityCondition(priority);
+		},
+
+		async startAnotherCondition(): Promise<void> {
+			await obsidian.addUnfinishedCondition();
+		},
+
+		async create(): Promise<void> {
+			await obsidian.createFromDraft();
+			await quickFilters.preview.shouldBeClosed();
+		},
+
+		async shouldRefuseCreation(why: RegExp): Promise<void> {
+			await obsidian.createFromDraft();
+			await eventually(async () => {
+				const problem = await obsidian.draftProblem();
+				assert.match(problem ?? '', why, `The draft should explain why it cannot be created, but says ${quoted(problem)}`);
+			});
+		},
+	},
+
 	preview: {
 		async changePriorityTo(priority: string): Promise<void> {
 			await obsidian.changePreviewPriority(priority);
@@ -600,6 +627,16 @@ export const quickFilters = {
 			/** Opens the actions of the quick filters of the view, with their button beside the control of its list, and leaves them open. */
 			async openActions(): Promise<void> {
 				await obsidian.openActionsOfView(base, view);
+			},
+
+			async startNewQuickFilter(): Promise<void> {
+				await obsidian.openNewQuickFilter(base, view);
+			},
+
+			async startNewQuickFilterByKeyboard(): Promise<void> {
+				await this.openActions();
+				await quickFilters.actions.shouldOffer('New quick filter');
+				await quickFilters.actions.takeWithKeyboard('New quick filter');
 			},
 
 			/**

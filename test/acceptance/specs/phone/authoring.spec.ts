@@ -43,6 +43,27 @@ describe('Trying a quick filter on a phone', () => {
 		await quickFilters.dismissList();
 	});
 
+	// AE11
+	it('should create a quick filter on a phone without switching it on', async () => {
+		await devices.shouldBeAPhone();
+		await vault.empty();
+		await devices.rememberNoSwitches();
+		await notes.create('Alpha', { priority: 'high' });
+		await notes.create('Beta', { priority: 'low' });
+		await bases.create('Phone', { views: [{ name: 'Tasks' }] });
+		const tasks = bases.view('Phone', 'Tasks');
+		const filters = quickFilters.inView('Phone', 'Tasks');
+		await tasks.shouldShow('Alpha', 'Beta');
+
+		await filters.startNewQuickFilter();
+		await quickFilters.draft.name('Low');
+		await quickFilters.draft.requirePriority('low');
+		await quickFilters.preview.shouldMatch('Beta');
+		await quickFilters.draft.create();
+		await filters.shouldShowAsOff('Low');
+		await tasks.shouldGoOnShowing('Alpha', 'Beta');
+	});
+
 	// AE8
 	it('should let me try a different priority and return to the same tasks', async () => {
 		await devices.shouldBeAPhone();

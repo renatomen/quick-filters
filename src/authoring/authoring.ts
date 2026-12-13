@@ -8,6 +8,7 @@ import type { SwitchStore } from '../state/switch-store';
 import type { Editing } from '../ui/editing';
 import type { ViewAction } from '../ui/menu';
 import type { BaseToChange } from './change';
+import { createQuickFilter } from './create';
 import { discardCopy, EDIT, editByCopy } from './edit';
 import { Edits } from './edits';
 import { ADD_TO_VIEW, addQuickFilterToView, DELETE, deleteQuickFilter, PIN, pinQuickFilter, REMOVE_FROM_VIEW, removeQuickFilterFromView, RENAME, renameQuickFilter, UNPIN, whyNothingToAdd } from './manage';
@@ -67,6 +68,12 @@ export class Authoring {
 		const { base, viewName } = offering;
 		return [
 			{
+				title: 'New quick filter',
+				icon: 'plus',
+				withheld: () => Promise.resolve(this.whyNotEdit(offering)),
+				take: () => this.openDraft(offering),
+			},
+			{
 				title: SAVE_FILTER,
 				icon: 'filter',
 				// A filter saved where quick filters cannot narrow would stop narrowing the view at all.
@@ -89,7 +96,7 @@ export class Authoring {
 				title: 'Preview',
 				icon: 'eye',
 				withheld: () => Promise.resolve(this.whyNotEdit(offering)),
-				take: () => this.tryFilter(offering, caption),
+				take: () => this.openDraft(offering, caption),
 			},
 			{
 				title: EDIT,
@@ -107,12 +114,13 @@ export class Authoring {
 		];
 	}
 
-	private tryFilter(offering: Offering, caption: string): void {
+	private openDraft(offering: Offering, caption?: string): void {
 		const { view, viewName, base } = offering;
 		const place = view.place;
 		const offered = readOffered(view.baseInMemory(), viewName);
 		const chosen = offered.find((item) => item.caption === caption);
-		if (!place || !chosen || view.base?.key !== base.key || view.viewName !== viewName || this.whyNotEdit(offering)) {
+		const current = () => view.base?.key === base.key && view.viewName === viewName && !this.whyNotEdit(offering);
+		if (!place || (caption !== undefined && !chosen) || !current()) {
 			new Notice('This view changed. Open the quick filter again.');
 			return;
 		}
@@ -121,8 +129,19 @@ export class Authoring {
 		const others = offered.filter((item) => item.caption !== caption && active.includes(item.caption)).map((item) => item.criteria);
 		const invalid = others.length ? view.whyInvalid(others) : [];
 		this.closePreview();
-		this.preview = new Preview(this.around.app, chosen, view, others.filter((_, index) => !invalid[index]), () => {
-			this.preview = null;
+		this.preview = new Preview(this.around.app, {
+			view,
+			others: others.filter((_, index) => !invalid[index]),
+			mode: chosen ? { chosen } : {
+				create: async (name, criteria) => {
+					if (!current()) return 'The view changed. Reopen the draft.';
+					const problem = await createQuickFilter(this.toChange(base), viewName, name, criteria);
+					// Closed embeds can still remember a filter removed outside this plugin.
+					if (!problem) this.around.switches.forgotten(base.key, name);
+					return problem;
+				},
+			},
+			closed: () => { this.preview = null; },
 		});
 		this.preview.open();
 	}
