@@ -111,7 +111,7 @@ export class Authoring {
 			pinned
 				? { title: UNPIN, icon: 'pin-off', take: () => void this.pin(offering, caption, false) }
 				: { title: PIN, icon: 'pin', take: () => void this.pin(offering, caption, true) },
-			{ title: REMOVE_FROM_VIEW, icon: 'list-minus', take: () => void this.removeFromView(offering, caption) },
+			{ kind: 'remove', title: REMOVE_FROM_VIEW, icon: 'list-minus', take: () => this.removeFromView(offering, caption) },
 			{ title: DELETE, icon: 'trash-2', warning: true, take: () => void this.delete(offering, caption) },
 		];
 	}
@@ -349,10 +349,12 @@ export class Authoring {
 	 * offers the quick filter once more. Once the base has answered its views are handed out again,
 	 * and the other views go on as they were.
 	 */
-	private async removeFromView({ base, viewName }: Offering, caption: string): Promise<void> {
-		if (await removeQuickFilterFromView(this.toChange(base), viewName, caption)) {
-			this.around.switches.removedFromView(base.key, viewName, caption);
-		}
+	private async removeFromView(offering: Offering, caption: string): Promise<boolean> {
+		if (!this.stillShowing(offering, caption)) return false;
+		const { base, viewName } = offering;
+		if (!(await removeQuickFilterFromView(this.toChange(base), viewName, caption))) return false;
+		this.around.switches.removedFromView(base.key, viewName, caption);
+		return true;
 	}
 
 	/** A base, as an action gets at it: through the base Bases holds in memory wherever it is shown. */

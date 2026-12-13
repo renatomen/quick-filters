@@ -92,8 +92,8 @@ export default class QuickFiltersPlugin extends Plugin {
 		const offered = readOffered(base, viewName);
 		let remaining: QuickFilterDefinition[] | undefined;
 		const additional = (expected = offered) => {
-			// A confirmed addition can precede the redraw. Pin changes leave membership alone.
-			if (expected.length !== offered.length) return readNotOffered(base, viewName, expected);
+			// Confirmed changes can precede the redraw, including adding one choice and removing another.
+			if (expected !== offered) return readNotOffered(base, viewName, expected);
 			remaining ??= readNotOffered(base, viewName, offered);
 			return remaining;
 		};
@@ -143,11 +143,12 @@ export default class QuickFiltersPlugin extends Plugin {
 				offer: (expected = offered) => {
 					const now = view.place;
 					const switchedOn = now ? this.switches.switchedOn(now, viewName) : [];
+					const original = expected === offered ? null : new Set(offered.map(({ caption }) => caption));
 					return JSON.stringify({
 						base: shown?.key, viewName, offered: expected,
 						additional: additional(expected),
-						states: expected.map(({ caption, criteria }, index) => [
-							index < offered.length ? invalid.get(caption) ?? null : view.whyInvalid([criteria])[0],
+						states: expected.map(({ caption, criteria }) => [
+							original && !original.has(caption) ? view.whyInvalid([criteria])[0] : invalid.get(caption) ?? null,
 							switchedOn.includes(caption),
 						]),
 					});

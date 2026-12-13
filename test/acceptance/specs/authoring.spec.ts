@@ -1131,6 +1131,7 @@ describe('Renaming a quick filter, deleting it, and choosing which views offer i
 		await bases.view('Removed', 'Mine').shouldShow('Alpha');
 
 		await quickFilters.inView('Removed', 'Mine').removeFromView('Project');
+		await quickFilters.dismissList();
 
 		await bases.view('Removed', 'Mine').shouldShow('Alpha', 'Beta');
 		await quickFilters.inView('Removed', 'Mine').shouldShowTogglesFor();

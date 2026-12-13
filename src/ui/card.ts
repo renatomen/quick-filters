@@ -59,6 +59,8 @@ export function showChoice(row: HTMLElement, caption: string, pinned: boolean | 
 	const pin = row.querySelector<HTMLButtonElement>('.quick-filters-pin');
 	if (pin) {
 		pin.disabled = saving;
+		const menu = row.querySelector<HTMLButtonElement>('.quick-filters-row-actions');
+		if (menu) menu.disabled = saving;
 		pin.setAttribute('aria-label', `${pinned ? 'Unpin' : 'Pin'} ${caption}`);
 		pin.setAttribute('aria-pressed', String(pinned));
 		return;

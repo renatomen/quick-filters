@@ -1814,7 +1814,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		await this.takeActionOfQuickFilter(caption, action, where);
 	}
 
-	/** Chooses an action from the actions of a quick filter, which are open, and waits for the list of quick filters to go, as it goes when an action is taken. */
+	/** Wait for the action menu to close after removal. Other actions also dismiss the list. */
 	private async takeActionOfQuickFilter(caption: string, action: QuickFilterAction, where: string): Promise<void> {
 		const item = menuItem(QUICK_FILTER_ACTIONS[action]);
 		const problem = `The actions of ${where} do not offer to ${action} it.`;
@@ -1831,7 +1831,14 @@ export class WdioObsidianDriver implements ObsidianDriver {
 				timeoutMsg: `Edit did not open a draft for ${where}.`,
 			});
 		}
-		// An action taken closes the list first. At the size of a phone Obsidian slides the list away, and while it goes
+		if (action === 'remove') {
+			await browser.waitUntil(async () => !(await browser.$(ACTIONS_MENU).isExisting()), {
+				timeout: CONTROL_TIMEOUT_MS,
+				timeoutMsg: `The menu stayed open after removing "${caption}".`,
+			});
+			return;
+		}
+		// At the size of a phone Obsidian slides the list away, and while it goes
 		// it is still there: a next step would take it for a list that is open, and look in it for rows that are going.
 		await browser.waitUntil(async () => !(await this.quickFilterListOpen()), {
 			timeout: CONTROL_TIMEOUT_MS,

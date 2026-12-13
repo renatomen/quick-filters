@@ -1,4 +1,5 @@
 import { FuzzySuggestModal, Notice, setIcon, type App, type FuzzyMatch } from 'obsidian';
+import { ChoiceQueue } from './choice-queue';
 import type { ToggleHost } from '../bases/toolbar-host';
 import { drawCard, showChoice, Inspector, type Inspection } from './card';
 import type { OfferedQuickFilter, QuickFilterDefinition } from '../definitions/model';
@@ -58,7 +59,7 @@ export interface ListControl {
  *
  * Each row has a button of its own, called "Actions for" and the caption, which shows what
  * `actionsOf` gives for the quick filter in a menu. Pressing it chooses nothing, and the list
- * stays open until one of the actions is taken: then it closes, and the action is taken.
+ * stays open for removal from this view. Other menu actions close the list first.
  *
  * The control shows how many of the quick filters are drawn as on, as a number beside its icon and
  * in what it is called, so that it stays in sight how many are narrowing the view when not every
@@ -184,7 +185,7 @@ class QuickFilterList extends FuzzySuggestModal<QuickFilterDefinition> {
 	private readonly inspector: Inspector;
 	private entire = false;
 	private readonly saving = new Set<string>();
-	private saves = Promise.resolve();
+	private readonly saves = new ChoiceQueue();
 
 	constructor(
 		app: App,
@@ -294,7 +295,7 @@ class QuickFilterList extends FuzzySuggestModal<QuickFilterDefinition> {
 			return;
 		}
 		this.close();
-		create.take();
+		void create.take();
 	}
 
 	override getItems(): QuickFilterDefinition[] {
@@ -326,17 +327,24 @@ class QuickFilterList extends FuzzySuggestModal<QuickFilterDefinition> {
 
 	private saveChoice(item: QuickFilterDefinition, pinned?: boolean): void {
 		const { caption } = item;
+		const callbacks = this.callbacks;
+		this.queueChoice(caption, async () => {
+			if (pinned === undefined) {
+				if (!(await callbacks.add(caption))) return false;
+				this.quickFilters = [...this.quickFilters, { ...item, pinned: false }];
+			} else {
+				if (!(await callbacks.pin(caption, pinned))) return false;
+				this.quickFilters = this.quickFilters.map((filter) => filter.caption === caption ? { ...filter, pinned } : filter);
+			}
+			return true;
+		});
+	}
+
+	private queueChoice(caption: string, save: () => Promise<boolean>): void {
 		if (this.saving.has(caption)) return;
 		this.saving.add(caption);
 		this.refreshChoice(caption);
-		const callbacks = this.callbacks;
-		this.saves = this.saves.then(async () => {
-			if (pinned === undefined) {
-				if (await callbacks.add(caption)) this.quickFilters = [...this.quickFilters, { ...item, pinned: false }];
-			} else if (await callbacks.pin(caption, pinned)) {
-				this.quickFilters = this.quickFilters.map((filter) => filter.caption === caption ? { ...filter, pinned } : filter);
-			}
-		}).catch(() => {
+		void this.saves.run(save).catch(() => {
 			new Notice('Could not confirm the change. Check the base before trying again.');
 		}).finally(() => {
 			this.saving.delete(caption);
@@ -361,24 +369,37 @@ class QuickFilterList extends FuzzySuggestModal<QuickFilterDefinition> {
 		}
 	}
 
-	/**
-	 * Shows the actions of a quick filter in a menu under their button. The list stays as it is
-	 * behind the menu; when one of the actions is taken, the list closes first. A menu that goes
-	 * with no action taken leaves the keyboard where the list is searched.
-	 */
 	private showActionsOf(quickFilter: QuickFilterDefinition, button: HTMLElement): void {
-		let taken = false;
+		const { caption } = quickFilter;
+		if (this.saving.has(caption)) return;
+		let closing = false;
 		void showActions(this.callbacks.actionsOf(quickFilter), button, {
-			taken: () => {
-				taken = true;
+			take: (action) => {
+				if (action.kind === 'remove') {
+					this.queueChoice(caption, async () => {
+						if (!(await action.take())) return false;
+						this.removed(caption);
+						return true;
+					});
+					return;
+				}
+				closing = true;
 				this.close();
+				action.take();
 			},
 			hidden: () => {
-				if (!taken) {
-					this.inputEl.focus();
-				}
+				if (!closing) this.inputEl.focus();
 			},
 		});
+	}
+
+	private removed(caption: string): void {
+		this.quickFilters = this.quickFilters.filter((filter) => filter.caption !== caption);
+		if (!this.modalEl.isConnected) return;
+		// Rebuild Obsidian's keyboard choices as well as the cards, keeping the same search.
+		const top = this.resultContainerEl.scrollTop;
+		this.inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+		this.resultContainerEl.scrollTop = top;
 	}
 
 	/**

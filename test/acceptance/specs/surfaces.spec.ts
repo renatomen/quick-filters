@@ -170,6 +170,7 @@ describe('A base embedded in a note', () => {
 		await notes.close('Home');
 		await bases.open('Back again');
 		await quickFilters.inView('Back again', 'Everything').removeFromView('Project');
+		await quickFilters.dismissList();
 		await bases.view('Back again', 'Everything').shouldOffer();
 		await quickFilters.inView('Back again', 'Everything').addToView('Project');
 		await bases.view('Back again', 'Everything').shouldOffer({ caption: 'Project', pinned: false });
