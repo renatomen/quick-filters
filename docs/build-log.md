@@ -66,6 +66,8 @@ Follow the [workflow plan](plans/2026-12-13-1148-chore-development-workflow-plan
 
 The first hosted run indexed all 98 tracked files, imported LCOV and rejected one new shell finding (S7679). Naming the endpoint argument cleared it. The [driver probe](https://github.com/renatomen/quick-filters/pull/2) then passed incorrectly with automatic classification. The scanner ignored the explicit test patterns and marked the driver as test code. Disable [automatic configuration](https://docs.sonarsource.com/sonarqube-cloud/analyzing-source-code/scanners/sonarscanner-cli#scanner-cli-automatic-configuration) so only executable cases receive that classification.
 
+The verdict reads the policy from the protected base once it exists. Only the first base lacks the script. Review changes to the workflow itself before integration. The empty `.gitar/config/disabled` opts this repository out of the [extra review agent](https://community.sonarsource.com/t/now-available-in-beta-agentic-code-reviews-on-github-pull-requests/192393) after the first merge. Static analysis stays on.
+
 ### Original plugin build
 
 Status values: todo, in progress, done (with commit), blocked.
