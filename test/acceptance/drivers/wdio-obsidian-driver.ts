@@ -1718,7 +1718,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 			// Selecting the value on a phone opens the Advanced filter sheet over Cancel.
 			const previous = await browser.$(value).getText();
 			await browser.keys(END_KEY);
-			for (let i = 0; i < previous.length; i++) await browser.keys('Backspace');
+			await inSequence(previous, () => browser.keys('Backspace'));
 		} else {
 			await browser.keys([CONTROL_KEY, 'a']);
 		}
