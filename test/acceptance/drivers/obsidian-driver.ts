@@ -532,6 +532,9 @@ export interface ObsidianDriver {
 	saveSharedDraft(): Promise<void>;
 	forkDraft(): Promise<void>;
 	draftViews(): Promise<string[]>;
+	availabilityOptions(): Promise<string[]>;
+	chooseAvailability(option: 'This view' | 'All views' | 'Selected'): Promise<void>;
+	toggleDraftView(view: string): Promise<void>;
 	draftProblem(): Promise<string | null>;
 	changePreviewPriority(priority: string): Promise<void>;
 	previewMatches(): Promise<{ summary: string; names: string[] } | null>;

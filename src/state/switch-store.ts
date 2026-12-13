@@ -121,6 +121,14 @@ export class SwitchStore {
 		this.changeIn(base, (on, inView) => (inView === view && on.includes(caption) ? on.filter((other) => other !== caption) : on));
 	}
 
+	/** A newly added view may still have stale switches in closed embeds. */
+	reassigned(base: string, caption: string, before: string[], after: string[]): void {
+		const had = new Set(before);
+		const has = new Set(after);
+		this.changeIn(base, (on, view) => had.has(view) !== has.has(view) && on.includes(caption)
+			? on.filter((other) => other !== caption) : on);
+	}
+
 	/** Changes what is kept as on in every view of every place that shows the base of a key, and writes the document when that changed anything. */
 	private changeIn(base: string, change: (on: string[], view: string) => string[]): void {
 		const switches = switchesIn(this.storage.read());

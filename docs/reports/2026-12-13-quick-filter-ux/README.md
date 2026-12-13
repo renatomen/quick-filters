@@ -4,7 +4,7 @@
 
 [Implementation plan](../../plans/2026-12-13-1554-feat-quick-filter-drafts-plan.md) · [Progress](../../build-log.md#quick-filter-drafts-2026-12-13)
 
-This report records the original design and experiment. The first [implementation](https://github.com/renatomen/quick-filters/pull/19) added a disposable Preview to the actions of an existing quick filter. [Creation](../../plans/2026-12-13-1637-feat-create-quick-filter-plan.md) adds a blank draft and explicit Create. [Edit](../../plans/2026-12-13-1657-feat-edit-quick-filter-plan.md) now opens the same draft and offers a shared save or a new filter. The mockup also demonstrates view assignment and navigation that remain design proposals.
+This report records the original design and experiment. The first [implementation](https://github.com/renatomen/quick-filters/pull/19) added a disposable Preview to the actions of an existing quick filter. [Creation](../../plans/2026-12-13-1637-feat-create-quick-filter-plan.md) adds a blank draft and explicit Create. [Edit](../../plans/2026-12-13-1657-feat-edit-quick-filter-plan.md) now opens the same draft and offers a shared save or a new filter. [Availability](../../plans/2026-12-13-1717-feat-quick-filter-availability-plan.md) lets users choose the views in either draft. The mockup also shows proposed navigation.
 
 A person browsing a base should be able to create, inspect, try and edit a reusable filter without leaving the view or preparing a temporary one. They should be able to abandon a draft and carry on where they were. The native editor experiment showed a way to do this in Obsidian 1.15.1.
 

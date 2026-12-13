@@ -4,19 +4,23 @@ import { notes } from '../dsl/notes';
 import { quickFilters } from '../dsl/quick-filters';
 import { vault } from '../dsl/vault';
 
-describe('Creating a quick filter from scratch', () => {
-	const tasks = bases.view('Tasks', 'Open');
-	const filters = quickFilters.inView('Tasks', 'Open');
-	const { draft, preview } = quickFilters;
+const tasks = bases.view('Tasks', 'Open');
+const filters = quickFilters.inView('Tasks', 'Open');
+const { draft, preview } = quickFilters;
 
+async function createTaskNotes(): Promise<void> {
+	await vault.empty();
+	await devices.rememberNoSwitches();
+	await notes.create('Alpha', { priority: 'high', status: 'open' });
+	await notes.create('Beta', { priority: 'low', status: 'open' });
+	await notes.create('Gamma', { priority: 'low', status: 'done' });
+}
+
+describe('Creating a quick filter from scratch', () => {
 	beforeEach(async () => {
-		await vault.empty();
-		await devices.rememberNoSwitches();
-		await notes.create('Alpha', { priority: 'high', status: 'open' });
-		await notes.create('Beta', { priority: 'low', status: 'open' });
-		await notes.create('Gamma', { priority: 'low', status: 'done' });
+		await createTaskNotes();
 		await bases.create('Tasks', {
-			views: [{ name: 'Open', filter: 'status != "done"' }, { name: 'All' }],
+			views: [{ name: 'Open', filter: 'status != "done"' }, { name: 'All' }, { name: 'Inbox' }],
 		});
 		await tasks.shouldShow('Alpha', 'Beta');
 	});
@@ -30,6 +34,33 @@ describe('Creating a quick filter from scratch', () => {
 		await draft.name('Low');
 		await draft.requirePriority('low');
 	}
+
+	// AE23
+	it('should offer to share a new filter with one, all or selected views', async () => {
+		await filters.startNewQuickFilterByKeyboard();
+		await draft.shouldOfferActions('This view', 'All views', 'Selected');
+	});
+
+	// AE24
+	it('should offer Low in all views but pin it only in Open', async () => {
+		await draftLow();
+		await draft.offerInAllViews();
+		await draft.create();
+		await tasks.shouldOffer({ caption: 'Low', pinned: true });
+		await bases.view('Tasks', 'All').shouldOffer({ caption: 'Low', pinned: false });
+		await bases.view('Tasks', 'Inbox').shouldOffer({ caption: 'Low', pinned: false });
+	});
+
+	// AE25
+	it('should offer Low only in the selected views Open and Inbox', async () => {
+		await draftLow();
+		await draft.selectViews();
+		await draft.toggleView('Inbox');
+		await draft.create();
+		await tasks.shouldOffer({ caption: 'Low', pinned: true });
+		await bases.view('Tasks', 'All').shouldOffer();
+		await bases.view('Tasks', 'Inbox').shouldOffer({ caption: 'Low', pinned: false });
+	});
 
 	// AE9
 	it('should preview only open low priority tasks while creating Low', async () => {
@@ -63,6 +94,7 @@ describe('Creating a quick filter from scratch', () => {
 		await draft.create();
 		await tasks.shouldOffer({ caption: 'Low', pinned: true });
 		await bases.view('Tasks', 'All').shouldOffer();
+		await bases.view('Tasks', 'Inbox').shouldOffer();
 	});
 
 	// AE13
@@ -102,5 +134,45 @@ describe('Creating a quick filter from scratch', () => {
 		await draft.create();
 		await filters.switchOn('Later');
 		await tasks.shouldShow('Beta');
+	});
+});
+
+describe('Changing where Low is available', () => {
+	beforeEach(async () => {
+		await createTaskNotes();
+		await bases.create('Tasks', {
+			quickFilters: [{ caption: 'Low', criteria: 'priority == "low"' }],
+			views: [
+				{ name: 'Open', filter: 'status != "done"', offers: [{ caption: 'Low', pinned: true }] },
+				{ name: 'All' },
+				{ name: 'Inbox', offers: [{ caption: 'Low', pinned: false }] },
+			],
+		});
+		await tasks.shouldShow('Alpha', 'Beta');
+	});
+
+	afterEach(async () => {
+		await preview.cancelIfOpen();
+	});
+
+	// AE26
+	it('should remove Low from Open and keep it in Inbox', async () => {
+		await filters.edit('Low');
+		await draft.toggleView('Open');
+		await draft.saveChanges();
+		await tasks.shouldOffer();
+		await bases.view('Tasks', 'All').shouldOffer();
+		await bases.view('Tasks', 'Inbox').shouldOffer({ caption: 'Low', pinned: false });
+	});
+
+	// AE27
+	it('should leave the base untouched when cancelling a change to the selected views', async () => {
+		const original = await bases.base('Tasks').rememberedAsItIs();
+		await filters.edit('Low');
+		await draft.toggleView('Open');
+		await draft.shouldAffect('Inbox');
+		await draft.shouldOfferActions('Save changes');
+		await preview.cancel();
+		await original.shouldBeExactlyAsItWas();
 	});
 });

@@ -14,14 +14,15 @@ Changing the quick filters themselves (saving, editing, renaming, pinning, delet
 
 You don't need to write any YAML. In a view's toolbar, the **Quick filter actions** button (three dots) offers:
 
-- **New quick filter** opens a blank draft with Obsidian’s condition editor. Name it, choose the conditions and check the preview. **Create** pins it here, switched off. The view keeps its own filter. **Cancel** discards the draft. Finish or remove any unfinished conditions before creating.
+- **New quick filter** opens a blank draft with Obsidian’s condition editor. Name it, choose the conditions and check the preview. By default **Create** pins it here, switched off. The view keeps its own filter. **Cancel** discards the draft. Finish or remove any unfinished conditions before creating.
 - **Save filter as quick filter**: build a filter with Bases' own filter editor first. This asks for a caption and moves the view's filter into a new quick filter. If the view's filter requires all of several conditions, it asks whether to save the whole filter or one of them. The new quick filter is offered and pinned in this view and switched on there, so the view shows the same notes as before.
 - **Add quick filter to this view**: offers a quick filter the base defines that this view doesn't offer yet.
 
 In the list of quick filters, each row has a button of its own (**Actions for** and the caption) with:
 
 - **Edit** opens a private draft in Obsidian’s condition editor. Try changes and see up to six matching notes. The preview replaces the chosen filter and keeps the other active filters and the view’s own conditions. Counts use completed conditions before search and row limits. Cancel or close to discard.
-- **Save changes** updates the filter in every view listed in the editor. A shared filter’s button shows the number of views. Existing switches stay as set. **Save as new** keeps the original and lets you name a separate filter, pinned here and switched off.
+- Choose **This view**, **All views** (the views that exist now) or **Selected** in a new draft or an edit. Under **Selected**, tick each view that should offer the filter. Clear every box to keep it in the base alone. The preview always uses the view you started in.
+- **Save changes** updates the shared filter and its availability together. Views that keep the filter retain their pins and switches. Removing a view clears its pin and switch. Newly included views start unpinned and off. **Save as new** keeps the original and opens a separate draft with the current conditions and default availability. A new filter starts off and gets a pin only in the current view, if included.
 - **Copy to view filter** immediately copies the quick filter's criteria into the view's filter so you can change them in Bases' filter editor. The view says "Editing" and the caption, with **Save over** to replace the quick filter with what the filter now holds (after you confirm), and **Discard copy** to take the copy out again.
 - **Rename**: switches stay on under the new name on this device.
 - **Pin** or **Unpin**: moves the quick filter between the toggles and the list.

@@ -64,6 +64,30 @@ describe('Trying a quick filter on a phone', () => {
 		await tasks.shouldGoOnShowing('Alpha', 'Beta');
 	});
 
+	// AE25
+	it('should let me select Open and Inbox for Low on a phone', async () => {
+		await devices.shouldBeAPhone();
+		await vault.empty();
+		await devices.rememberNoSwitches();
+		await notes.create('Beta', { priority: 'low', status: 'open' });
+		await bases.create('Phone', {
+			views: [{ name: 'Open', filter: 'status != "done"' }, { name: 'All' }, { name: 'Inbox' }],
+		});
+		const open = bases.view('Phone', 'Open');
+		await open.shouldShow('Beta');
+
+		await quickFilters.inView('Phone', 'Open').startNewQuickFilter();
+		const { draft } = quickFilters;
+		await draft.name('Low');
+		await draft.requirePriority('low');
+		await draft.selectViews();
+		await draft.toggleView('Inbox');
+		await draft.create();
+		await open.shouldOffer({ caption: 'Low', pinned: true });
+		await bases.view('Phone', 'All').shouldOffer();
+		await bases.view('Phone', 'Inbox').shouldOffer({ caption: 'Low', pinned: false });
+	});
+
 	// AE8
 	it('should let me try a different priority and return to the same tasks', async () => {
 		await devices.shouldBeAPhone();

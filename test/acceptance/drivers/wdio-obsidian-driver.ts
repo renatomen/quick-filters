@@ -1672,8 +1672,29 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		await click(`${PREVIEW} .quick-filters-fork`, 'The edit offers no way to save as new.');
 	}
 
+	async availabilityOptions(): Promise<string[]> {
+		return browser.execute((selector) => Array.from(document.querySelectorAll(selector), (element) => element.textContent.trim()), `${PREVIEW} button`);
+	}
+
+	async chooseAvailability(option: 'This view' | 'All views' | 'Selected'): Promise<void> {
+		await this.chooseInDraft(`//div[contains(@class,"quick-filters-options")]/button[.="${option}"]`, option);
+	}
+
+	async toggleDraftView(view: string): Promise<void> {
+		await this.chooseInDraft(`//ul[contains(@class,"quick-filters-audience")]//label[.="${view}"]`, view);
+	}
+
+	private async chooseInDraft(selector: string, choice: string): Promise<void> {
+		await this.dismissPropertySuggestions();
+		await browser.execute((xpath) => {
+			const node = document.evaluate(xpath, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE).singleNodeValue;
+			if (node instanceof HTMLElement) node.scrollIntoView({ block: 'center' });
+		}, selector);
+		await click(selector, `Cannot choose ${choice} in the draft.`);
+	}
+
 	async draftViews(): Promise<string[]> {
-		return browser.execute((selector) => Array.from(document.querySelectorAll(selector), (element) => element.textContent), `${PREVIEW} .quick-filters-audience li`);
+		return browser.execute((selector) => Array.from(document.querySelectorAll(selector), (element) => element.textContent), `${PREVIEW} .quick-filters-audience li:not(:has(input:not(:checked)))`);
 	}
 
 	async draftProblem(): Promise<string | null> {
