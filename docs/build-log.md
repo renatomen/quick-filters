@@ -123,6 +123,8 @@ The [first integrated scan](https://github.com/renatomen/quick-filters/actions/r
 
 **U9** [Inspector drafts, AE44–AE49](plans/2026-12-13-1910-feat-quick-filter-inspector-plan.md). On `890d3a4` the inspector showed no Edit action and a confirmed edit rejected a definition with no assignments. Low now previews Beta without adding it to Everything. Cancel preserves the bytes. Editing its description keeps Low in the base alone. Duplicating it offers only the new Later filter alongside the earlier choices. Review found that syncing an assignment to Inbox could leave the open inspector saying Base only. AE49 detected this with the refresh disabled and passed after restoring it. The first red run also exceeded the switching budget. Both following runs passed the original limit. Build, lint, test types, 244 unit tests, 27 verdict tests, coverage and inspector examples passed. See the PR for Linux and analysis.
 
+**U10** [Repeated card actions, AE50–AE52](plans/2026-12-13-2111-fix-keep-filter-list-open-plan.md). On `018c334`, Add and Pin dismissed the list. Low and Lower now stay in the same search with disabled Added buttons. Pinning High and Medium and unpinning High leaves only the Medium pill. AE52 reproduced a second dismissal when two taps arrived before the first save finished. Counting outstanding changes keeps an earlier redraw from exposing a later unconfirmed change. Desktop and phone examples passed, as did build, lint, test types, 244 unit tests, 27 verdict tests and coverage. Two responsiveness examples exceeded their budgets during overlapping diagnostic runs and passed on the final build with unchanged limits. See the PR for Linux and analysis.
+
 ### Original plugin build
 
 Status values: todo, in progress, done (with commit), blocked.

@@ -19,6 +19,26 @@ describe('The quick filters a view chooses to offer, on a phone', () => {
 		await quickFilters.dismissList();
 	});
 
+	// AE50, at phone size
+	it('should keep both additions visible as I tap Add on two cards', async () => {
+		await notes.create('Alpha', { priority: 'high' });
+		await bases.create('Choices', {
+			quickFilters: [
+				{ caption: 'High', criteria: 'priority == "high"' },
+				{ caption: 'Low', criteria: 'priority == "low"' },
+			],
+			views: [{ name: 'Everything', offers: [] }],
+		});
+		const filters = quickFilters.inView('Choices', 'Everything');
+		await filters.openList();
+		await filters.searchEntireBase();
+		await filters.addFromCard('High');
+		await filters.shouldShowAdded('High');
+		await filters.addFromCard('Low');
+		await filters.shouldShowAdded('Low');
+		await filters.shouldShowAdded('High');
+	});
+
 	// AE37, at phone size
 	it('should show the exact priority query when I tap the High card', async () => {
 		await notes.create('Alpha', { priority: 'high' });

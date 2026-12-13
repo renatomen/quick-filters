@@ -19,8 +19,7 @@ export function drawCard(row: HTMLElement, { item, match }: FuzzyMatch<QuickFilt
 	renderResults(title, item.caption, match);
 	body.createDiv({ cls: 'quick-filters-summary', text: item.description || filterOnOneLine(item.criteria) });
 	const origin = body.createDiv('quick-filters-origin');
-	setIcon(origin, local ? 'layout-list' : 'database');
-	origin.appendText(local ? 'This view' : 'Base');
+	showOrigin(origin, local);
 	const beside = row.createDiv('suggestion-aux');
 	row.onclick = (event) => {
 		event.stopPropagation();
@@ -39,10 +38,7 @@ export function drawCard(row: HTMLElement, { item, match }: FuzzyMatch<QuickFilt
 		event.stopPropagation();
 		actions.switch();
 	};
-	const pin = beside.createEl('button', {
-		cls: 'clickable-icon quick-filters-pin',
-		attr: { 'aria-label': `${pinned ? 'Unpin' : 'Pin'} ${item.caption}`, 'aria-pressed': String(pinned) },
-	});
+	const pin = beside.createEl('button', { cls: 'clickable-icon quick-filters-pin' });
 	setIcon(pin, 'pin');
 	pin.onclick = (event) => {
 		event.stopPropagation();
@@ -57,6 +53,30 @@ export function drawCard(row: HTMLElement, { item, match }: FuzzyMatch<QuickFilt
 		event.stopPropagation();
 		actions.menu(menu);
 	};
+}
+
+export function showChoice(row: HTMLElement, caption: string, pinned: boolean | undefined, saving: boolean): void {
+	const pin = row.querySelector<HTMLButtonElement>('.quick-filters-pin');
+	if (pin) {
+		pin.disabled = saving;
+		pin.setAttribute('aria-label', `${pinned ? 'Unpin' : 'Pin'} ${caption}`);
+		pin.setAttribute('aria-pressed', String(pinned));
+		return;
+	}
+	const add = row.querySelector<HTMLButtonElement>('.quick-filters-add');
+	if (!add) return;
+	add.disabled = saving || pinned !== undefined;
+	if (pinned === undefined) return;
+	add.setText('Added');
+	add.setAttribute('aria-label', `${caption} added to this view`);
+	const origin = row.querySelector<HTMLElement>('.quick-filters-origin');
+	if (origin) showOrigin(origin, true);
+}
+
+function showOrigin(origin: HTMLElement, local: boolean): void {
+	origin.empty();
+	setIcon(origin, local ? 'layout-list' : 'database');
+	origin.appendText(local ? 'This view' : 'Base');
 }
 
 export interface Inspection {

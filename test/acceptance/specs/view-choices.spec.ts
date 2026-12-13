@@ -34,6 +34,59 @@ describe('The quick filters a view chooses to offer', () => {
 		],
 	};
 
+	describe('Setting up several quick filters in one list', () => {
+		const filters = quickFilters.inView('Choices', 'Everything');
+		const medium = { caption: 'Medium', criteria: 'priority == "medium"' };
+		const lower = { caption: 'Lower', criteria: 'priority == "lower"' };
+		const choices = [{ caption: 'High', pinned: false }, { caption: 'Medium', pinned: false }];
+
+		beforeEach(async () => {
+			await notes.create('Alpha', { priority: 'high' });
+			await bases.create('Choices', {
+				quickFilters: [high, medium, low, lower],
+				views: [{ name: 'Everything', offers: choices }],
+			});
+			await filters.openList();
+		});
+
+		// AE50
+		it('should let me add Low and Lower in the same search across the base', async () => {
+			await filters.searchEntireBase();
+			await filters.searchListFor('Low');
+			await filters.addFromCard('Low');
+			await filters.shouldShowAdded('Low');
+			await filters.shouldOfferToAdd('Lower');
+			await filters.addFromCard('Lower');
+			await filters.shouldShowAdded('Lower');
+			await filters.shouldFindInList('Low', 'Lower');
+			await bases.view('Choices', 'Everything').shouldOffer(
+				...choices, { caption: 'Low', pinned: false }, { caption: 'Lower', pinned: false },
+			);
+		});
+
+		// AE52
+		it('should keep both cards marked Added when I add Low and Lower in quick succession', async () => {
+			await filters.searchEntireBase();
+			await filters.shouldOfferToAdd('Lower');
+			await filters.addTogether('Low', 'Lower');
+			await filters.shouldShowAdded('Lower');
+			await filters.shouldShowAdded('Low');
+		});
+
+		// AE51
+		it('should let me pin High and Medium and unpin High before dismissing the list', async () => {
+			await filters.pinFromCard('High');
+			await filters.shouldShowPin('High', true);
+			await filters.pinFromCard('Medium');
+			await filters.shouldShowPin('Medium', true);
+			await filters.pinFromCard('High');
+			await filters.shouldShowPin('High', false);
+			await quickFilters.dismissList();
+			await quickFilters.shouldShowNoList();
+			await filters.shouldShowTogglesFor('Medium');
+		});
+	});
+
 	describe('Browsing filter cards', () => {
 		const filters = quickFilters.inView('Cards', 'Everything');
 		const { draft, preview } = quickFilters;

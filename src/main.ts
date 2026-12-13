@@ -91,7 +91,12 @@ export default class QuickFiltersPlugin extends Plugin {
 		drawEditing(host, offering && this.authoring.editingIn(offering));
 		const offered = readOffered(base, viewName);
 		let remaining: QuickFilterDefinition[] | undefined;
-		const additional = () => remaining ??= readNotOffered(base, viewName, offered);
+		const additional = (expected = offered) => {
+			// A confirmed addition can precede the redraw. Pin changes leave membership alone.
+			if (expected.length !== offered.length) return readNotOffered(base, viewName, expected);
+			remaining ??= readNotOffered(base, viewName, offered);
+			return remaining;
+		};
 		// A quick filter whose criteria Bases cannot understand is invalid, and cannot be switched: why, by caption.
 		const reasons = view.whyInvalid(offered.map(({ criteria }) => criteria));
 		const invalid = new Map(offered.flatMap(({ caption }, at): [string, string][] => (reasons[at] ? [[caption, reasons[at]]] : [])));
@@ -127,24 +132,24 @@ export default class QuickFiltersPlugin extends Plugin {
 				actionsOf,
 				additional,
 				inspect: (caption) => this.authoring.inspect(offering, caption),
-				add: (caption: string) => {
-					if (offering) void this.authoring.addToView(offering, caption);
-				},
-				pin: (caption: string, pinned: boolean) => {
-					if (offering) void this.authoring.pin(offering, caption, pinned);
-				},
+				add: async (caption) => !!offering && this.authoring.addToView(offering, caption),
+				pin: async (caption, pinned) => !!offering && this.authoring.pin(offering, caption, pinned),
 				viewActions: offering ? this.authoring.actionsOfView(offering) : [],
 			},
 			invalid,
 			// An open card must still describe the same definition, including a query from another view.
 			{
 				view,
-				offer: () => {
+				offer: (expected = offered) => {
 					const now = view.place;
 					const switchedOn = now ? this.switches.switchedOn(now, viewName) : [];
 					return JSON.stringify({
-						base: shown?.key, viewName, offered, additional: additional(),
-						states: offered.map(({ caption }) => [invalid.get(caption) ?? null, switchedOn.includes(caption)]),
+						base: shown?.key, viewName, offered: expected,
+						additional: additional(expected),
+						states: expected.map(({ caption, criteria }, index) => [
+							index < offered.length ? invalid.get(caption) ?? null : view.whyInvalid([criteria])[0],
+							switchedOn.includes(caption),
+						]),
 					});
 				},
 			},

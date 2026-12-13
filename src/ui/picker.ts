@@ -1,6 +1,6 @@
 import { FuzzySuggestModal, Notice, setIcon, type App, type FuzzyMatch } from 'obsidian';
 import type { ToggleHost } from '../bases/toolbar-host';
-import { drawCard, Inspector, type Inspection } from './card';
+import { drawCard, showChoice, Inspector, type Inspection } from './card';
 import type { OfferedQuickFilter, QuickFilterDefinition } from '../definitions/model';
 import { canSwitch, type Look } from './looks';
 import { showActions, type ViewAction } from './menu';
@@ -25,14 +25,14 @@ export interface ListOf {
 	 * exactly when they offer the same quick filters, alike in all the list shows of them. Asked when
 	 * the view is drawn anew while its list is open.
 	 */
-	offer(): string;
+	offer(expected?: OfferedQuickFilter[]): string;
 }
 
 interface ListCallbacks {
-	additional(): QuickFilterDefinition[];
+	additional(expected: OfferedQuickFilter[]): QuickFilterDefinition[];
 	inspect(caption: string): Inspection;
-	add(caption: string): void;
-	pin(caption: string, pinned: boolean): void;
+	add(caption: string): Promise<boolean>;
+	pin(caption: string, pinned: boolean): Promise<boolean>;
 	viewActions: ViewAction[];
 	lookOf: (quickFilter: QuickFilterDefinition) => Look;
 	onChoose: (quickFilter: QuickFilterDefinition) => void;
@@ -68,7 +68,7 @@ export interface ListControl {
  *
  * A list that is open stays open when the view it is the list of is drawn anew offering what it
  * offered, as `of` tells: what is typed in it, its rows and a menu open in one of them stay as they
- * are, and it goes on with what is given here. When the view offers anything else, the list closes.
+ * are, and it goes on with what is given here. Only changes confirmed by this list can alter the offer without closing it.
  * The list of another view is left as it is.
  */
 export function drawListControl(
@@ -113,7 +113,7 @@ export function drawListControl(
 		mine = list;
 	};
 	if (openList?.of.view === of.view) {
-		if (openList.of.offer() === of.offer()) {
+		if (openList.list.matches(openList.of, of)) {
 			openList.list.offerAnew(quickFilters, callbacks, whyInvalid, control);
 			own(openList.list);
 		} else {
@@ -183,6 +183,8 @@ class QuickFilterList extends FuzzySuggestModal<QuickFilterDefinition> {
 	private readonly rows = new Map<QuickFilterDefinition, HTMLElement>();
 	private readonly inspector: Inspector;
 	private entire = false;
+	private readonly saving = new Set<string>();
+	private saves = Promise.resolve();
 
 	constructor(
 		app: App,
@@ -228,6 +230,11 @@ class QuickFilterList extends FuzzySuggestModal<QuickFilterDefinition> {
 			// The keys are used up: nothing is chosen by them.
 			return false;
 		});
+	}
+
+	// Bases redraws after the save settles. Accept exactly the choices this list has confirmed.
+	matches(previous: ListOf, next: ListOf): boolean {
+		return previous.offer(this.quickFilters) === next.offer();
 	}
 
 	/**
@@ -291,7 +298,7 @@ class QuickFilterList extends FuzzySuggestModal<QuickFilterDefinition> {
 	}
 
 	override getItems(): QuickFilterDefinition[] {
-		return this.entire ? [...this.quickFilters, ...this.callbacks.additional()] : this.quickFilters;
+		return this.entire ? [...this.quickFilters, ...this.callbacks.additional(this.quickFilters)] : this.quickFilters;
 	}
 
 	override getItemText(quickFilter: QuickFilterDefinition): string {
@@ -303,19 +310,44 @@ class QuickFilterList extends FuzzySuggestModal<QuickFilterDefinition> {
 		const pinned = 'pinned' in item && typeof item.pinned === 'boolean' ? item.pinned : undefined;
 		drawCard(row, value, pinned, {
 			inspect: () => this.inspector.inspect(row, item),
-			add: () => {
-				this.close();
-				this.callbacks.add(item.caption);
-			},
+			add: () => this.saveChoice(item),
 			switch: () => this.onChooseItem(item),
-			pin: () => {
-				this.close();
-				this.callbacks.pin(item.caption, !pinned);
-			},
+			pin: () => this.saveChoice(item, !this.choice(item)?.pinned),
 			menu: (button) => this.showActionsOf(item, button),
 		});
 		this.rows.set(item, row);
+		showChoice(row, item.caption, pinned, this.saving.has(item.caption));
 		if (pinned !== undefined) this.showLook(item, row);
+	}
+
+	private choice(item: QuickFilterDefinition): OfferedQuickFilter | undefined {
+		return this.quickFilters.find(({ caption }) => caption === item.caption);
+	}
+
+	private saveChoice(item: QuickFilterDefinition, pinned?: boolean): void {
+		const { caption } = item;
+		if (this.saving.has(caption)) return;
+		this.saving.add(caption);
+		this.refreshChoice(caption);
+		const callbacks = this.callbacks;
+		this.saves = this.saves.then(async () => {
+			if (pinned === undefined) {
+				if (await callbacks.add(caption)) this.quickFilters = [...this.quickFilters, { ...item, pinned: false }];
+			} else if (await callbacks.pin(caption, pinned)) {
+				this.quickFilters = this.quickFilters.map((filter) => filter.caption === caption ? { ...filter, pinned } : filter);
+			}
+		}).catch(() => {
+			new Notice('Could not confirm the change. Check the base before trying again.');
+		}).finally(() => {
+			this.saving.delete(caption);
+			this.refreshChoice(caption);
+		});
+	}
+
+	private refreshChoice(caption: string): void {
+		for (const [item, row] of this.rows) {
+			if (item.caption === caption) showChoice(row, caption, this.choice(item)?.pinned, this.saving.has(caption));
+		}
 	}
 
 	/** Shows the actions of the quick filter the list has picked out, as a press of the button in its row does. Nothing when the list holds no row. */

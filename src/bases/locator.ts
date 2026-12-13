@@ -104,7 +104,7 @@ export class ViewLocator extends Component {
 	/** The elements `sizes` watches. One is never watched twice: watched again, it would be reported again, and so on for ever. */
 	private watched = new WeakSet<Element>();
 	/** The places whose base is being changed: their views are not handed out until the change is settled. */
-	private readonly held = new Set<BasesController>();
+	private readonly held = new Map<BasesController, number>();
 
 	constructor(
 		private readonly app: App,
@@ -158,7 +158,7 @@ export class ViewLocator extends Component {
 			change: async (how) => {
 				const changing = places();
 				for (const controller of changing) {
-					this.held.add(controller);
+					this.held.set(controller, (this.held.get(controller) ?? 0) + 1);
 				}
 				try {
 					return await changeInEveryPlace(this.app, base, changing, how);
@@ -166,6 +166,12 @@ export class ViewLocator extends Component {
 					// Out of this turn: the action that asked settles its switches first, in the turn of the answer.
 					window.setTimeout(() => {
 						for (const controller of changing) {
+							// Another tap can start a save before the previous save releases its hold.
+							const pending = (this.held.get(controller) ?? 1) - 1;
+							if (pending > 0) {
+								this.held.set(controller, pending);
+								continue;
+							}
 							this.held.delete(controller);
 							const view = this.found.get(controller)?.view;
 							if (view) {

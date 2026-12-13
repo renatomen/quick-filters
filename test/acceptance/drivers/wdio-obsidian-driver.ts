@@ -2196,8 +2196,36 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		}, rowOfQuickFilter(caption));
 	}
 
+	async showsAdded(caption: string): Promise<boolean> {
+		return browser.execute((xpath) => {
+			const row = document.evaluate(xpath, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE).singleNodeValue as Element | null;
+			const add = row?.querySelector<HTMLButtonElement>('.quick-filters-add');
+			return add?.isShown() === true && add.disabled && add.innerText.trim() === 'Added';
+		}, rowOfQuickFilter(caption));
+	}
+
+	async cardPinned(caption: string): Promise<boolean | null> {
+		return browser.execute((xpath) => {
+			const row = document.evaluate(xpath, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE).singleNodeValue as Element | null;
+			const pin = row?.querySelector<HTMLElement>('.quick-filters-pin');
+			return pin?.isShown() ? pin.getAttribute('aria-pressed') === 'true' : null;
+		}, rowOfQuickFilter(caption));
+	}
+
 	async addFromCard(caption: string): Promise<void> {
 		await this.pressOnCard(caption, 'quick-filters-add');
+	}
+
+	async addFromCardsTogether(first: string, second: string): Promise<void> {
+		// One browser turn puts the second tap before the first save can finish.
+		await browser.execute((paths) => {
+			for (const path of paths) {
+				const row = document.evaluate(path, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE).singleNodeValue as Element | null;
+				const add = row?.querySelector<HTMLButtonElement>('.quick-filters-add');
+				if (!add?.isShown() || add.disabled) throw new Error('Expected both cards to offer Add.');
+				add.click();
+			}
+		}, [first, second].map(rowOfQuickFilter));
 	}
 
 	async pinFromCard(caption: string): Promise<void> {
