@@ -22,13 +22,13 @@ Tap **Filters** or type in the field beside the pills. **This view** shows the f
 
 Choose **+ New** inside search to start a draft. The three dots inside search open the view actions. With the toolbar field focused, Enter opens search and Shift+Enter opens the actions directly.
 
-- **New quick filter** opens a blank draft with Obsidian’s condition editor. Name it, choose the conditions and check the preview. By default **Create** pins it here, switched off. The view keeps its own filter. **Cancel** discards the draft. Finish or remove any unfinished conditions before creating.
+- **New quick filter** opens a blank draft with Obsidian’s condition editor. Name it, add an optional description, choose the conditions and check the preview. By default **Create** pins it here, switched off. The view keeps its own filter. **Cancel** discards the draft. Finish or remove any unfinished conditions before creating.
 - **Save filter as quick filter**: build a filter with Bases' own filter editor first. This asks for a caption and moves the view's filter into a new quick filter. If the view's filter requires all of several conditions, it asks whether to save the whole filter or one of them. The new quick filter is offered and pinned in this view and switched on there, so the view shows the same notes as before.
 - **Add quick filter to this view**: offers a quick filter the base defines that this view doesn't offer yet.
 
 Right-click a pill, press **Shift+F10** with the pill focused, or hold it on a touch screen. A normal click or tap still switches it. The same menu is available from **Actions for** in each row of the list.
 
-- **Edit** opens a private draft in Obsidian’s condition editor. Try changes and see up to six matching notes. The preview replaces the chosen filter and keeps the other active filters and the view’s own conditions. Counts use completed conditions before search and row limits. Cancel or close to discard.
+- **Edit** opens a private draft in Obsidian’s condition editor. Describe when to use the filter, try changes and see up to six matching notes. Clearing the description restores the query summary on the card. The preview replaces the chosen filter and keeps the other active filters and the view’s own conditions. Counts use completed conditions before search and row limits. Cancel or close to discard.
 - Choose **This view**, **All views** (the views that exist now) or **Selected** in a new draft or an edit. Under **Selected**, tick each view that should offer the filter. Clear every box to keep it in the base alone. The preview always uses the view you started in.
 - **Save changes** updates the shared filter and its availability together. Views that keep the filter retain their pins and switches. Removing a view clears its pin and switch. Newly included views start unpinned and off. **Save as new** keeps the original and opens a separate draft with the current conditions and default availability. A new filter starts off and gets a pin only in the current view, if included.
 - **Copy to view filter** immediately copies the quick filter's criteria into the view's filter so you can change them in Bases' filter editor. The view says "Editing" and the caption, with **Save over** to replace the quick filter with what the filter now holds (after you confirm), and **Discard copy** to take the copy out again.
@@ -46,6 +46,7 @@ quickFilters:
   - caption: Project
     criteria: file.hasTag("project")
   - caption: Urgent and open
+    description: High priority tasks that still need attention
     criteria:
       and:
         - priority == "high"
@@ -60,6 +61,7 @@ views:
 ```
 
 - `caption` is the name shown on the toggle and in the list. Captions are unique within a base.
+- `description` is optional plain text shared by all views that offer the filter. Search still matches the caption.
 - `criteria` is written the way Bases writes a view's filter: one expression as text, or a group of conditions under `and`, `or` or `not`.
 - `pinned: true` gives the quick filter a toggle in that view; without it, it is in the list only.
 - An entry of `quickFilters` without a caption or criteria is ignored, and so is a view's entry naming a caption the base doesn't define.

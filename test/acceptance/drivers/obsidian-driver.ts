@@ -56,6 +56,7 @@ export type Filter = string | { and: Filter[] } | { or: Filter[] } | { not: Filt
 
 /** A quick filter as a base defines it: a caption and the criteria a note must meet. */
 export interface QuickFilterDefinition {
+	description?: string;
 	caption: string;
 	criteria: Filter;
 }
@@ -527,6 +528,7 @@ export interface ObsidianDriver {
 
 	openNewQuickFilter(base: string, view: string): Promise<void>;
 	nameNewQuickFilter(caption: string): Promise<void>;
+	describeDraft(description: string): Promise<void>;
 	addPriorityCondition(priority: string): Promise<void>;
 	addUnfinishedCondition(): Promise<void>;
 	createFromDraft(): Promise<void>;
@@ -693,6 +695,7 @@ export interface ObsidianDriver {
 	pinFromCard(caption: string): Promise<void>;
 	inspectCard(caption: string): Promise<void>;
 	inspectedQuery(): Promise<string | null>;
+	cardSummary(caption: string): Promise<string | null>;
 
 	/** Types words into the search of the list of quick filters that is open, key by key. Fails when the keyboard is not there. */
 	searchQuickFilterList(words: string): Promise<void>;

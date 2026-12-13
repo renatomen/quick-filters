@@ -17,7 +17,7 @@ export function drawCard(row: HTMLElement, { item, match }: FuzzyMatch<QuickFilt
 	const body = row.createDiv('suggestion-content');
 	const title = body.createDiv('suggestion-title');
 	renderResults(title, item.caption, match);
-	body.createDiv({ cls: 'quick-filters-summary', text: filterOnOneLine(item.criteria) });
+	body.createDiv({ cls: 'quick-filters-summary', text: item.description || filterOnOneLine(item.criteria) });
 	const origin = body.createDiv('quick-filters-origin');
 	setIcon(origin, local ? 'layout-list' : 'database');
 	origin.appendText(local ? 'This view' : 'Base');
@@ -74,7 +74,7 @@ export class Inspector {
 		if (this.current) (!Platform.isMobile && this.wide.matches ? this.prompt : this.current).append(this.panel);
 	};
 
-	inspect(row: HTMLElement, { caption, criteria }: QuickFilterDefinition): void {
+	inspect(row: HTMLElement, { caption, criteria, description }: QuickFilterDefinition): void {
 		const collapse = this.current === row;
 		this.clear();
 		if (collapse) return;
@@ -82,6 +82,7 @@ export class Inspector {
 		row.addClass('is-inspecting');
 		this.panel.empty();
 		this.panel.createDiv({ cls: 'quick-filters-query-title', text: caption });
+		if (description) this.panel.createEl('p', { text: description });
 		this.panel.createDiv({ cls: 'setting-item-description', text: 'Query' });
 		this.panel.createEl('code', { text: typeof criteria === 'string' ? criteria : JSON.stringify(criteria, null, 2) });
 		this.wide.addEventListener('change', this.place);

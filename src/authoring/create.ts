@@ -2,6 +2,12 @@ import { withQuickFilterCreated, withQuickFilterRevised, type Availability, type
 import type { Criteria, QuickFilterDefinition } from '../definitions/model';
 import { changeInMemory, type BaseToChange } from './change';
 
+export interface DraftDetails {
+	criteria: Criteria;
+	description: string;
+	availability: Availability;
+}
+
 const problems = {
 	'no-caption': 'Give the quick filter a name.',
 	'no-filter': 'Complete a condition before saving the quick filter.',
@@ -15,12 +21,12 @@ const problems = {
 	'not-saved': 'Could not confirm the save. Check the base before trying again.',
 };
 
-export function createQuickFilter(target: BaseToChange, view: string, caption: string, criteria: Criteria, availability: Availability): Promise<string | null> {
-	return saveDraft(target, (base) => withQuickFilterCreated(base, { view, caption, criteria }, availability));
+export function createQuickFilter(target: BaseToChange, view: string, caption: string, { criteria, description, availability }: DraftDetails): Promise<string | null> {
+	return saveDraft(target, (base) => withQuickFilterCreated(base, { view, caption, criteria, description }, availability));
 }
 
-export function reviseQuickFilter(target: BaseToChange, original: QuickFilterDefinition, views: string[], criteria: Criteria, availability: Availability): Promise<string | null> {
-	return saveDraft(target, (base) => withQuickFilterRevised(base, { original, views, criteria }, availability));
+export function reviseQuickFilter(target: BaseToChange, original: QuickFilterDefinition, views: string[], { criteria, description, availability }: DraftDetails): Promise<string | null> {
+	return saveDraft(target, (base) => withQuickFilterRevised(base, { original, views, criteria, description }, availability));
 }
 
 /** An unchanged draft closes without a write. Otherwise wait for confirmation from Bases. */

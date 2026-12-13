@@ -4,7 +4,15 @@
 
 [Implementation plan](../../plans/2026-12-13-1554-feat-quick-filter-drafts-plan.md) · [Progress](../../build-log.md#quick-filter-drafts-2026-12-13)
 
-This report records the original design and experiment. The first [implementation](https://github.com/renatomen/quick-filters/pull/19) added a disposable Preview to the actions of an existing quick filter. [Creation](../../plans/2026-12-13-1637-feat-create-quick-filter-plan.md) adds a blank draft and explicit Create. [Edit](../../plans/2026-12-13-1657-feat-edit-quick-filter-plan.md) now opens the same draft and offers a shared save or a new filter. [Availability](../../plans/2026-12-13-1717-feat-quick-filter-availability-plan.md) lets users choose the views in either draft. [Pill actions](../../plans/2026-12-13-1735-feat-quick-filter-pill-actions-plan.md) reuse the list menu for right-click, keyboard and touch. [Search](../../plans/2026-12-13-1807-feat-quick-filter-search-plan.md) puts creation and the view menu inside the searchable list. [Cards](../../plans/2026-12-13-1826-feat-quick-filter-cards-plan.md) include query inspection, pinning and base browsing. Search starts in This view to preserve earlier results. Entire base keeps the typed text.
+The [user guide](../../../README.md) describes the current implementation. The [offline mockup](mockup.html) preserves the approved design exploration. The implementation uses Obsidian’s native condition editor and search.
+
+| Area | Implementation and decisions |
+| --- | --- |
+| Private draft | [Preview](https://github.com/renatomen/quick-filters/pull/19), [New](../../plans/2026-12-13-1637-feat-create-quick-filter-plan.md) and [Edit](../../plans/2026-12-13-1657-feat-edit-quick-filter-plan.md) share the independent editor. No scratch file or view. |
+| Availability | [This view, All views and Selected](../../plans/2026-12-13-1717-feat-quick-filter-availability-plan.md). All applies to existing views. New filters start off and are pinned here only if included. |
+| Everyday controls | [Pill actions](../../plans/2026-12-13-1735-feat-quick-filter-pill-actions-plan.md) and [search](../../plans/2026-12-13-1807-feat-quick-filter-search-plan.md) replace the separate toolbar menus. The earlier conversion actions remain available. |
+| Discovery | [Cards](../../plans/2026-12-13-1826-feat-quick-filter-cards-plan.md) open the query alongside desktop results or within the card on small screens and mobile. The switch is separate. Search starts in This view to preserve familiar results. Entire base keeps the typed words. |
+| Shared text | [Descriptions](../../plans/2026-12-13-1848-feat-quick-filter-descriptions-plan.md) live on the definition. Existing filters show a summary until a description is supplied. |
 
 A person browsing a base should be able to create, inspect, try and edit a reusable filter without leaving the view or preparing a temporary one. They should be able to abandon a draft and carry on where they were. The native editor experiment showed a way to do this in Obsidian 1.15.1.
 
@@ -36,7 +44,7 @@ node -e "const html=require('node:fs').readFileSync('mockup.html','utf8').replac
 
 The owner had to keep a spare view to build conditions, find a separate actions menu, move a rule into a quick filter and later find somewhere to put the rule back for editing. They expected filters defined once in a base to be discoverable across its views. A view-only list and a separate menu for adding existing filters made that hard to discover.
 
-The current implementation at `881496b` reflects the original [plan](../../plans/2026-12-10-001-feat-bases-quick-filters-plan.md). Requirements R15 to R17 describe converting a view rule and editing by copy. For the redesign, the new draft workflow below supersedes those assumptions. The old plan and [current user guide](../../../README.md) remain useful for existing behaviour.
+The implementation at `881496b` before the redesign reflects the original [plan](../../plans/2026-12-10-001-feat-bases-quick-filters-plan.md). Requirements R15 to R17 describe converting a view rule and editing by copy. For the redesign, the new draft workflow below supersedes those assumptions. The old plan and [current user guide](../../../README.md) remain useful for existing behaviour.
 
 ## Decisions and owner requirements
 
@@ -59,11 +67,17 @@ The current implementation at `881496b` reflects the original [plan](../../plans
 | What does preview count? | Replace the edited filter in this view, keep the others, and offer a base comparison. | Verify exact semantics for native search, limits, groups, formulas, large bases and multiple active filters. The experiment proved only a single active filter case. |
 | What about existing view rules? | Copy from view as an optional starting point. Explain when the original will keep narrowing. | Decide whether a separate, explicit move operation is still needed for existing users. |
 
-Also test Clear with Undo, creating from an empty search, long captions, many pins, screen-reader announcements and reduced motion. The example's data model, numeric IDs and simplified expression syntax are illustrative. Existing files use captions as references. Decide how optional descriptions round-trip and preserve existing definitions and switches before changing storage.
+Also test Clear with Undo, creating from an empty search, long captions, many pins, screen-reader announcements and reduced motion. The example's data model, numeric IDs and simplified expression syntax are illustrative. Existing files use captions as references. The description examples cover round trips, clearing text and saving a separate copy.
 
 ## Where to continue
 
-**Suggested first acceptance scenario** — With a sorted, already filtered view and High switched on, open High for editing, change priority to low and preview Beta. Alpha and Delta must remain visible behind the editor. Cancel and reopen. High must still mean high. Observe the live results and files throughout, including after the normal save delay. The [fixture](native-builder/reproduce.md) supplies those names and conditions.
+Use the [examples](../../../test/acceptance/specs/preview.spec.ts) and [ledger](../../build-log.md#quick-filter-drafts-2026-12-13) to check what has been exercised. Desktop Obsidian runs the phone and tablet profiles. The main remaining validation is on physical devices. Try typing with a software keyboard, holding a pill, scrolling a long list, rotating with a query open and leaving the app during a draft. Check VoiceOver and TalkBack focus and the ability to reach the save and cancel controls. Repeat in a file, an embed and a Bases block before making a release decision.
+
+The comparative base preview and Clear with Undo in the design exploration remain proposals. Preview counts apply to the originating view before search and row limits. Switching and inspection keep search open. A confirmed pin or availability change can close it.
+
+### Original exploration
+
+**First acceptance scenario** — With a sorted, already filtered view and High switched on, open High for editing, change priority to low and preview Beta. Alpha and Delta must remain visible behind the editor. Cancel and reopen. High must still mean high. Observe the live results and files throughout, including after the normal save delay. The [fixture](native-builder/reproduce.md) supplies those names and conditions.
 
 The following sequence records the original proposal. Follow the [engineering practices](../../engineering/practices.md) for integration. The owner delegated scenario approval to ATDD Review and authorized publishing and merging checked increments for the redesign. Release approval is separate.
 
