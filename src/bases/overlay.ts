@@ -151,7 +151,7 @@ function overlayOf(controller: BasesController): Overlay {
 function putInPlace(controller: BasesController, overlay: Overlay): boolean {
 	const { results }: { results: BasesResults } = controller;
 	const original = results.values;
-	const replaced = Object.prototype.hasOwnProperty.call(results, 'values') ? original : undefined;
+	const replaced = Object.hasOwn(results, 'values') ? original : undefined;
 	const step: TakeEntries = () => {
 		const { tests } = overlay;
 		if (tests.length === 0) {

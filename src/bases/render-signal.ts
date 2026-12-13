@@ -35,7 +35,7 @@ export function watchDrawing(controller: BasesController, onDrawn: (shown: Bases
 			return result;
 		},
 	};
-	if (Object.prototype.hasOwnProperty.call(view, 'onDataUpdated')) {
+	if (Object.hasOwn(view, 'onDataUpdated')) {
 		watch.replaced = original;
 	}
 	view.onDataUpdated = watch.wrapper;

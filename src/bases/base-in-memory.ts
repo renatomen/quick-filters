@@ -50,7 +50,7 @@ export function watchBaseInMemory(controller: BasesController, changed: () => vo
 			}
 		},
 	};
-	if (Object.prototype.hasOwnProperty.call(controller, 'setQuery')) {
+	if (Object.hasOwn(controller, 'setQuery')) {
 		watch.replaced = original;
 	}
 	place.setQuery = watch.step;
