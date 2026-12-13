@@ -602,7 +602,8 @@ export class WdioObsidianDriver implements ObsidianDriver {
 				return;
 			}
 			const signals: { drawn: { view: string; files: string[] }[]; changedTo: string[] } = { drawn: [], changedTo: [] };
-			(memory.basesSignals ??= new WeakMap()).set(controller, signals);
+			memory.basesSignals ??= new WeakMap();
+			memory.basesSignals.set(controller, signals);
 
 			// Drawing completed: the step of the view that Bases calls with new data has returned.
 			// It is wrapped on the view object itself, so no other place is touched.
@@ -795,6 +796,30 @@ export class WdioObsidianDriver implements ObsidianDriver {
 			});
 			// The first line of a base written in a note, also inside a quote or a list item.
 			const startOfWrittenBase = /^[\s>]*(?:[-*+]\s+|\d+[.)]\s+)?(?:`{3,}|~{3,})\s*base\s*$/;
+			const writtenPosition = (noteView: MarkdownView, hostEl: Element, internals: NoteViewInternals, reading: boolean): number | null => {
+				// A base written in the note: find the line its rendered block starts at, then count
+				// the bases written above that line and those before it inside the same block.
+				let line: number;
+				let blockEl: Element | null;
+				if (reading) {
+					const section = internals.previewMode.renderer.sections.find((candidate) => candidate.el.contains(hostEl));
+					if (!section) {
+						return null;
+					}
+					line = section.start.line;
+					blockEl = section.el;
+				} else {
+					const editor = internals.editor.cm;
+					line = editor.state.doc.lineAt(editor.posAtDOM(hostEl)).number - 1;
+					blockEl = hostEl.closest('.cm-embed-block');
+				}
+				const above = noteView.data
+					.split('\n')
+					.slice(0, line)
+					.filter((text) => startOfWrittenBase.test(text)).length;
+				const before = blockEl ? Array.from(blockEl.querySelectorAll('.block-language-base')).indexOf(hostEl) : 0;
+				return above + before + 1;
+			};
 
 			const controllers: BasesController[] = [];
 			(window as unknown as PageMemory).basesFound = controllers;
@@ -808,10 +833,10 @@ export class WdioObsidianDriver implements ObsidianDriver {
 				onScreen: boolean;
 				top: number;
 			}[] = [];
-			for (const { ctx: controller } of listeners) {
+			const recordView = (controller: unknown): void => {
 				// A controller whose tab is in the background can be out of the document; it is not reported.
 				if (!isController(controller) || !controller.viewContainerEl.isConnected) {
-					continue;
+					return;
 				}
 				const viewEl = controller.viewContainerEl;
 				const view = controller.viewName;
@@ -827,14 +852,14 @@ export class WdioObsidianDriver implements ObsidianDriver {
 						controllers.push(controller);
 						views.push({ found, baseFile, hostNote: null, position: null, view, noteMode: null, onScreen, top });
 					}
-					continue;
+					return;
 				}
 
 				// The host note: the controller was given it as its current file when it was made.
 				const hostNote = controller.currentFile?.path ?? null;
 				const noteView = noteViews.find((candidate) => candidate.containerEl.contains(viewEl));
 				if (!hostNote || !noteView) {
-					continue;
+					return;
 				}
 				const internals = noteView as unknown as NoteViewInternals;
 				const reading = internals.previewMode.containerEl.contains(viewEl);
@@ -842,33 +867,15 @@ export class WdioObsidianDriver implements ObsidianDriver {
 				if (baseFile) {
 					controllers.push(controller);
 					views.push({ found, baseFile, hostNote, position: null, view, noteMode, onScreen, top });
-					continue;
+					return;
 				}
 
-				// A base written in the note: find the line its rendered block starts at, then count
-				// the bases written above that line and those before it inside the same block.
-				let line: number;
-				let blockEl: Element | null;
-				if (reading) {
-					const section = internals.previewMode.renderer.sections.find((candidate) => candidate.el.contains(hostEl));
-					if (!section) {
-						continue;
-					}
-					line = section.start.line;
-					blockEl = section.el;
-				} else {
-					const editor = internals.editor.cm;
-					line = editor.state.doc.lineAt(editor.posAtDOM(hostEl)).number - 1;
-					blockEl = hostEl.closest('.cm-embed-block');
-				}
-				const above = noteView.data
-					.split('\n')
-					.slice(0, line)
-					.filter((text) => startOfWrittenBase.test(text)).length;
-				const before = blockEl ? Array.from(blockEl.querySelectorAll('.block-language-base')).indexOf(hostEl) : 0;
+				const position = writtenPosition(noteView, hostEl, internals, reading);
+				if (position === null) return;
 				controllers.push(controller);
-				views.push({ found, baseFile: null, hostNote, position: above + before + 1, view, noteMode, onScreen, top });
-			}
+				views.push({ found, baseFile: null, hostNote, position, view, noteMode, onScreen, top });
+			};
+			for (const { ctx } of listeners) recordView(ctx);
 			return views;
 		});
 
@@ -914,10 +921,11 @@ export class WdioObsidianDriver implements ObsidianDriver {
 			if (!viewEl) {
 				// What the tab in front shows instead, for whoever has to find out why the view was not there.
 				const file = app.workspace.getActiveFile()?.path;
+				const fileDescription = file ? ` of "${file}"` : '';
 				const error = tab?.containerEl.querySelector<HTMLElement>('.bases-error');
 				return {
 					instead: [
-						tab ? `the tab in front shows "${tab.getViewType()}"${file ? ` of "${file}"` : ''}` : 'no tab is in front',
+						tab ? `the tab in front shows "${tab.getViewType()}"${fileDescription}` : 'no tab is in front',
 						`views named ${viewEls.map((el) => JSON.stringify(el.dataset.viewName ?? '')).join(', ') || 'none'}`,
 						...(error?.isShown() ? [`and says "${error.innerText.trim()}"`] : []),
 					].join(', '),
@@ -929,9 +937,9 @@ export class WdioObsidianDriver implements ObsidianDriver {
 				return { unread: type };
 			}
 			return {
-				files: Array.from(viewEl.querySelectorAll(how.entry)).map((entry) => {
-					const nameEl = how.name === null ? entry : entry.querySelector(how.name);
-					const name = (how.as === 'link' ? nameEl?.getAttribute('data-href') : nameEl?.textContent?.trim()) ?? '';
+				files: Array.from(viewEl.querySelectorAll<HTMLElement>(how.entry)).map((entry) => {
+					const nameEl = how.name === null ? entry : entry.querySelector<HTMLElement>(how.name);
+					const name = (how.as === 'link' ? nameEl?.dataset.href : nameEl?.textContent?.trim()) ?? '';
 					return how.as === 'shown name' && name !== '' && !name.includes('.') ? `${name}.md` : name;
 				}),
 			};
@@ -981,9 +989,9 @@ export class WdioObsidianDriver implements ObsidianDriver {
 						);
 						const how = drawn[viewEl?.dataset.viewType ?? ''];
 						return viewEl && how
-							? Array.from(viewEl.querySelectorAll(how.entry)).map((entry) => {
-									const nameEl = how.name === null ? entry : entry.querySelector(how.name);
-									const name = (how.as === 'link' ? nameEl?.getAttribute('data-href') : nameEl?.textContent?.trim()) ?? '';
+							? Array.from(viewEl.querySelectorAll<HTMLElement>(how.entry)).map((entry) => {
+									const nameEl = how.name === null ? entry : entry.querySelector<HTMLElement>(how.name);
+									const name = (how.as === 'link' ? nameEl?.dataset.href : nameEl?.textContent?.trim()) ?? '';
 									return how.as === 'shown name' && name !== '' && !name.includes('.') ? `${name}.md` : name;
 								})
 							: null;
@@ -1110,7 +1118,8 @@ export class WdioObsidianDriver implements ObsidianDriver {
 				// Unreadable: reading the criteria does not throw; the filter it gives says so when asked.
 				if (filter.hasError()) {
 					const parseError = filter.rule?.formula?.parseError;
-					const problem = parseError instanceof Error ? parseError.message : typeof parseError === 'string' ? parseError : '';
+					const detail = parseError instanceof Error ? parseError.message : parseError;
+					const problem = typeof detail === 'string' ? detail : '';
 					return { verdict: 'unreadable', problem };
 				}
 				// Failing: the filter throws when a note is judged with it.
@@ -2000,9 +2009,9 @@ export class WdioObsidianDriver implements ObsidianDriver {
 			}
 			return {
 				view: viewEl.dataset.viewName ?? '',
-				files: Array.from(viewEl.querySelectorAll(how.entry)).map((entry) => {
-					const nameEl = how.name === null ? entry : entry.querySelector(how.name);
-					const name = (how.as === 'link' ? nameEl?.getAttribute('data-href') : nameEl?.textContent?.trim()) ?? '';
+				files: Array.from(viewEl.querySelectorAll<HTMLElement>(how.entry)).map((entry) => {
+					const nameEl = how.name === null ? entry : entry.querySelector<HTMLElement>(how.name);
+					const name = (how.as === 'link' ? nameEl?.dataset.href : nameEl?.textContent?.trim()) ?? '';
 					return how.as === 'shown name' && name !== '' && !name.includes('.') ? `${name}.md` : name;
 				}),
 			};
@@ -2400,13 +2409,13 @@ export class WdioObsidianDriver implements ObsidianDriver {
 					.filter((leaf) => leaf.view instanceof obsidian.FileView && leaf.view.file?.path === path && !leaf.view.containerEl.isShown());
 				const [tab] = behind;
 				if (behind.length !== 1 || !tab) {
-					return `is open in ${behind.length} tabs that are behind another tab, not in one`;
+					return { problem: `is open in ${behind.length} tabs that are behind another tab, not in one` };
 				}
 				const toggle = Array.from(tab.view.containerEl.querySelectorAll('button.quick-filters-toggle')).find(
 					(button) => button.textContent.trim() === shownCaption,
 				);
 				if (!toggle) {
-					return `holds no toggle for the quick filter "${shownCaption}" in its tab behind another tab`;
+					return { problem: `holds no toggle for the quick filter "${shownCaption}" in its tab behind another tab` };
 				}
 				// What a toggle says to assistive technology; how it looks follows from that.
 				return {
@@ -2418,8 +2427,8 @@ export class WdioObsidianDriver implements ObsidianDriver {
 			basePath(base),
 			caption,
 		);
-		if (typeof drawn === 'string') {
-			throw new Error(`The base "${base}" ${drawn}.`);
+		if ('problem' in drawn) {
+			throw new Error(`The base "${base}" ${drawn.problem}.`);
 		}
 		return drawn;
 	}
@@ -2476,7 +2485,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		const done = await browser.execute((position) => {
 			const results = (window as unknown as PageMemory).basesFound?.[position]?.results;
 			// With a step of quick filters already there, this would keep that step in place for good.
-			if (!results || Object.prototype.hasOwnProperty.call(results, 'values')) {
+			if (!results || Object.hasOwn(results, 'values')) {
 				return false;
 			}
 			// Quick filters narrow by putting a step of their own where Bases takes the notes out of its
@@ -2592,7 +2601,8 @@ export class WdioObsidianDriver implements ObsidianDriver {
 			// Everything that wants the notes of a base worked out again asks through this one function of
 			// its controller, which Bases itself has wait a little. Here it waits until it is let go.
 			const held = { ask: controller.requestNotifyView, asked: false };
-			(memory.basesHeldBack ??= new WeakMap()).set(controller, held);
+			memory.basesHeldBack ??= new WeakMap();
+			memory.basesHeldBack.set(controller, held);
 			controller.requestNotifyView = () => {
 				held.asked = true;
 			};
@@ -2626,7 +2636,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 			(position, path) => {
 				const controller = (window as unknown as PageMemory).basesFound?.[position];
 				// "On top" needs something underneath: the step quick filters put on these results.
-				if (!controller || !Object.prototype.hasOwnProperty.call(controller.results, 'values')) {
+				if (!controller || !Object.hasOwn(controller.results, 'values')) {
 					return false;
 				}
 				// What another plugin might do: put a step of its own where Bases takes the notes out of the
@@ -2659,10 +2669,10 @@ export class WdioObsidianDriver implements ObsidianDriver {
 			}
 			const left: string[] = [];
 			// Bases 1.15.1 keeps both steps in its classes: an object that holds one itself was given it by something else.
-			if (Object.prototype.hasOwnProperty.call(controller.results, 'values')) {
+			if (Object.hasOwn(controller.results, 'values')) {
 				left.push('a step where the notes are taken out of the results');
 			}
-			if (controller.view && Object.prototype.hasOwnProperty.call(controller.view, 'onDataUpdated')) {
+			if (controller.view && Object.hasOwn(controller.view, 'onDataUpdated')) {
 				left.push('a step where the view draws its notes');
 			}
 			// Everything the plugin shows carries a class that starts with its id. The header and the view share one parent.
@@ -3089,7 +3099,7 @@ function whatKeepsFromClicking(element: HTMLElement): string | null {
 	if (hit !== null && (hit === element || element.contains(hit))) {
 		return null;
 	}
-	const describe = (other: Element): string => `${other.tagName.toLowerCase()}${Array.from(other.classList, (name) => `.${name}`).join('')}`;
+	const describe = (other: Element): string => other.tagName.toLowerCase() + Array.from(other.classList, name => '.' + name).join('');
 	return hit === null ? 'its middle is outside the window' : `something else lies over it: ${describe(hit)}`;
 }
 
