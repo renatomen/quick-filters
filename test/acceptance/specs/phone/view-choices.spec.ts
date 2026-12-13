@@ -8,6 +8,11 @@ describe('The quick filters a view chooses to offer, on a phone', () => {
 		await devices.shouldBeAPhone();
 	});
 
+	// A list of quick filters that a specification left open would lie over everything the next one does.
+	afterEach(async () => {
+		await quickFilters.dismissList();
+	});
+
 	// AE10, at phone size
 	it('should keep a pinned quick filter at hand in the view, to be switched without searching for it', async () => {
 		await notes.createTagged('Alpha', 'project');
@@ -36,11 +41,6 @@ describe('The quick filters a view chooses to offer, on a phone', () => {
 		await bases.view('At hand on a phone', 'Everything').shouldShow('Alpha');
 		await quickFilters.inView('At hand on a phone', 'Everything').shouldShowAsOn('Project');
 		await quickFilters.inView('At hand on a phone', 'Everything').shouldHaveInSight('Project');
-	});
-
-	// A list of quick filters that a specification left open would lie over everything the next one does.
-	afterEach(async () => {
-		await quickFilters.dismissList();
 	});
 
 	it('should go on showing, on the control of the list, how many quick filters are on when not all their toggles are in sight', async () => {
