@@ -79,6 +79,8 @@ The [first integrated scan](https://github.com/renatomen/quick-filters/actions/r
 
 **U5.2** Characterized collection checks with duplicates, accents and mixed case. A temporary deduplication failed the example. Preserve code-unit order, input arrays, serial caption checks and the first mismatch. Build, lint, 182 unit tests, coverage and 27 verdict tests passed. Linux CI exercises these assertions in the host.
 
+**U5.3** The phone view cleanup hook split the examples. Moving it next to setup leaves both test bodies and their order byte-identical. Build, lint, 182 unit tests, coverage and 27 verdict tests passed. The Linux job includes the phone layout.
+
 ### Original plugin build
 
 Status values: todo, in progress, done (with commit), blocked.
