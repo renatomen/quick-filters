@@ -89,7 +89,7 @@ export interface ToggleLook {
 }
 
 /** Something a user can do about one quick filter, from the actions in its row of the list of quick filters. */
-export type QuickFilterAction = 'preview' | 'edit' | 'rename' | 'delete' | 'remove' | 'pin' | 'unpin';
+export type QuickFilterAction = 'copyToView' | 'edit' | 'rename' | 'delete' | 'remove' | 'pin' | 'unpin';
 
 /** How a view lays out its notes. */
 export type Layout = 'table' | 'cards';
@@ -529,6 +529,9 @@ export interface ObsidianDriver {
 	addPriorityCondition(priority: string): Promise<void>;
 	addUnfinishedCondition(): Promise<void>;
 	createFromDraft(): Promise<void>;
+	saveSharedDraft(): Promise<void>;
+	forkDraft(): Promise<void>;
+	draftViews(): Promise<string[]>;
 	draftProblem(): Promise<string | null>;
 	changePreviewPriority(priority: string): Promise<void>;
 	previewMatches(): Promise<{ summary: string; names: string[] } | null>;

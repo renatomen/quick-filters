@@ -10,7 +10,7 @@ export interface DraftOptions {
 	scrollEl: HTMLElement;
 	mobile: boolean;
 	criteria: Criteria | null;
-	ready?: (capture: Capture) => void;
+	ready?: (capture: Capture, includeOriginal: () => void) => void;
 	/** Other valid quick filters active in this place. */
 	others: Criteria[];
 	show: (result: DraftResult) => void;
@@ -115,7 +115,8 @@ export function preview(controller: BasesController, options: DraftOptions, entr
 		throw new Error('Preview is unavailable here.');
 	}
 
-	const initial = options.criteria === null ? null : startingFilter(query, options.criteria);
+	const original = options.criteria;
+	const initial = original === null ? null : startingFilter(query, original);
 	if (options.criteria !== null && !initial) {
 		options.show(INVALID);
 		return () => options.container.empty();
@@ -149,8 +150,22 @@ export function preview(controller: BasesController, options: DraftOptions, entr
 		options.container.append(section.sectionEl);
 		editor.updateQuery(refresh, [initial]);
 		editor.display();
-		refresh([section.root.serialize()]);
-		options.ready?.(() => closed || !current() ? changed : captureConditions(query, section, entries()));
+		const first = section.root.serialize();
+		const normalized = JSON.stringify(first);
+		refresh([first]);
+		options.ready?.(() => {
+			if (closed || !current()) return changed;
+			const draft = captureConditions(query, section, entries());
+			// Keep the file's spelling when Bases merely reformatted the initial expression.
+			if (original && 'criteria' in draft && JSON.stringify(draft.criteria) === normalized) {
+				return { criteria: structuredClone(original) };
+			}
+			return draft;
+		}, () => {
+			if (!original || closed || !current() || whyInvalid(query, original, entries())) return;
+			others.push(readCriteria(query, original));
+			refresh([section.root.serialize()]);
+		});
 		return close;
 	} catch (error) {
 		close();

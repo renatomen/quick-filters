@@ -8,13 +8,20 @@ type Create = (caption: string, criteria: Criteria) => Promise<string | null>;
 interface Draft {
 	view: ViewHandle;
 	others: Criteria[];
-	mode: { chosen: QuickFilterDefinition } | { create: Create };
+	edit?: {
+		original: QuickFilterDefinition;
+		views: string[];
+		active: boolean;
+		save: (criteria: Criteria) => Promise<string | null>;
+	};
+	create: Create;
 	closed: () => void;
 }
 
 export class Preview extends Modal {
 	private dispose?: () => void;
 	private capture?: Capture;
+	private includeOriginal?: () => void;
 
 	constructor(app: App, private readonly draft: Draft) {
 		super(app);
@@ -22,16 +29,11 @@ export class Preview extends Modal {
 
 	override onOpen(): void {
 		this.modalEl.addClass('quick-filters-preview');
-		const { mode, view, others } = this.draft;
+		const { edit, view, others } = this.draft;
 		const { contentEl } = this;
-		const chosen = 'chosen' in mode ? mode.chosen : null;
-		this.setTitle(chosen ? `Preview · ${chosen.caption}` : 'New quick filter');
-		const name = chosen ? null : nameField(contentEl);
-		contentEl.createDiv({
-			cls: 'setting-item-description',
-			text: chosen ? 'Try changes here. Your view and saved filter stay as they are.'
-				: `Pinned in “${view.viewName}” only. Starts switched off.`,
-		});
+		const heading = contentEl.createDiv();
+		this.setTitle(edit ? `Edit · ${edit.original.caption}` : 'New quick filter');
+		if (edit) showAudience(heading, edit.views);
 
 		const mobile = Platform.isMobile;
 		const shell = contentEl.createDiv({ cls: 'menu quick-filters-builder' });
@@ -42,53 +44,86 @@ export class Preview extends Modal {
 		const list = matches.createEl('ul');
 		matches.createDiv({
 			cls: 'setting-item-description',
-			text: `Completed conditions in “${view.viewName}” with other active filters, before search and row limits.`,
+			text: `Completed conditions in “${view.viewName}” with active filters, before search and row limits.`,
 		});
 		const error = contentEl.createDiv({ cls: 'quick-filters-problem', attr: { role: 'alert' } });
 		const buttons = contentEl.createDiv({ cls: 'modal-button-container' });
-		buttons.createEl('button', { text: 'Cancel' }).onclick = () => this.close();
+		buttons.createEl('button', { cls: 'quick-filters-cancel', text: 'Cancel' }).onclick = () => this.close();
 		try {
 			this.dispose = view.preview({
-				container, scrollEl: contentEl, mobile, criteria: chosen?.criteria ?? null, others,
+				container, scrollEl: contentEl, mobile, criteria: edit?.original.criteria ?? null, others,
 				show: (result) => showMatches(status, list, result),
-				ready: (capture) => { this.capture = capture; },
+				ready: (capture, includeOriginal) => {
+					this.capture = capture;
+					this.includeOriginal = includeOriginal;
+				},
 			});
-			if (name && 'create' in mode) this.offerCreate(name, buttons, error, mode.create);
+			if (this.capture) this.actions(heading, buttons, error);
 		} catch {
 			shell.remove();
 			status.setText('Preview is unavailable in this view.');
 		}
 	}
 
-	private offerCreate(name: HTMLInputElement, buttons: HTMLElement, error: HTMLElement, create: Create): void {
-		const save = buttons.createEl('button', { cls: 'mod-cta', text: 'Create' });
-		const submit = async () => {
-			if (!this.capture || save.disabled) return;
-			const caption = name.value.trim();
-			if (!caption) {
-				name.focus();
-				error.setText('Enter a name for this quick filter.');
-				return;
-			}
-			const result = this.capture();
-			if ('message' in result) {
-				error.setText(result.message);
-				return;
-			}
-			save.disabled = true;
-			this.contentEl.inert = true;
-			try {
-				const problem = await create(caption, result.criteria);
-				this.finishCreate(problem, error);
-			} finally {
-				this.contentEl.inert = false;
-				save.disabled = false;
-			}
+	private actions(heading: HTMLElement, buttons: HTMLElement, error: HTMLElement): void {
+		const { edit, view, create } = this.draft;
+		const startNew = () => {
+			this.setTitle('New quick filter');
+			heading.empty();
+			error.empty();
+			const name = nameField(heading);
+			heading.createDiv({
+				cls: 'setting-item-description',
+				text: `Pinned in “${view.viewName}” only. Starts switched off.`,
+			});
+			const save = buttons.createEl('button', { cls: 'mod-cta', text: 'Create' });
+			save.onclick = () => {
+				const caption = name.value.trim();
+				if (!caption) {
+					name.focus();
+					error.setText('Enter a name for this quick filter.');
+					return;
+				}
+				void this.submit(save, error, (criteria) => create(caption, criteria));
+			};
+			name.focus();
 		};
-		save.onclick = () => void submit();
+		if (!edit) {
+			startNew();
+			return;
+		}
+		const fork = buttons.createEl('button', { cls: 'quick-filters-fork', text: 'Save as new' });
+		const save = buttons.createEl('button', {
+			cls: 'mod-cta quick-filters-save-shared',
+			text: edit.views.length > 1 ? `Save for ${edit.views.length} views` : 'Save changes',
+		});
+		save.onclick = () => void this.submit(save, error, edit.save);
+		fork.onclick = () => {
+			if (edit.active) this.includeOriginal?.();
+			fork.remove();
+			save.remove();
+			startNew();
+		};
 	}
 
-	private finishCreate(problem: string | null, error: HTMLElement): void {
+	private async submit(save: HTMLButtonElement, error: HTMLElement, commit: (criteria: Criteria) => Promise<string | null>): Promise<void> {
+		if (!this.capture || save.disabled) return;
+		const result = this.capture();
+		if ('message' in result) {
+			error.setText(result.message);
+			return;
+		}
+		save.disabled = true;
+		this.contentEl.inert = true;
+		try {
+			this.finishSave(await commit(result.criteria), error);
+		} finally {
+			this.contentEl.inert = false;
+			save.disabled = false;
+		}
+	}
+
+	private finishSave(problem: string | null, error: HTMLElement): void {
 		if (!this.capture) {
 			if (problem) new Notice(problem);
 			return;
@@ -99,6 +134,7 @@ export class Preview extends Modal {
 
 	override onClose(): void {
 		this.capture = undefined;
+		this.includeOriginal = undefined;
 		try {
 			this.dispose?.();
 		} finally {
@@ -106,6 +142,12 @@ export class Preview extends Modal {
 			this.draft.closed();
 		}
 	}
+}
+
+function showAudience(heading: HTMLElement, views: string[]): void {
+	heading.createDiv({ cls: 'setting-item-description', text: 'Saving updates this filter wherever it’s used. Active results may change.' });
+	const list = heading.createEl('ul', { cls: 'quick-filters-audience', attr: { 'aria-label': 'Used in' } });
+	for (const view of views) list.createEl('li', { text: view });
 }
 
 function nameField(content: HTMLElement): HTMLInputElement {

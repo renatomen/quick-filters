@@ -68,6 +68,28 @@ export const quickFilters = {
 			await quickFilters.preview.shouldBeClosed();
 		},
 
+		async saveChanges(): Promise<void> {
+			await obsidian.saveSharedDraft();
+			await quickFilters.preview.shouldBeClosed();
+		},
+
+		async startCopy(): Promise<void> {
+			await obsidian.forkDraft();
+		},
+
+		async saveAsNew(caption: string): Promise<void> {
+			await this.startCopy();
+			await this.name(caption);
+			await this.create();
+		},
+
+		async shouldAffect(...views: string[]): Promise<void> {
+			await eventually(async () => {
+				const shown = await obsidian.draftViews();
+				assert.deepEqual(ordered(shown), ordered(views), `Expected changes in ${listed(views)}, saw ${listed(shown)}`);
+			});
+		},
+
 		async shouldRefuseCreation(why: RegExp): Promise<void> {
 			await obsidian.createFromDraft();
 			await eventually(async () => {
@@ -526,13 +548,13 @@ export const quickFilters = {
 			},
 
 			async preview(caption: string): Promise<void> {
-				await obsidian.takeActionOnQuickFilter(base, view, caption, 'preview');
+				await this.edit(caption);
 			},
 
 			async previewByKeyboard(caption: string): Promise<void> {
 				await this.openActionsOf(caption);
-				await quickFilters.actions.shouldOffer('Preview');
-				await quickFilters.actions.takeWithKeyboard('Preview');
+				await quickFilters.actions.shouldOffer('Edit');
+				await quickFilters.actions.takeWithKeyboard('Edit');
 			},
 
 			/**
@@ -563,6 +585,10 @@ export const quickFilters = {
 			 */
 			async edit(caption: string): Promise<void> {
 				await obsidian.takeActionOnQuickFilter(base, view, caption, 'edit');
+			},
+
+			async copyToViewFilter(caption: string): Promise<void> {
+				await obsidian.takeActionOnQuickFilter(base, view, caption, 'copyToView');
 			},
 
 			/**

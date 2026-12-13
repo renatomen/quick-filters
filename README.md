@@ -20,8 +20,9 @@ You don't need to write any YAML. In a view's toolbar, the **Quick filter action
 
 In the list of quick filters, each row has a button of its own (**Actions for** and the caption) with:
 
-- **Preview** opens a separate copy in Obsidian’s condition editor. Try a change to see the count and up to six matching notes. It replaces that quick filter for the preview and keeps other active filters and the view’s own conditions. Counts reflect completed conditions before search and row limits. Cancel or close to discard. Preview never saves or changes the live view.
-- **Edit**: copies the quick filter's criteria into the view's filter so you can change them in Bases' filter editor. The view says "Editing" and the caption, with **Save over** to replace the quick filter with what the filter now holds (after you confirm), and **Discard copy** to take the copy out again.
+- **Edit** opens a private draft in Obsidian’s condition editor. Try changes and see up to six matching notes. The preview replaces the chosen filter and keeps the other active filters and the view’s own conditions. Counts use completed conditions before search and row limits. Cancel or close to discard.
+- **Save changes** updates the filter in every view listed in the editor. A shared filter’s button shows the number of views. Existing switches stay as set. **Save as new** keeps the original and lets you name a separate filter, pinned here and switched off.
+- **Copy to view filter** immediately copies the quick filter's criteria into the view's filter so you can change them in Bases' filter editor. The view says "Editing" and the caption, with **Save over** to replace the quick filter with what the filter now holds (after you confirm), and **Discard copy** to take the copy out again.
 - **Rename**: switches stay on under the new name on this device.
 - **Pin** or **Unpin**: moves the quick filter between the toggles and the list.
 - **Remove from this view**: other views keep offering it.
@@ -82,7 +83,7 @@ Obsidian also shows a notice once: "Quick filters are unavailable: a view cannot
 - **A base written in a note is known by its position.** Its switches are kept by the note and which of the note's base blocks it is. Insert, delete or reorder base blocks above it, and its switches can end up on another block.
 - **A view renamed with Bases' own controls** keeps its quick filters and toggles. The switches that were on in it stay remembered under its old name on this device, so it starts with none on.
 - **An outside write lost to an embed's save.** Bases saves a change made in an embedded base about a second later. If another program or a sync service writes the base file within that second, Bases writes over it. The same holds for any change you make in an embed with Bases' own controls.
-- **Deleting a quick filter while you edit it** leaves its copy in the view's filter as ordinary filter conditions.
+- **Deleting a quick filter after Copy to view filter** leaves its copy in the view's filter as ordinary filter conditions.
 - **Not yet checked by hand** with a screen reader, on macOS's system menus, on an iPhone or iPad, or on a real tablet.
 
 ## Installing

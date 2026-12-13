@@ -3,8 +3,8 @@ import { withCopyDiscarded, withCriteriaCopied } from '../definitions/changes';
 import { changeInMemory, WHY_NOT_CHANGED, type BaseToChange } from './change';
 import type { Edit } from './edits';
 
-/** What the action that starts editing a quick filter is called, in the actions of its row. */
-export const EDIT = 'Edit';
+/** Explicit conversion into live view conditions, separate from Edit. */
+export const COPY_TO_VIEW = 'Copy to view filter';
 
 /** What is said when editing changed nothing, for each reason the base was left as it is. */
 const NOT_COPIED = {
