@@ -1,8 +1,7 @@
 import { Menu } from 'obsidian';
 
 /** Something that can be done about the quick filters of a view as a whole, or about one of them. */
-export interface ViewAction {
-	kind?: 'create';
+export type ViewAction = {
 	/** What the action is called in the menu. */
 	title: string;
 	/** The name of the icon drawn in front of it. */
@@ -14,13 +13,15 @@ export interface ViewAction {
 	 * the menu is opened. An action that cannot be taken is shown as one, with the words under it.
 	 */
 	withheld?(): Promise<string | null>;
-	take(): void;
-}
+} & (
+	| { kind?: 'create'; take(): void }
+	| { kind: 'remove'; take(): Promise<boolean> }
+);
 
 /** What whoever shows a menu of actions is told about it. */
 export interface MenuEvents {
-	/** An action of the menu is taken: told right before the action is. */
-	taken?(): void;
+	/** Let a list handle actions that change its own rows. */
+	take?(action: ViewAction): void;
 	/** The menu has gone from the screen, with an action taken or without. */
 	hidden?(): void;
 }
@@ -44,8 +45,8 @@ export async function showActions(actions: ViewAction[], button: HTMLElement, ev
 			item.setTitle(action.title).setIcon(action.icon).setWarning(action.warning === true).setDisabled(reason !== null);
 			if (reason === null) {
 				item.onClick(() => {
-					events.taken?.();
-					action.take();
+					if (events.take) events.take(action);
+					else void action.take();
 				});
 			}
 		});

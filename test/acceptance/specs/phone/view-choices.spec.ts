@@ -19,6 +19,23 @@ describe('The quick filters a view chooses to offer, on a phone', () => {
 		await quickFilters.dismissList();
 	});
 
+	// AE55
+	it('should let me remove High and then Low from the same list', async () => {
+		await notes.create('Alpha', { priority: 'high' });
+		await bases.create('Choices', {
+			quickFilters: [
+				{ caption: 'High', criteria: 'priority == "high"' },
+				{ caption: 'Low', criteria: 'priority == "low"' },
+			],
+			views: [{ name: 'Everything', offers: [{ caption: 'High', pinned: true }, { caption: 'Low', pinned: true }] }],
+		});
+		const filters = quickFilters.inView('Choices', 'Everything');
+		await filters.removeFromView('High');
+		await filters.shouldFindInList('Low');
+		await filters.removeFromView('Low');
+		await filters.shouldSayInListThatNoQuickFiltersMatch();
+	});
+
 	// AE50, at phone size
 	it('should keep both additions visible as I tap Add on two cards', async () => {
 		await notes.create('Alpha', { priority: 'high' });

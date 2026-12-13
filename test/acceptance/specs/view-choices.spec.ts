@@ -49,6 +49,35 @@ describe('The quick filters a view chooses to offer', () => {
 			await filters.openList();
 		});
 
+		// AE53
+		it('should let me remove High and Medium in one visit to This view', async () => {
+			await filters.removeFromView('High');
+			await filters.shouldFindInList('Medium');
+			await filters.removeFromView('Medium');
+			await filters.shouldSayInListThatNoQuickFiltersMatch();
+			await filters.searchEntireBase();
+			await filters.shouldOfferToAdd('High');
+			await filters.shouldOfferToAdd('Medium');
+		});
+
+		// AE56
+		it('should choose Medium by keyboard after removing High from the list', async () => {
+			await filters.removeFromView('High');
+			await filters.shouldFindInList('Medium');
+			await filters.pressTheKeyThatChoosesFromList();
+			await filters.shouldListAsOn('Medium');
+		});
+
+		// AE54
+		it('should offer High to add back in the same search across the base', async () => {
+			await filters.searchEntireBase();
+			await filters.searchListFor('High');
+			await filters.removeFromView('High');
+			await filters.shouldOfferToAdd('High');
+			await filters.shouldFindInList('High');
+			await bases.view('Choices', 'Everything').shouldOffer({ caption: 'Medium', pinned: false });
+		});
+
 		// AE50
 		it('should let me add Low and Lower in the same search across the base', async () => {
 			await filters.searchEntireBase();

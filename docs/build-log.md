@@ -125,6 +125,8 @@ The [first integrated scan](https://github.com/renatomen/quick-filters/actions/r
 
 **U10** [Repeated card actions, AE50–AE52](plans/2026-12-13-2111-fix-keep-filter-list-open-plan.md). On `018c334`, Add and Pin dismissed the list. Low and Lower now stay in the same search with disabled Added buttons. Pinning High and Medium and unpinning High leaves only the Medium pill. AE52 reproduced a second dismissal when two taps arrived before the first save finished. Counting outstanding changes keeps an earlier redraw from exposing a later unconfirmed change. Desktop and phone examples passed, as did build, lint, test types, 244 unit tests, 27 verdict tests and coverage. Two responsiveness examples exceeded their budgets during overlapping diagnostic runs and passed on the final build with unchanged limits. See the PR for Linux and analysis.
 
+**U11** [Remove from the open list, AE53–AE56](plans/2026-12-13-2359-fix-remove-in-list-plan.md). On `d377297`, removing High closed the list on desktop and phone. The Entire base search lost its Add option. The menu now closes on its own and a confirmed removal refreshes the native suggestions. This view loses just the removed card. Entire base keeps the search and offers the card again. Enter selects the remaining choice. Two queue tests first exposed continued writes after a refusal and a propagated save error. Pending changes now stop after either failure. A fresh attempt can proceed. Build, lint, test types, 246 unit tests, 27 verdict tests, coverage and desktop and phone removal examples passed. See the PR for Linux and analysis.
+
 ### Original plugin build
 
 Status values: todo, in progress, done (with commit), blocked.
