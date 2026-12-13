@@ -14,6 +14,7 @@ Changing the quick filters themselves (saving, editing, renaming, pinning, delet
 
 You don't need to write any YAML. In a view's toolbar, the **Quick filter actions** button (three dots) offers:
 
+- **New quick filter** opens a blank draft with Obsidian’s condition editor. Name it, choose the conditions and check the preview. **Create** pins it here, switched off. The view keeps its own filter. **Cancel** discards the draft. Finish or remove any unfinished conditions before creating.
 - **Save filter as quick filter**: build a filter with Bases' own filter editor first. This asks for a caption and moves the view's filter into a new quick filter. If the view's filter requires all of several conditions, it asks whether to save the whole filter or one of them. The new quick filter is offered and pinned in this view and switched on there, so the view shows the same notes as before.
 - **Add quick filter to this view**: offers a quick filter the base defines that this view doesn't offer yet.
 

@@ -1635,6 +1635,37 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		);
 	}
 
+	async openNewQuickFilter(base: string, view: string): Promise<void> {
+		await this.openQuickFilterActions(base, view);
+		await click(menuItem('New quick filter'), 'The view does not offer to create a quick filter.');
+	}
+
+	async nameNewQuickFilter(caption: string): Promise<void> {
+		await browser.waitUntil(() => atRest(PREVIEW), { timeout: CONTROL_TIMEOUT_MS, timeoutMsg: 'The quick filter draft did not open.' });
+		await click(`${PREVIEW} .quick-filters-name input`, 'There is no box for the quick filter name.');
+		await browser.keys([CONTROL_KEY, 'a']);
+		await typeKeys(caption);
+	}
+
+	async addUnfinishedCondition(): Promise<void> {
+		await click('//div[contains(@class,"quick-filters-preview")]//*[normalize-space(text())="Add filter"]', 'The native editor offers no new condition.');
+	}
+
+	async addPriorityCondition(priority: string): Promise<void> {
+		await click(`${PREVIEW} .filter-property-select`, 'There is no property selector.');
+		await click('//div[contains(@class,"suggestion-item")][.//*[normalize-space()="priority"]]', 'No priority property was offered.');
+		await this.changePreviewPriority(priority);
+	}
+
+	async createFromDraft(): Promise<void> {
+		await this.dismissPropertySuggestions();
+		await click(`${PREVIEW} .modal-button-container .mod-cta`, 'The draft cannot be created.');
+	}
+
+	async draftProblem(): Promise<string | null> {
+		return browser.execute((selector) => document.querySelector(selector)?.textContent.trim() ?? null, `${PREVIEW} [role="alert"]`);
+	}
+
 	async changePreviewPriority(priority: string): Promise<void> {
 		await click(`${PREVIEW} .filter-rhs-container [contenteditable="true"]`, 'The preview has no editable priority value.');
 		await browser.keys([CONTROL_KEY, 'a']);
@@ -1653,13 +1684,17 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		}, PREVIEW);
 	}
 
-	async cancelPreview(): Promise<void> {
+	private async dismissPropertySuggestions(): Promise<void> {
 		// A phone keeps the native property suggestions above the draft until the user taps outside them.
 		const backdrop = browser.$('.suggestion-bg');
 		if (await backdrop.isDisplayed()) {
 			await backdrop.click({ x: 0, y: -Math.floor((await backdrop.getSize()).height / 2) + 8 });
 		}
-		await click(`${PREVIEW} .modal-button-container button`, 'Cannot cancel the preview.');
+	}
+
+	async cancelPreview(): Promise<void> {
+		await this.dismissPropertySuggestions();
+		await click(`${PREVIEW} .modal-button-container button:not(.mod-cta)`, 'Cannot cancel the preview.');
 		await browser.waitUntil(async () => (await this.previewMatches()) === null, {
 			timeout: CONTROL_TIMEOUT_MS,
 			timeoutMsg: 'The preview remained open after Cancel.',

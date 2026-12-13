@@ -127,6 +127,10 @@ In Obsidian 1.15.1 the controller's filter menu supplies the constructors for a 
 
 The [preview examples](../../test/acceptance/specs/preview.spec.ts) exercise a distinguishing case. A low priority note filtered out of the displayed rows by High is present in the raw results map. A completed low priority note excluded by the view is absent. This supports preview before search and limits. It does not establish that a serialized draft is safe to save.
 
+### Capturing a new filter
+
+With a null initial condition, 1.15.1 opens a native section with one editable row. The [creation examples](../../test/acceptance/specs/create.spec.ts) choose priority through its property picker. Adding a second unfinished condition leaves the first in the serialized value. Capture therefore re-reads the section after the last edit and checks the number of native rows against the number of expressions before asking Bases to save. Missing or mismatched rows block creation. This check relies on the current private row markup.
+
 ## What U2 supports, in short
 
 - **Storage (KTD5):** a top-level `quickFilters` list of `{ caption, criteria }` and, inside a view's entry, a `quickFilters` list of `{ caption, pinned }`. Bases keeps both through every change tried. A view-entry key must not be named `query`, `type`, `name`, `data` or `groupOrder`.

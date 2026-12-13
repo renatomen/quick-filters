@@ -1,19 +1,22 @@
 import { describe, expect, it, vi } from 'vitest';
-import { preview, type DraftOptions } from '../../src/bases/draft';
+import { preview, type Capture, type DraftOptions } from '../../src/bases/draft';
 import type { BasesController, BasesEntry } from '../../src/bases/internals';
 
 function fixture() {
 	const show = vi.fn();
 	const clear = vi.fn();
 	const display = vi.fn();
+	let capture: Capture | undefined;
+	const rows = [1];
 	const options: DraftOptions = {
 		container: { append: vi.fn(), addClass: vi.fn(), empty: vi.fn() } as unknown as HTMLElement,
 		scrollEl: {} as HTMLElement,
 		mobile: false, criteria: 'high', others: [], show,
+		ready: (read) => { capture = read; },
 	};
 	class Section {
 		root = { serialize: () => options.criteria };
-		sectionEl = {};
+		sectionEl = { querySelectorAll: () => rows };
 	}
 	let change: (values: (string | null)[]) => void;
 	class Editor {
@@ -26,8 +29,8 @@ function fixture() {
 		}
 	}
 	class Query {
-		static parse({ filters }: { filters: string }) {
-			if (typeof filters !== 'string') throw new Error('Unknown group');
+		static parse({ filters }: { filters: string | Record<string, unknown> }) {
+			if (typeof filters !== 'string' && 'all' in filters) throw new Error('Unknown group');
 			return { filters: { hasError: () => filters === 'invalid', test: () => true } };
 		}
 	}
@@ -37,10 +40,48 @@ function fixture() {
 		getViewConfig: vi.fn(), getProperties: vi.fn(), evaluateProperty: vi.fn(),
 		getWidgetForProperty: vi.fn(), getEditorLanguageSupport: vi.fn(),
 	} as unknown as BasesController;
-	return { controller, options, show, clear, display, change: (value: string | null) => change([value]) };
+	return { controller, options, show, clear, display, rows, capture: () => capture?.(), change: (value: string | null) => change([value]) };
 }
 
 describe('Independent conditions in Bases', () => {
+	it('should start blank and read the latest native conditions on Create', () => {
+		const { controller, options, capture, rows } = fixture();
+		options.criteria = null;
+		const close = preview(controller, options, () => []);
+		expect(capture()).toHaveProperty('message');
+		rows.push(2);
+		const conditions = ['low'];
+		options.criteria = { and: ['high', { or: conditions }] };
+		const saved = capture();
+		conditions.push('medium');
+		expect(saved).toEqual({ criteria: { and: ['high', { or: ['low'] }] } });
+		close();
+		expect(capture()).toHaveProperty('message');
+	});
+
+	it('should refuse an omitted row until it is removed', () => {
+		const { controller, options, capture, rows } = fixture();
+		const close = preview(controller, options, () => []);
+		rows.push(2);
+		expect(capture()).toHaveProperty('message');
+		rows.pop();
+		expect(capture()).toEqual({ criteria: 'high' });
+		close();
+	});
+
+	it('should refuse invalid criteria, empty nested groups and a stale source', () => {
+		const { controller, options, capture } = fixture();
+		const close = preview(controller, options, () => []);
+		options.criteria = 'invalid';
+		expect(capture()).toHaveProperty('message');
+		options.criteria = { and: ['high', { or: [] }] };
+		expect(capture()).toHaveProperty('message');
+		options.criteria = 'high';
+		controller.viewName = 'All';
+		expect(capture()).toHaveProperty('message');
+		close();
+	});
+
 	it('should explain a malformed saved group without starting an editor', () => {
 		const { controller, options, show, display } = fixture();
 		options.criteria = { all: ['high'] };

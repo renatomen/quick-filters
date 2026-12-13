@@ -335,6 +335,34 @@ export interface ChoiceRequest {
 	caption: string;
 }
 
+/** A new definition must not bring a dangling reference in another view to life. */
+function nameInUse(definitions: unknown[], views: unknown[], caption: string): boolean {
+	const named = (entry: unknown) => sameCaption(mapOf(entry)?.caption, caption);
+	return definitions.some(named) || views.some((view) => listOf(mapOf(view)?.quickFilters)?.some(named));
+}
+
+/** Create a pinned choice from a private draft, leaving the view's native filter intact. */
+export function withQuickFilterCreated(base: unknown, request: ChoiceRequest & { criteria: Criteria }): Changed | { refused: Exclude<Refusal, 'filter-changed'> } {
+	const caption = request.caption.trim();
+	if (!caption) return { refused: 'no-caption' };
+	const criteria = criteriaOf(request.criteria);
+	if (!criteria) return { refused: 'no-filter' };
+
+	const found = viewNamed(base, request.view);
+	if (!found || found.views.some((entry, at) => at !== found.position && mapOf(entry)?.name === request.view)) {
+		return { refused: 'view-gone' };
+	}
+	const { file, view } = found;
+	const definitions = listOf(file.quickFilters ?? []);
+	const choices = listOf(view.quickFilters ?? []);
+	if (!definitions || !choices) return { refused: 'not-a-list' };
+	if (nameInUse(definitions, found.views, caption)) return { refused: 'caption-taken' };
+
+	const updated = { ...file, quickFilters: [...definitions, { caption, criteria }] };
+	const pinned = { ...view, quickFilters: [...choices, { caption, pinned: true }] };
+	return { base: withViewAs({ ...found, file: updated }, pinned) };
+}
+
 /**
  * A base with one of its views no longer offering a quick filter: each choice the view makes of
  * it, where a choice names it by the caption the base spells it with, as `withQuickFilterRenamed`

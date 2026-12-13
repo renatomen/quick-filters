@@ -105,6 +105,8 @@ The [first integrated scan](https://github.com/renatomen/quick-filters/actions/r
 
 **Design evidence** The [approved design, mockup and experiment](reports/2026-12-13-quick-filter-ux/README.md) were absent from published main at `3e716bf`. That revision passed [15 Linux specs](https://github.com/renatomen/quick-filters/actions/runs/49060341395) and [SonarQube](https://github.com/renatomen/quick-filters/actions/runs/49060341328) with zero open issues. Restored the standalone files from the local design record. Verified the links, all 30 recorded sessions and an offline browser check of search, inspect, New and Cancel in both layouts. The initial scan flagged 58 issues in the mockup and probe. Replaced inline permissions with content hashes, simplified the UI functions and updated the probe instructions. Both layouts matched the original control states through creation, assignment, the pill menu and discard.
 
+**U2** [Create a quick filter, AE9–AE16](plans/2026-12-13-1637-feat-create-quick-filter-plan.md). On `5a75627` the view offered only Save filter as quick filter and Add quick filter to this view. A view with no filter refused the old conversion. New quick filter now creates a private draft from scratch and pins the saved result here, off. In isolated Obsidian the desktop and phone creation examples passed. Reopening and switching Low on showed Beta alone. Cancel and refusal of an incomplete draft preserved the file. A duplicate name could be corrected without losing conditions. Build, lint, 203 unit tests, 27 verdict tests and coverage passed. Check the PR for Linux and analysis results. Shared Edit still uses the copy path.
+
 ### Original plugin build
 
 Status values: todo, in progress, done (with commit), blocked.

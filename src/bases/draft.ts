@@ -1,14 +1,16 @@
 import type { Criteria } from '../definitions/model';
-import { canEvaluate, parse, readCriteria, type EntryTest } from './evaluator';
+import { canEvaluate, parse, readCriteria, whyInvalid, type EntryTest } from './evaluator';
 import type { BasesController, BasesEntry, BasesFilter, BasesQuery } from './internals';
 
 export type DraftResult = { count: number; names: string[] } | { message: string };
+export type Capture = () => { criteria: Criteria } | { message: string };
 
 export interface DraftOptions {
 	container: HTMLElement;
 	scrollEl: HTMLElement;
 	mobile: boolean;
-	criteria: Criteria;
+	criteria: Criteria | null;
+	ready?: (capture: Capture) => void;
 	/** Other valid quick filters active in this place. */
 	others: Criteria[];
 	show: (result: DraftResult) => void;
@@ -20,7 +22,7 @@ interface Section {
 }
 
 interface Editor {
-	updateQuery(changed: (values: (Criteria | null)[]) => void, filters: BasesFilter[]): void;
+	updateQuery(changed: (values: (Criteria | null)[]) => void, filters: (BasesFilter | null)[]): void;
 	display(): void;
 	clearSpringLoad(): void;
 	saveFn: unknown;
@@ -75,6 +77,36 @@ function matches(query: BasesQuery, criteria: Criteria | null, entries: BasesEnt
 	}
 }
 
+/** Each expression occupies one native row. An empty group invalidates the whole draft. */
+function conditionCount(node: unknown): number {
+	if (typeof node === 'string') return node.trim() ? 1 : 0;
+	if (!node || typeof node !== 'object') return 0;
+	const [children, ...extra] = Object.values(node) as unknown[];
+	if (extra.length || !Array.isArray(children)) return 0;
+	let total = 0;
+	for (const child of children) {
+		const count = conditionCount(child);
+		if (!count) return 0;
+		total += count;
+	}
+	return total;
+}
+
+/** Bases omits unfinished rows from serialize(). Never save just the part it accepted. */
+function captureConditions(query: BasesQuery, section: Section, entries: BasesEntry[]): ReturnType<Capture> {
+	try {
+		const criteria = structuredClone(section.root.serialize());
+		const rows = section.sectionEl.querySelectorAll('.filter-row').length;
+		if (!criteria || !rows || rows !== conditionCount(criteria)) {
+			return { message: 'Complete or remove unfinished conditions before saving.' };
+		}
+		const problem = whyInvalid(query, criteria, entries);
+		return problem ? { message: problem } : { criteria };
+	} catch {
+		return { message: 'Cannot read these conditions. Check them before saving.' };
+	}
+}
+
 /** A fresh section with a private change callback. Never call the live menu's updateQuery, which saves. */
 export function preview(controller: BasesController, options: DraftOptions, entries: () => BasesEntry[]): () => void {
 	const { query, viewName } = controller;
@@ -83,8 +115,8 @@ export function preview(controller: BasesController, options: DraftOptions, entr
 		throw new Error('Preview is unavailable here.');
 	}
 
-	const initial = startingFilter(query, options.criteria);
-	if (!initial) {
+	const initial = options.criteria === null ? null : startingFilter(query, options.criteria);
+	if (options.criteria !== null && !initial) {
 		options.show(INVALID);
 		return () => options.container.empty();
 	}
@@ -100,6 +132,8 @@ export function preview(controller: BasesController, options: DraftOptions, entr
 	}
 
 	let closed = false;
+	const current = () => controller.query === query && controller.viewName === viewName && controller.viewContainerEl.isConnected;
+	const changed = { message: 'The view changed. Reopen the preview.' };
 	function close(): void {
 		if (closed) return;
 		closed = true;
@@ -108,11 +142,7 @@ export function preview(controller: BasesController, options: DraftOptions, entr
 	}
 	const refresh = ([value]: (Criteria | null)[]): void => {
 		if (closed) return;
-		if (controller.query !== query || controller.viewName !== viewName || !controller.viewContainerEl.isConnected) {
-			options.show({ message: 'The view changed. Reopen the preview.' });
-			return;
-		}
-		options.show(matches(query, value ?? null, entries(), others));
+		options.show(current() ? matches(query, value ?? null, entries(), others) : changed);
 	};
 	try {
 		options.container.addClass('bases-filter-page');
@@ -120,6 +150,7 @@ export function preview(controller: BasesController, options: DraftOptions, entr
 		editor.updateQuery(refresh, [initial]);
 		editor.display();
 		refresh([section.root.serialize()]);
+		options.ready?.(() => closed || !current() ? changed : captureConditions(query, section, entries()));
 		return close;
 	} catch (error) {
 		close();

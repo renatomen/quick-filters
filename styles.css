@@ -23,6 +23,22 @@
 	margin-block: var(--size-4-4);
 }
 
+.quick-filters-name {
+	display: grid;
+	gap: var(--size-4-1);
+	margin-bottom: var(--size-4-2);
+	font-weight: var(--font-medium);
+}
+
+.quick-filters-name input {
+	width: 100%;
+}
+
+.quick-filters-problem:not(:empty) {
+	color: var(--text-error);
+	margin-top: var(--size-4-2);
+}
+
 .quick-filters-matches {
 	padding: var(--size-4-3);
 	background: var(--background-secondary);

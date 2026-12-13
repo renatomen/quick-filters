@@ -524,6 +524,12 @@ export interface ObsidianDriver {
 	 */
 	openActionsOfQuickFilter(base: string, view: string, caption: string): Promise<void>;
 
+	openNewQuickFilter(base: string, view: string): Promise<void>;
+	nameNewQuickFilter(caption: string): Promise<void>;
+	addPriorityCondition(priority: string): Promise<void>;
+	addUnfinishedCondition(): Promise<void>;
+	createFromDraft(): Promise<void>;
+	draftProblem(): Promise<string | null>;
 	changePreviewPriority(priority: string): Promise<void>;
 	previewMatches(): Promise<{ summary: string; names: string[] } | null>;
 	cancelPreview(): Promise<void>;
