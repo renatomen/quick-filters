@@ -121,6 +121,12 @@ The key name is a proposal; the plan does not fix it. Constraints found so far a
   - The messages were seen with the interface in English; whether they follow the interface language was not checked.
 - **Means for KTD3 and R22:** a quick filter is checked in two steps. First `hasError()` right after reading the criteria, which needs no notes. Then a `try` around `test(entry)`, which reports a failing expression with Bases' own message. The second step needs at least one note, and a misspelt property name cannot be reported at all.
 
+## Independent conditions (13 December 2026)
+
+In Obsidian 1.15.1 the controller's filter menu supplies the constructors for a view section and a filter editor. The [draft adapter](../../src/bases/draft.ts) creates fresh instances. It provides property, widget and expression lookups and a modal scroll host. The change callback receives a list of serialized sections. The editor can omit incomplete conditions and normalize a single comparison into a group.
+
+The [preview examples](../../test/acceptance/specs/preview.spec.ts) exercise a distinguishing case. A low priority note filtered out of the displayed rows by High is present in the raw results map. A completed low priority note excluded by the view is absent. This supports preview before search and limits. It does not establish that a serialized draft is safe to save.
+
 ## What U2 supports, in short
 
 - **Storage (KTD5):** a top-level `quickFilters` list of `{ caption, criteria }` and, inside a view's entry, a `quickFilters` list of `{ caption, pinned }`. Bases keeps both through every change tried. A view-entry key must not be named `query`, `type`, `name`, `data` or `groupOrder`.

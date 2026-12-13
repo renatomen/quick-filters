@@ -1,5 +1,56 @@
 /* Styles for Bases Quick Filters. Sizes and colours come from Obsidian's theme variables. */
 
+/* The native condition editor expects a menu ancestor, here inside the modal flow. */
+.quick-filters-preview.modal {
+	width: min(44rem, 96vw);
+	overflow-wrap: anywhere;
+}
+
+.quick-filters-preview .menu.quick-filters-builder {
+	position: relative;
+	inset: auto;
+	width: 100%;
+	max-width: none;
+	height: auto;
+	max-height: none;
+	box-shadow: none;
+	border: none;
+	background: transparent;
+	transform: none;
+	overflow: visible;
+	opacity: 1;
+	padding: 0;
+	margin-block: var(--size-4-4);
+}
+
+.quick-filters-matches {
+	padding: var(--size-4-3);
+	background: var(--background-secondary);
+	border-radius: var(--radius-m);
+}
+
+.quick-filters-matches [role="status"] {
+	font-weight: var(--font-semibold);
+	margin-bottom: var(--size-4-1);
+}
+
+.quick-filters-matches ul {
+	list-style: none;
+	padding: 0;
+	margin-block: var(--size-4-2);
+}
+
+.quick-filters-matches li {
+	padding-block: var(--size-2-1);
+}
+
+.quick-filters-preview .modal-button-container {
+	position: sticky;
+	bottom: 0;
+	background: var(--background-primary);
+	padding-block: var(--size-4-2);
+}
+
 /* The row of toggles scrolls sideways on every platform. The controls before it stay in place. */
 .quick-filters-toggles {
 	display: flex;

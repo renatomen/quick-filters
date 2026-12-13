@@ -1635,6 +1635,37 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		);
 	}
 
+	async changePreviewPriority(priority: string): Promise<void> {
+		await click(`${PREVIEW} .filter-rhs-container [contenteditable="true"]`, 'The preview has no editable priority value.');
+		await browser.keys([CONTROL_KEY, 'a']);
+		await typeKeys(priority);
+		await browser.keys(TAB_KEY);
+	}
+
+	async previewMatches(): Promise<{ summary: string; names: string[] } | null> {
+		return browser.execute((selector) => {
+			const preview = document.querySelector<HTMLElement>(selector);
+			if (!preview?.isShown()) return null;
+			return {
+				summary: preview.querySelector('[role="status"]')?.textContent.trim() ?? '',
+				names: Array.from(preview.querySelectorAll('.quick-filters-matches li'), (row) => row.textContent),
+			};
+		}, PREVIEW);
+	}
+
+	async cancelPreview(): Promise<void> {
+		// A phone keeps the native property suggestions above the draft until the user taps outside them.
+		const backdrop = browser.$('.suggestion-bg');
+		if (await backdrop.isDisplayed()) {
+			await backdrop.click({ x: 0, y: -Math.floor((await backdrop.getSize()).height / 2) + 8 });
+		}
+		await click(`${PREVIEW} .modal-button-container button`, 'Cannot cancel the preview.');
+		await browser.waitUntil(async () => (await this.previewMatches()) === null, {
+			timeout: CONTROL_TIMEOUT_MS,
+			timeoutMsg: 'The preview remained open after Cancel.',
+		});
+	}
+
 	async takeActionShownByKeyboard(title: string): Promise<void> {
 		// A menu of Obsidian has one of its entries picked out once an arrow key is pressed, and the arrow keys move that.
 		const pickedOut = (): Promise<boolean> =>
@@ -2869,9 +2900,11 @@ const ACTIONS_BUTTON = `${ACTIVE_TAB} button.quick-filters-actions-button`;
 
 /** The menu Obsidian has open over the window. */
 const ACTIONS_MENU = 'body > .menu';
+const PREVIEW = '.modal.quick-filters-preview';
 
 /** What each action on one quick filter is called in the menu of the actions of its row. */
 const QUICK_FILTER_ACTIONS: Record<QuickFilterAction, string> = {
+	preview: 'Preview',
 	edit: 'Edit',
 	rename: 'Rename',
 	delete: 'Delete',

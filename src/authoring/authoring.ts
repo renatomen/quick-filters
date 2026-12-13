@@ -2,6 +2,8 @@ import { Notice, type App } from 'obsidian';
 import type { ViewState } from '../bases/capability';
 import type { BaseInMemory, ShownBase, ViewHandle } from '../bases/locator';
 import type { OfferedQuickFilter } from '../definitions/model';
+import { readOffered } from '../definitions/reader';
+import { Preview } from '../ui/preview';
 import type { SwitchStore } from '../state/switch-store';
 import type { Editing } from '../ui/editing';
 import type { ViewAction } from '../ui/menu';
@@ -31,7 +33,7 @@ export interface Offering {
 }
 
 /**
- * The authoring actions: what a user can do, from a view, that changes its base. Each action
+ * Preview uses a disposable draft. An action that commits a change instead
  * changes the base Bases holds in memory, in every live place that shows it, has Bases save it and
  * reads the file back (KTD8); then, in the turn the base answers, it keeps what this device
  * remembers in step. The locator holds back every hand-out of the views of those places meanwhile,
@@ -42,6 +44,11 @@ export interface Offering {
 export class Authoring {
 	/** The quick filters that are being edited, by base and view. Kept for as long as the plugin runs, and nowhere else. */
 	private readonly edits = new Edits();
+	private preview: Preview | null = null;
+
+	closePreview(): void {
+		this.preview?.close();
+	}
 
 	constructor(private readonly around: Surroundings) {}
 
@@ -79,6 +86,12 @@ export class Authoring {
 	actionsOfQuickFilter(offering: Offering, { caption, pinned }: OfferedQuickFilter): ViewAction[] {
 		return [
 			{
+				title: 'Preview',
+				icon: 'eye',
+				withheld: () => Promise.resolve(this.whyNotEdit(offering)),
+				take: () => this.tryFilter(offering, caption),
+			},
+			{
 				title: EDIT,
 				icon: 'pencil',
 				withheld: () => Promise.resolve(this.whyNotEdit(offering)),
@@ -92,6 +105,26 @@ export class Authoring {
 			{ title: REMOVE_FROM_VIEW, icon: 'list-minus', take: () => void this.removeFromView(offering, caption) },
 			{ title: DELETE, icon: 'trash-2', warning: true, take: () => void this.delete(offering, caption) },
 		];
+	}
+
+	private tryFilter(offering: Offering, caption: string): void {
+		const { view, viewName, base } = offering;
+		const place = view.place;
+		const offered = readOffered(view.baseInMemory(), viewName);
+		const chosen = offered.find((item) => item.caption === caption);
+		if (!place || !chosen || view.base?.key !== base.key || view.viewName !== viewName || this.whyNotEdit(offering)) {
+			new Notice('This view changed. Open the quick filter again.');
+			return;
+		}
+
+		const active = this.around.switches.switchedOn(place, viewName);
+		const others = offered.filter((item) => item.caption !== caption && active.includes(item.caption)).map((item) => item.criteria);
+		const invalid = others.length ? view.whyInvalid(others) : [];
+		this.closePreview();
+		this.preview = new Preview(this.around.app, chosen, view, others.filter((_, index) => !invalid[index]), () => {
+			this.preview = null;
+		});
+		this.preview.open();
 	}
 
 	/** Why no quick filter can be edited in a view right now, in words; nothing when one can. */

@@ -62,7 +62,7 @@ export function whyInvalid(query: BasesQuery, criteria: Criteria, entries: Itera
 }
 
 /** Criteria read by Bases' own parser, which a parsed base reaches as its class. */
-function parse(query: BasesQuery, criteria: Criteria): { filters: BasesFilter } {
+export function parse(query: BasesQuery, criteria: Criteria): { filters: BasesFilter } {
 	return (query.constructor as unknown as BasesQueryClass).parse({ filters: criteria });
 }
 

@@ -37,6 +37,37 @@ describe('Making a quick filter from the filter of a view, on a phone', () => {
 	});
 });
 
+describe('Trying a quick filter on a phone', () => {
+	afterEach(async () => {
+		await quickFilters.preview.cancelIfOpen();
+		await quickFilters.dismissList();
+	});
+
+	// AE8
+	it('should let me try a different priority and return to the same tasks', async () => {
+		await devices.shouldBeAPhone();
+		await vault.empty();
+		await devices.rememberNoSwitches();
+		await notes.create('Alpha', { priority: 'high' });
+		await notes.create('Beta', { priority: 'low' });
+		await bases.create('Phone', {
+			quickFilters: [{ caption: 'High', criteria: 'priority == "high"' }],
+			views: [{ name: 'Tasks', offers: [{ caption: 'High', pinned: true }] }],
+		});
+		const tasks = bases.view('Phone', 'Tasks');
+		const filters = quickFilters.inView('Phone', 'Tasks');
+		await tasks.shouldShow('Alpha', 'Beta');
+		await filters.switchOn('High');
+		await tasks.shouldShow('Alpha');
+		await filters.preview('High');
+		await quickFilters.preview.shouldMatch('Alpha');
+		await quickFilters.preview.changePriorityTo('low');
+		await quickFilters.preview.shouldMatch('Beta');
+		await quickFilters.preview.cancel();
+		await tasks.shouldGoOnShowing('Alpha');
+	});
+});
+
 describe('Pinning a quick filter in a view, on a phone', () => {
 	before(async () => {
 		await devices.shouldBeAPhone();
