@@ -73,6 +73,8 @@ The [first integrated scan](https://github.com/renatomen/quick-filters/actions/r
 
 **U3.1** The old marker swallowed a driver exception containing the expected words. Only the designated assertion with its exact reason can satisfy the marker now. A disposable Mocha run accepted that assertion and rejected both the driver crash and unexpected success. Build, lint, 176 unit tests including eight regression cases, coverage and 27 verdict tests passed. The full host run uses Linux CI.
 
+**U4.1** Resolve both install-script findings (S6505). A clean locked install with scripts disabled ran esbuild, build, lint, 176 unit tests, coverage and 27 verdict tests. Local prepare selected `.githooks`. The release check rejected a mismatched tag and accepted the manifest version. All three assets were present. The reusable Linux job verifies Obsidian startup. No release was created.
+
 ### Original plugin build
 
 Status values: todo, in progress, done (with commit), blocked.
