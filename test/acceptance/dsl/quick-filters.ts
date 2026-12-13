@@ -883,8 +883,24 @@ export const quickFilters = {
 				});
 			},
 
+			async shouldShowAdded(caption: string): Promise<void> {
+				await eventually(async () => {
+					assert.ok(await obsidian.showsAdded(caption), `Expected "${caption}" marked Added in the open list.`);
+				});
+			},
+
+			async shouldShowPin(caption: string, pinned: boolean): Promise<void> {
+				await eventually(async () => {
+					assert.equal(await obsidian.cardPinned(caption), pinned, `Expected "${caption}" ${pinned ? 'pinned' : 'unpinned'} in the open list.`);
+				});
+			},
+
 			async addFromCard(caption: string): Promise<void> {
 				await obsidian.addFromCard(caption);
+			},
+
+			async addTogether(first: string, second: string): Promise<void> {
+				await obsidian.addFromCardsTogether(first, second);
 			},
 
 			async pinFromCard(caption: string): Promise<void> {

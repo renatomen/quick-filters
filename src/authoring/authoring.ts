@@ -306,11 +306,13 @@ export class Authoring {
 	 * Has a view of a base offer one more of the quick filters its base defines, not pinned. Once the
 	 * base has answered, the view lists it, switched off.
 	 */
-	async addToView(offering: Offering, selected?: string): Promise<void> {
-		if (!this.stillShowing(offering, selected)) return;
+	async addToView(offering: Offering, selected?: string): Promise<boolean> {
+		if (!this.stillShowing(offering, selected)) return false;
 		const { base, viewName } = offering;
 		const caption = await addQuickFilterToView(this.toChange(base), viewName, selected);
-		if (caption !== null) this.around.switches.removedFromView(base.key, viewName, caption);
+		if (caption === null) return false;
+		this.around.switches.removedFromView(base.key, viewName, caption);
+		return true;
 	}
 
 	/**
@@ -318,10 +320,10 @@ export class Authoring {
 	 * answered, the view draws a toggle for it, or none while it is off. Nothing is switched: the
 	 * switches of the view go on as they were.
 	 */
-	async pin(offering: Offering, caption: string, pinned: boolean): Promise<void> {
-		if (!this.stillShowing(offering, caption)) return;
+	async pin(offering: Offering, caption: string, pinned: boolean): Promise<boolean> {
+		if (!this.stillShowing(offering, caption)) return false;
 		const { base, viewName } = offering;
-		await pinQuickFilter(this.toChange(base), viewName, caption, pinned);
+		return pinQuickFilter(this.toChange(base), viewName, caption, pinned);
 	}
 
 	private stillShowing({ view, base, viewName }: Offering, caption?: string): boolean {

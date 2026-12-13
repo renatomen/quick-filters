@@ -691,7 +691,10 @@ export interface ObsidianDriver {
 	searchScopes(): Promise<string[]>;
 	searchEntireBase(): Promise<void>;
 	offersToAdd(caption: string): Promise<boolean>;
+	showsAdded(caption: string): Promise<boolean>;
+	cardPinned(caption: string): Promise<boolean | null>;
 	addFromCard(caption: string): Promise<void>;
+	addFromCardsTogether(first: string, second: string): Promise<void>;
 	pinFromCard(caption: string): Promise<void>;
 	inspectCard(caption: string): Promise<void>;
 	inspectedQuery(): Promise<string | null>;
