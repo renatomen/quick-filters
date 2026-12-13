@@ -39,8 +39,8 @@ export function readOffered(base: unknown, viewName: string): OfferedQuickFilter
 
 /** The quick filters a base defines that a view of it does not offer, in the order the base defines them: what can be added to the view. */
 export function readNotOffered(base: unknown, viewName: string): QuickFilterDefinition[] {
-	const offered = readOffered(base, viewName).map(({ caption }) => caption);
-	return readDefinitions(base).filter(({ caption }) => !offered.includes(caption));
+	const offered = new Set(readOffered(base, viewName).map(({ caption }) => caption));
+	return readDefinitions(base).filter(({ caption }) => !offered.has(caption));
 }
 
 /**
@@ -87,7 +87,8 @@ function onOneLine(filter: unknown, inside: boolean): string {
 	// A group of one condition says what the condition says.
 	const several = conditions.length > 1;
 	const joined = (conditions as unknown[]).map((condition) => onOneLine(condition, several || key === 'not')).join(joinedWith);
-	const said = key === 'not' ? `not ${several ? `(${joined})` : joined}` : joined;
+	const groupText = several ? `(${joined})` : joined;
+	const said = key === 'not' ? `not ${groupText}` : joined;
 	return inside && (several || key === 'not') ? `(${said})` : said;
 }
 
