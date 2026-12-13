@@ -87,6 +87,8 @@ The [first integrated scan](https://github.com/renatomen/quick-filters/actions/r
 
 **U6.3** Compared 350 written-base opening lines, representative focus shadows and both caption selectors. Apostrophes and accents round-trip, and double quotes retain their explicit error. Build, lint, 182 unit tests, coverage and 27 verdict tests passed. The full Linux suite exercises rendered results.
 
+**U7.1** Repeated choices, exact Unicode spelling and nested negation passed on both reader implementations. A temporary change to spelling and grouping failed four tests. Build, lint, 184 unit tests, coverage and 27 verdict tests passed. The preceding driver run needed a clean Linux rerun after ChromeDriver reported a port collision. The same revision passed without a code change.
+
 ### Original plugin build
 
 Status values: todo, in progress, done (with commit), blocked.

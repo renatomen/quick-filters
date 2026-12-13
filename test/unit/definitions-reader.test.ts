@@ -145,6 +145,11 @@ describe('writing a filter on one line, for whoever is to choose between filters
 		expect(filterOnOneLine({ or: [{ and: ['a', 'b'] }] })).toBe('a and b');
 	});
 
+	it('should preserve grouping when negating a single nested condition', () => {
+		expect(filterOnOneLine({ not: [{ and: ['A', 'B'] }] })).toBe('not (A and B)');
+		expect(filterOnOneLine({ and: ['A', { not: ['B', 'C'] }] })).toBe('A and (not (B or C))');
+	});
+
 	it('should say of a group that none of its conditions may be met', () => {
 		expect(filterOnOneLine({ not: ['a'] })).toBe('not a');
 		expect(filterOnOneLine({ not: ['a', 'b'] })).toBe('not (a or b)');
@@ -178,6 +183,14 @@ describe('counting the views of a base that offer a quick filter', () => {
 });
 
 describe('the quick filters a base defines that a view of it does not offer', () => {
+	it('should match repeated choices by exact spelling and preserve the remaining definitions', () => {
+		const quickFilters = ['Été', 'été', 'Ete', 'été'].map(caption => ({ caption, criteria: 'true' }));
+		const choice = { caption: 'Été' };
+		const base = { quickFilters, views: [{ name: 'All', quickFilters: [choice, choice, null] }] };
+		expect(readNotOffered(base, 'All')).toEqual(quickFilters.slice(1));
+		expect(readNotOffered(base, 'Missing')).toEqual(quickFilters);
+	});
+
 	it('should be every quick filter the base defines that the view makes no choice of, in the order the base defines them', () => {
 		const base = {
 			quickFilters: [
