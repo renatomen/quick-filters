@@ -1,0 +1,15 @@
+# Quick Filters architecture
+
+[The plugin entry point](src/main.ts) connects live views, definitions, device state, authoring and controls. Follow an action from the visible control to its effect. Switching changes which results a view shows. Authoring changes what the base defines.
+
+| Boundary | Principle | How to detect a breach |
+|---|---|---|
+| Composition | `src/main.ts` wires lifecycle, storage and rendering. View handles isolate the host. | Trace load, refresh and unload. An old listener or overlay surviving a view change should fail [resilience](test/acceptance/specs/resilience.spec.ts). |
+| Host access | Only [Bases adapters](src/bases/) know private controller, query, toolbar and render details. [The overlay](src/bases/overlay.ts) narrows results as the view consumes them. | Check changed imports and property access, including aliases and computed keys. Compare assumptions with [characterization](docs/research/bases-characterization.md) and run [the host canary](test/acceptance/specs/bases-characterization.spec.ts). |
+| Definitions | [Reading](src/definitions/reader.ts) and [changes](src/definitions/changes.ts) operate on data. Preserve unrelated fields, ordering where meaningful and other views' choices. | Host imports or file I/O here break the boundary. Check malformed inputs and round trips in [reader tests](test/unit/definitions-reader.test.ts). |
+| Switching | [Switch state](src/state/switch-store.ts) belongs to a device, place and view. Use local storage. Base and note bytes must survive even a delayed save. | Check isolation in [switch state](test/acceptance/specs/switch-state.spec.ts). In [narrowing](test/acceptance/specs/narrowing.spec.ts), check both drawn rows and unchanged bytes. |
+| Authoring | An explicit [authoring action](src/authoring/) applies one logical change to the live models. [Bases saves](src/bases/change-in-memory.ts) and the adapter checks the result. | Reject direct vault writes and success notices before confirmation. Verify the result after reopening and exercise failed saves in [authoring](test/acceptance/specs/authoring.spec.ts). |
+| UI | [Controls](src/ui/) consume the domain state and callbacks. Use host elements, accessible labels and stylesheet classes. | Look for private host objects, `innerHTML`, inline styles or default hotkeys. Exercise [desktop](test/acceptance/specs/surfaces.spec.ts), [phone](test/acceptance/specs/phone/surfaces.spec.ts) and [tablet](test/acceptance/specs/tablet/surfaces.spec.ts) layouts. |
+| Acceptance | Follow the [four layers](compound-packs/atdd/layers.md). Only the concrete driver knows host and browser details. | Trace a step to its screen or file observation. A selector in a specification, a fixed sleep or an assertion on plugin state is a breach. |
+
+[ESLint](eslint.config.mjs) restricts specific internal imports and named member accesses outside the adapter. A passing lint run cannot establish lifecycle cleanup, data ownership, dynamic member access or file preservation. Review and exercise those explicitly.

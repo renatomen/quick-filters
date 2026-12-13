@@ -4,13 +4,11 @@ Flight recorder for the build of Bases Quick Filters. Dated, factual, short. Upd
 
 ## How to resume
 
-1. Read this file top to bottom.
-2. In `docs/plans/2026-12-10-001-feat-bases-quick-filters-plan.md` read `Goal Capsule`, KTD13, `Verification Contract`, `Definition of Done`, and only the unit you are in.
-3. Run `git log --oneline` and compare with the ledger below; the first increment without a commit is next.
-4. Run the gates that exist (`npm run build`, `npm run lint`, `npm run test:unit`, `npm run test:acceptance`) before building on top.
-5. Read "Where things stand" below first: every unit of the plan is built, so work now comes from the owner one ask at a time.
+1. Read [AGENTS.md](../AGENTS.md), [practices](engineering/practices.md), [architecture](../ARCHITECTURE.md) and the [workflow plan](plans/2026-12-13-1148-chore-development-workflow-plan.md).
+2. Fetch the published trunk. Compare the [workflow ledger](#development-workflow-2026-12-13), outgoing history and open PRs. Resume the first incomplete increment. Respect the feature freeze until a clean integrated baseline is verified.
+3. Verify the latest integrated revision before building on it. The original plan and dated entries below preserve historical decisions. Current integration rules replace earlier direct commits to main.
 
-## Where things stand (end of 2026-12-12)
+## Historical snapshot (end of 2026-12-12)
 
 - Every unit of the plan (U1 to U31) is built and verified; the ledger below is complete. Gates at `5573e5b`: lint exit 0; 168 unit tests in 9 files; 14 of 14 spec files on Obsidian 1.15.1 in 3 m 33 s.
 - The repository is public on GitHub (`renatomen/quick-filters`), made 2026-12-12 and made again the same day after the second rewrite of the history. CI (`.github/workflows/ci.yml`) runs lint, unit and acceptance on Linux on every push; `canary.yml` runs daily; `release.yml` makes a draft release from a tag. Pushes are made only when the owner asks for them.
@@ -20,14 +18,12 @@ Flight recorder for the build of Bases Quick Filters. Dated, factual, short. Upd
 - Asked of the owner and not answered yet: whether the outline of a toggle that is off should be stronger than the theme's border colour (faint on a phone's light theme); whether the line under a greyed action in the menu of the actions should wrap on a phone; whether the README should say why saving moves the view's filter into the quick filter (the owner asked whether that was expected; it is, by design).
 - The owner learned the flow from a walk-through: build a filter with Bases' Filter editor (on a phone, behind the gear, Display, then Filter), then Quick filter actions, Save filter as quick filter, caption. Quick filters are defined for the whole base and each view chooses which it offers (Add quick filter to this view).
 
-## Working agreements (owner decisions, 2026-12-10)
+## Working agreements (updated 2026-12-13)
 
-- Trunk-based development: every commit goes straight to `main`. No feature branches, no pull requests. (The owner first chose a feature branch, then small pull requests, then replaced both with trunk-based the same day.) The repository has a public remote since 2026-12-12 (see "Where things stand"); a push is made only when the owner asks.
-- One increment (one numbered scenario, such as U3.2) per isolated commit (KTD13). `main` passes every gate after every commit.
-- Never land a whole unit at once. Build nothing before a scenario needs it.
-- A scenario too large for one small commit: land its specification as an expected failure, grow toward it in small commits, remove the marker when it passes. Never skip or deselect a specification.
-- Work autonomously until done. Stop only on a stop condition in the Goal Capsule, or on something only the owner can do.
-- Commit subjects name the increment, for example `feat(U1.2): ...`. The owner is the only author: no commit names a co-author or an AI tool, which the hooks in `.githooks/` enforce (owner decision of 2026-12-12; the history was rewritten that day to take such lines out of every commit, and the commit ids this log cites are those of the rewritten history). No other project is named in the repository either, beyond the packages it depends on (owner decision of 2026-12-12): the history was rewritten a second time that day, taking the dated research notes out of every commit and naming no other plugin or tool in the plan, this log and the commit messages; the commit ids cited here and in commit messages are those of that history.
+- Use one small PR per numbered increment from published `main`. Keep only `main` long-lived. The owner authorizes pushes and merges. Keep releases separate.
+- Work autonomously within the active plan. Stop integration on uncertain evidence or changed product intent. Only repairs and workflow setup proceed while existing SonarQube issues remain.
+- Keep one isolated commit per increment on trunk. The owner is the only author. Keep AI attribution and co-author trailers out of commits and PRs. Leave the tracked hooks enabled. Name only required tools and dependencies, never unrelated projects.
+
 - Do not edit `.compound-engineering/`. No personal data in requests to outside services.
 
 ## Rules for every increment
@@ -41,8 +37,9 @@ These apply to every increment.
 - Product code: every Bases internal stays under `src/bases/`. Switching never writes a base or note. No `innerHTML`, no inline styles, no default hotkeys.
 - Narrowing entry point, since U8.1 (`3891cbc`): the plugin narrows what Bases takes out of a controller's results (an own `values` on that Map), not the search step. This supersedes the wording of KTD1 in the plan, as U8's Approach allows; `src/bases/overlay.ts` explains why.
 - Writing a base: only an authoring action writes, one change per action. From U17 to U30 that was `vault.process` in `src/definitions/writer.ts`; since U31 (`04e0ee3` to `bf3523a`) the change is made to the base Bases holds in memory and Bases saves it (`src/bases/change-in-memory.ts`), and no file write API is left in `src/`. Switching still writes nothing.
-- Gates before every commit: `npm run lint`, `npm run test:unit`, `npm run test:acceptance`. Never skip or deselect; an unfinished specification uses `specs/expected-failure.ts` and is named in the commit message.
-- One increment per commit, straight to `main`, explicit paths only, subject like `feat(U3.4): ...`, trailer as above. The same commit adds the ledger row and any dated finding here.
+- Run the [verification commands](engineering/practices.md#verify-the-candidate). Use an isolated display for the complete Obsidian suite. Never skip or deselect examples. Name any expected failure in the commit message.
+- Stage explicit paths, with a subject such as `feat(U3.4): ...`. Record the ledger entry and any dated finding in the same commit.
+
 - Never stop `Obsidian.exe` by name. Do not touch `.compound-engineering/`, the plan or the dated research notes. Add no npm dependency without need.
 - Probes and specifications that delete or move files work only inside a sandbox vault whose `trashOption` is `local` (the seed vault sets it). Nothing may reach the system recycle bin or any folder outside the sandbox and the scratch directory.
 - On a stop condition from the plan's Goal Capsule: record what was tried, commit, stop and report. No workaround.
@@ -71,6 +68,8 @@ The verdict reads the policy from the protected base. Review changes to the work
 The [first integrated scan](https://github.com/renatomen/quick-filters/actions/runs/49044287404) of `72e3f1b` matched all 109 existing issues by file, rule and message. It reported zero new issues. Both negative controls and their recovery are recorded on [the disposable PR](https://github.com/renatomen/quick-filters/pull/2). The component inventory omitted the hidden fixture plugin despite the full index count.
 
 **U1.2** Move the test plugin unchanged to `test/acceptance/fixtures/roll-view` so its code can be checked. Remove the one-time verdict checkout exception. Both moved files have matching hashes. Build, lint, 168 unit tests, coverage, 27 verdict tests and workflow lint passed. Verify the view in Linux acceptance and the JavaScript component on the new scan.
+
+**U2.1** Follow [the contributor guide](../AGENTS.md), [architecture](../ARCHITECTURE.md), [security guidance](../SECURITY.md) and [threat model](threat-model.md). Before setup the resolver returned zero packs. The new local pack supplies examples, layers and verification. A sandbox byte mutation failed the existing assertion with the same simulated rows and passed after restoration. Real Obsidian runs on the Linux virtual display.
 
 ### Original plugin build
 
