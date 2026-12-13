@@ -276,10 +276,10 @@ export class WdioObsidianDriver implements ObsidianDriver {
 	async dismissNotices(): Promise<void> {
 		// Obsidian takes a notice away a moment after it is clicked. Each is clicked once, where it is on screen.
 		const notices = await browser.$$(NOTICE).getElements();
-		for (const notice of notices) {
+		await inSequence(notices, async notice => {
 			// One that went by itself in the meantime is no longer there to click.
 			await notice.click().catch(() => undefined);
-		}
+		});
 		await browser.waitUntil(async () => (await this.noticesShown()).length === 0, {
 			timeout: CONTROL_TIMEOUT_MS,
 			timeoutMsg: 'A notice stayed on screen after it was clicked.',
@@ -416,23 +416,27 @@ export class WdioObsidianDriver implements ObsidianDriver {
 	async createNotes(count: number, name: string): Promise<void> {
 		const digits = String(count).length;
 		// Some hundred notes for each step sent to the page, so that no step runs longer than the page is given.
-		for (let from = 1; from <= count; from += NOTES_PER_STEP) {
+		async function writeStep(from: number): Promise<void> {
 			await browser.executeObsidian(
 				async ({ app }, first, last, baseName, width) => {
-					for (let start = first; start <= last; start += 100) {
+					async function writeBatch(start: number): Promise<void> {
 						const batch: Promise<unknown>[] = [];
 						for (let number = start; number < start + 100 && number <= last; number++) {
 							batch.push(app.vault.create(`${baseName} ${String(number).padStart(width, '0')}.md`, `Note ${number} of many.\n`));
 						}
 						await Promise.all(batch);
+						if (start + 100 <= last) await writeBatch(start + 100);
 					}
+					await writeBatch(first);
 				},
 				from,
 				Math.min(from + NOTES_PER_STEP - 1, count),
 				name,
 				digits,
 			);
+			if (from + NOTES_PER_STEP <= count) await writeStep(from + NOTES_PER_STEP);
 		}
+		if (count >= 1) await writeStep(1);
 		// Obsidian reads what a new note holds a little later, and tells every open base each time it has read one.
 		await browser.waitUntil(
 			() =>
@@ -531,9 +535,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		await click(`${ACTIVE_TAB} .cm-content`, `The note "${note}" is not open for editing.`);
 		// To the end of the note, then one key after the other.
 		await browser.keys([CONTROL_KEY, END_KEY]);
-		for (const key of text) {
-			await browser.keys(key);
-		}
+		await typeKeys(text);
 	}
 
 	async watchFreezes(): Promise<void> {
@@ -1293,9 +1295,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		const box = browser.$(found.box);
 		await box.waitForClickable({ timeout: CONTROL_TIMEOUT_MS, timeoutMsg: `The condition in the filter editor of ${where} has no box to type a tag in.` });
 		await box.click();
-		for (const key of newTag) {
-			await browser.keys(key);
-		}
+		await typeKeys(newTag);
 		await browser.keys(ENTER_KEY);
 		await browser.waitUntil(
 			() =>
@@ -1560,9 +1560,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		if (!(await keyboardIsOn(CAPTION_BOX))) {
 			throw new Error('Nothing asks for the caption of a quick filter with the keyboard in its box.');
 		}
-		for (const key of text) {
-			await browser.keys(key);
-		}
+		await typeKeys(text);
 	}
 
 	async typeCaptionAskedInPlace(text: string): Promise<void> {
@@ -1571,9 +1569,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		}
 		// The keys that select all a box holds: what is typed next takes its place.
 		await browser.keys([CONTROL_KEY, 'a']);
-		for (const key of text) {
-			await browser.keys(key);
-		}
+		await typeKeys(text);
 	}
 
 	async saveCaptionAsked(): Promise<void> {
@@ -1643,9 +1639,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		// A menu of Obsidian has one of its entries picked out once an arrow key is pressed, and the arrow keys move that.
 		const pickedOut = (): Promise<boolean> =>
 			browser.execute((selector, wanted) => document.querySelector(selector)?.textContent.trim() === wanted, `${ACTIONS_MENU} .menu-item.selected .menu-item-title`, title);
-		for (let presses = 0; presses < MOST_KEY_PRESSES && !(await pickedOut()); presses++) {
-			await browser.keys(DOWN_KEY);
-		}
+		await pressUntil(pickedOut, DOWN_KEY);
 		if (!(await pickedOut())) {
 			throw new Error(`The action "${title}" was not reached with the keyboard in the menu that is open.`);
 		}
@@ -1730,9 +1724,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		await browser.waitUntil(() => atRest(CONFIRMATION), { timeout: CONTROL_TIMEOUT_MS, timeoutMsg: 'Nothing asks whether to replace a quick filter.' });
 		// The keyboard starts on the button that does not replace; the one that replaces is a stop away.
 		const replace = `${CONFIRMATION} button.mod-destructive`;
-		for (let presses = 0; presses < MOST_KEY_PRESSES && !(await keyboardIsOn(replace)); presses++) {
-			await browser.keys([SHIFT_KEY, TAB_KEY]);
-		}
+		await pressUntil(() => keyboardIsOn(replace), [SHIFT_KEY, TAB_KEY]);
 		if (!(await keyboardIsOn(replace))) {
 			throw new Error('The button that replaces was not reached with the keyboard in what asks whether to replace a quick filter.');
 		}
@@ -1777,9 +1769,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		} else if (how === 'keys that go ahead') {
 			// The keyboard starts on the button that does not go ahead; the one that does is a stop or more away.
 			const goAhead = `${CONFIRMATION} button.mod-destructive`;
-			for (let presses = 0; presses < MOST_KEY_PRESSES && !(await keyboardIsOn(goAhead)); presses++) {
-				await browser.keys([SHIFT_KEY, TAB_KEY]);
-			}
+			await pressUntil(() => keyboardIsOn(goAhead), [SHIFT_KEY, TAB_KEY]);
 			if (!(await keyboardIsOn(goAhead))) {
 				throw new Error('The button that goes ahead was not reached with the keyboard in what asks whether to go ahead.');
 			}
@@ -1812,9 +1802,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 				`${ACTIONS_MENU} .menu-item.selected .menu-item-title`,
 				SAVE_FILTER_ACTION,
 			);
-		for (let presses = 0; presses < MOST_KEY_PRESSES && !(await pickedOut()); presses++) {
-			await browser.keys(DOWN_KEY);
-		}
+		await pressUntil(pickedOut, DOWN_KEY);
 		if (!(await pickedOut())) {
 			throw new Error(`The action that saves the filter of ${where} was not reached with the keyboard in the menu of the actions of quick filters.`);
 		}
@@ -1827,17 +1815,13 @@ export class WdioObsidianDriver implements ObsidianDriver {
 					`${CHOOSER} .suggestion-item.is-selected`,
 					wanted,
 				);
-			for (let presses = 0; presses < MOST_KEY_PRESSES && !(await rowPickedOut()); presses++) {
-				await browser.keys(DOWN_KEY);
-			}
+			await pressUntil(rowPickedOut, DOWN_KEY);
 			if (!(await rowPickedOut())) {
 				throw new Error(`"${wanted}" was not reached with the keyboard where it is asked what to save of the filter of ${where}.`);
 			}
 			await browser.keys(ENTER_KEY);
 		});
-		for (const key of caption) {
-			await browser.keys(key);
-		}
+		await typeKeys(caption);
 		await browser.keys(ENTER_KEY);
 		await browser.waitUntil(async () => !(await browser.$(CAPTION_PROMPT).isExisting()), {
 			timeout: CONTROL_TIMEOUT_MS,
@@ -1950,9 +1934,9 @@ export class WdioObsidianDriver implements ObsidianDriver {
 
 	async notesShownInEachAt(place: Place): Promise<{ view: string; notes: string[] }[]> {
 		const shown: { view: string; notes: string[] }[] = [];
-		for (const found of await this.everyOnScreenAt(place)) {
+		await inSequence(await this.everyOnScreenAt(place), async found => {
 			shown.push(await this.notesShownBy(place, found));
-		}
+		});
 		return shown;
 	}
 
@@ -2068,9 +2052,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		if (!(await keyboardIsOn(QUICK_FILTER_LIST_SEARCH))) {
 			throw new Error('No list of quick filters is open with the keyboard in its search.');
 		}
-		for (const key of words) {
-			await browser.keys(key);
-		}
+		await typeKeys(words);
 	}
 
 	async chooseFromQuickFilterList(caption: string): Promise<void> {
@@ -2316,13 +2298,9 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		// A click on the words, which do nothing when clicked, leaves the keyboard starting from there:
 		// right under the toolbar, so the toolbar is what Shift and Tab go back through, one stop a press.
 		await click(`${ACTIVE_TAB} ${UNAVAILABLE_WORDS}`, `The view "${view}" of the base "${base}" does not say that quick filters are unavailable.`);
-		for (let presses = 0; presses < MOST_KEY_PRESSES; presses++) {
-			if (await keyboardIsOnToggle(caption)) {
-				// Only a press of a key may have brought the keyboard here.
-				return presses > 0;
-			}
-			await browser.keys([SHIFT_KEY, TAB_KEY]);
-		}
+		// Only a press of a key may have brought the keyboard here.
+		const presses = await pressUntil(() => keyboardIsOnToggle(caption), [SHIFT_KEY, TAB_KEY]);
+		if (presses < MOST_KEY_PRESSES) return presses > 0;
 		return keyboardIsOnToggle(caption);
 	}
 
@@ -2364,9 +2342,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 			timeout: CONTROL_TIMEOUT_MS,
 			timeoutMsg: `The search row of the base "${base}" did not open with the keyboard in it.`,
 		});
-		for (let presses = 0; presses < MOST_KEY_PRESSES && !(await there()); presses++) {
-			await browser.keys([SHIFT_KEY, TAB_KEY]);
-		}
+		await pressUntil(there, [SHIFT_KEY, TAB_KEY]);
 		return there();
 	}
 
@@ -2988,9 +2964,7 @@ async function quickFilterPickedOutByKeyboard(caption: string): Promise<void> {
 			`${QUICK_FILTER_LIST} .suggestion-item.is-selected .suggestion-title`,
 			caption,
 		);
-	for (let presses = 0; presses < MOST_KEY_PRESSES && !(await pickedOut()); presses++) {
-		await browser.keys(DOWN_KEY);
-	}
+	await pressUntil(pickedOut, DOWN_KEY);
 	if (!(await pickedOut())) {
 		throw new Error(`The quick filter "${caption}" was not reached with the keyboard in the list of quick filters.`);
 	}
@@ -3025,8 +2999,8 @@ async function clickOnceClickable(
 				try {
 					control = await find();
 					seen.problem = problem;
-				} catch (failure) {
-					seen.problem = failure instanceof Error ? failure.message : String(failure);
+				} catch (error) {
+					seen.problem = error instanceof Error ? error.message : String(error);
 					seen.hindrance = null;
 					return false;
 				}
@@ -3041,11 +3015,11 @@ async function clickOnceClickable(
 					}
 					await press(control);
 					return true;
-				} catch (failure) {
+				} catch (error) {
 					// Gone from the page or covered between the look and the click: looked for again. Anything else is not waited out.
 					const there = await browser.execute((element) => element.isConnected, control).catch(() => false);
-					if (there && !coveredAsClicked(failure)) {
-						seen.unexpected = failure instanceof Error ? failure : new Error(String(failure));
+					if (there && !coveredAsClicked(error)) {
+						seen.unexpected = error instanceof Error ? error : new Error(String(error));
 						return true;
 					}
 					seen.hindrance = there ? 'something came over it as it was clicked' : 'it went from the page as it was clicked';
@@ -3123,9 +3097,7 @@ async function chooseByKeyboard(words: string, problem: string): Promise<void> {
 			}),
 		{ timeout: CONTROL_TIMEOUT_MS, timeoutMsg: 'Obsidian opened no list to choose from with the keyboard in it.' },
 	);
-	for (const key of words) {
-		await browser.keys(key);
-	}
+	await typeKeys(words);
 	// The list draws a name in pieces, without the colon and spaces between them, and may add a badge after it.
 	await browser.waitUntil(
 		() =>
@@ -3147,6 +3119,22 @@ async function chooseByKeyboard(words: string, problem: string): Promise<void> {
  */
 async function takeWindowAsInFront(): Promise<void> {
 	await browser.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true });
+}
+
+/** Each action observes the window left by the previous action. */
+function inSequence<T>(items: Iterable<T>, step: (item: T) => Promise<void>): Promise<void> {
+	return [...items].reduce((previous, item) => previous.then(() => step(item)), Promise.resolve());
+}
+
+function typeKeys(text: string): Promise<void> {
+	return inSequence(text, key => browser.keys(key));
+}
+
+/** Check between key presses. The caller verifies focus once more after the last press. */
+async function pressUntil(reached: () => Promise<boolean>, keys: string | string[], presses = 0): Promise<number> {
+	if (presses >= MOST_KEY_PRESSES || await reached()) return presses;
+	await browser.keys(keys);
+	return pressUntil(reached, keys, presses + 1);
 }
 
 /** Whether the keyboard is on the one thing on screen a selector names: what a key pressed now would go to. */
