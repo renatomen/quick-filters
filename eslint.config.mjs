@@ -42,7 +42,7 @@ export default defineConfig(
 			'no-restricted-syntax': [
 				'error',
 				{
-					selector: ':matches(ImportDeclaration, ExportNamedDeclaration, ExportAllDeclaration)[source.value=/^@obsidian-typings\\//]',
+					selector: String.raw`:matches(ImportDeclaration, ExportNamedDeclaration, ExportAllDeclaration)[source.value=/^@obsidian-typings\//]`,
 					message: 'Types of Obsidian internals are named in src/bases/ only (KTD2).',
 				},
 				{
