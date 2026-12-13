@@ -1,10 +1,12 @@
 /* Styles for Bases Quick Filters. Sizes and colours come from Obsidian's theme variables. */
 
-/* The row of toggles inside a view's toolbar. */
+/* The row of toggles scrolls sideways on every platform. The controls before it stay in place. */
 .quick-filters-toggles {
 	display: flex;
 	align-items: center;
 	gap: var(--size-2-2);
+	min-width: 0;
+	overflow-x: auto;
 }
 
 .quick-filters-toggles:empty {
@@ -110,16 +112,7 @@
 	border-bottom: var(--border-width) solid var(--background-modifier-border);
 }
 
-/*
- * The one rule for toggles that do not fit, on every platform: they stay on one line and scroll
- * sideways, while the controls in front of them stay where they are, outside what scrolls. In the
- * toolbar they give up their room before any of Bases' own items does.
- */
-.quick-filters-toggles {
-	min-width: 0;
-	overflow-x: auto;
-}
-
+/* The toggles give up room before any of Bases' own items does. */
 .bases-toolbar > .quick-filters-toggles {
 	flex-shrink: 1000;
 }

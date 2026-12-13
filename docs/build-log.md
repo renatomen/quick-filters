@@ -95,6 +95,8 @@ The [first integrated scan](https://github.com/renatomen/quick-filters/actions/r
 
 **U7.3b** The full scan on `2a35035` cleared the seven targeted issues and reported three more S6653 findings, leaving seven overall and zero new. All three lines were already in `881496b`. Twelve controlled cases confirmed the same restoration of own and inherited methods on queries, results and redraws, including when another plugin replaced a method later. Build, lint, 185 unit and 27 verdict tests, coverage and actionlint passed locally. Linux exercises narrowing and unload.
 
+**U7.4** Main `5bf8ea6` had four issues including the picker signature and duplicate toolbar selector. A controlled redraw checked the accessible name, count, keyboard focus, retained list, selection, actions and invalid reasons before and after grouping callbacks. The same five row declarations now share one rule. Build, lint, 185 unit and 27 verdict tests, coverage and actionlint passed locally. Linux runs the picker and layout examples on an isolated display.
+
 ### Original plugin build
 
 Status values: todo, in progress, done (with commit), blocked.

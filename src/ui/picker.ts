@@ -27,6 +27,12 @@ export interface ListOf {
 	offer(): string;
 }
 
+interface ListCallbacks {
+	lookOf: (quickFilter: QuickFilterDefinition) => Look;
+	onChoose: (quickFilter: QuickFilterDefinition) => void;
+	actionsOf: (quickFilter: QuickFilterDefinition) => ViewAction[];
+}
+
 /** The control of the list of a view, as it is told that its quick filters are drawn another way. */
 export interface ListControl {
 	/**
@@ -63,9 +69,7 @@ export function drawListControl(
 	app: App,
 	host: ToggleHost,
 	quickFilters: QuickFilterDefinition[],
-	lookOf: (quickFilter: QuickFilterDefinition) => Look,
-	onChoose: (quickFilter: QuickFilterDefinition) => void,
-	actionsOf: (quickFilter: QuickFilterDefinition) => ViewAction[],
+	{ lookOf, onChoose, actionsOf }: ListCallbacks,
 	whyInvalid: ReadonlyMap<string, string>,
 	of: ListOf,
 ): ListControl {
