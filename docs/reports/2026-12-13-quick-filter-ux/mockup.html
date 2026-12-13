@@ -6,7 +6,7 @@
 		<meta name="color-scheme" content="light dark" />
 		<meta
 			http-equiv="Content-Security-Policy"
-			content="default-src 'none'; script-src 'sha256-35hNZ+193+2PuiMRWEkxbnte3VYOPJfSHSAZkfe6ryU='; style-src 'sha256-590dw0vs33fKvwlRjfd+32MGrEC7xSXAZdCcPymIm4M='; base-uri 'none'; form-action 'none'"
+			content="default-src 'none'; script-src 'sha256-ZJsGz9u1dL0fRKLiW0hE682yt6wftyIWVHVJFG2d9ho='; style-src 'sha256-590dw0vs33fKvwlRjfd+32MGrEC7xSXAZdCcPymIm4M='; base-uri 'none'; form-action 'none'"
 		/>
 		<title>Quick filters · Interactive design study</title>
 		<style>
@@ -1011,6 +1011,10 @@
 				const summary = (f) => f.desc || f.rules.map((r) => r.join(' ')).join(f.join === 'all' ? ' and ' : ' or ');
 				const options = (list, sel) =>
 					list.map((v) => `<option ${v === sel ? 'selected' : ''}>${esc(v)}</option>`).join('');
+				function labelViews(f) {
+					if (f.where.length === views.length) return 'All 4 views';
+					return f.where.length ? f.where.map((v) => views[v]).join(', ') : 'Other views';
+				}
 				const init = (app, idx) => {
 					let fs = clone(start),
 						view = 0,
@@ -1047,10 +1051,6 @@
 						);
 					const actives = () => fs.filter(active);
 					const snap = () => clone(fs);
-					function labelViews(f) {
-						if (f.where.length === views.length) return 'All 4 views';
-						return f.where.length ? f.where.map((v) => views[v]).join(', ') : 'Other views';
-					}
 					function pills() {
 						return (
 							fs
@@ -1458,6 +1458,15 @@
 						if (['switch', 'pill', 'pin', 'add', 'clear'].includes(a)) return applyFilterAction(a, f, id, old);
 						navigate(a, id);
 					}
+					function toggleSearch() {
+						if (show) {
+							dismiss();
+							$('[data-a=open]').focus({ preventScroll: true });
+						} else {
+							openSearch();
+							if (app.clientWidth > 690) $('[data-search]').focus();
+						}
+					}
 					function navigate(a, id) {
 						if (a === 'peek') {
 							previewOpen = !previewOpen;
@@ -1474,16 +1483,7 @@
 							}
 							return;
 						}
-						if (a === 'open') {
-							if (show) {
-								dismiss();
-								$('[data-a=open]').focus({ preventScroll: true });
-							} else {
-								openSearch();
-								if (app.clientWidth > 690) $('[data-search]').focus();
-							}
-							return;
-						}
+						if (a === 'open') return toggleSearch();
 						if (a === 'local' || a === 'all') {
 							local = a === 'local';
 							savedY = 0;
