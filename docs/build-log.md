@@ -127,6 +127,8 @@ The [first integrated scan](https://github.com/renatomen/quick-filters/actions/r
 
 **U11** [Remove from the open list, AE53–AE56](plans/2026-12-13-2359-fix-remove-in-list-plan.md). On `d377297`, removing High closed the list on desktop and phone. The Entire base search lost its Add option. The menu now closes on its own and a confirmed removal refreshes the native suggestions. This view loses just the removed card. Entire base keeps the search and offers the card again. Enter selects the remaining choice. Two queue tests first exposed continued writes after a refusal and a propagated save error. Pending changes now stop after either failure. A fresh attempt can proceed. Build, lint, test types, 246 unit tests, 27 verdict tests, coverage and desktop and phone removal examples passed. See the PR for Linux and analysis.
 
+**U11.1** [Phone AE8 repair](https://github.com/renatomen/quick-filters/actions/runs/49102365123). On `1673101` Linux saw a menu item covering Cancel after previewing Beta. A temporary trace in the isolated phone layout showed Select All opening the Advanced filter sheet over Cancel in all 12 trials. Moving to the end of the value and clearing it with Backspace avoided the sheet in all 12 follow-up trials. Removed tracing and repetition. The original example still verifies Beta during preview and Alpha after cancelling. Build, lint, test types, 246 unit tests, 27 verdict tests, coverage and the phone examples passed. No plugin or timeout changed.
+
 ### Original plugin build
 
 Status values: todo, in progress, done (with commit), blocked.
