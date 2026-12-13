@@ -3,7 +3,7 @@ import { Authoring, type Offering } from './authoring/authoring';
 import type { ViewState } from './bases/capability';
 import { ViewLocator, type ViewHandle } from './bases/locator';
 import type { QuickFilterDefinition } from './definitions/model';
-import { readOffered } from './definitions/reader';
+import { readNotOffered, readOffered } from './definitions/reader';
 import { placeKey, type Place } from './state/place-key';
 import { SwitchStore } from './state/switch-store';
 import { looksOf, type Look } from './ui/looks';
@@ -90,6 +90,8 @@ export default class QuickFiltersPlugin extends Plugin {
 		// While a quick filter is being edited in the view, the view says so, with what ends the edit.
 		drawEditing(host, offering && this.authoring.editingIn(offering));
 		const offered = readOffered(base, viewName);
+		let remaining: QuickFilterDefinition[] | undefined;
+		const additional = () => remaining ??= readNotOffered(base, viewName, offered);
 		// A quick filter whose criteria Bases cannot understand is invalid, and cannot be switched: why, by caption.
 		const reasons = view.whyInvalid(offered.map(({ criteria }) => criteria));
 		const invalid = new Map(offered.flatMap(({ caption }, at): [string, string][] => (reasons[at] ? [[caption, reasons[at]]] : [])));
@@ -123,19 +125,25 @@ export default class QuickFiltersPlugin extends Plugin {
 				lookOf: ({ caption }) => looks.get(caption) ?? 'off',
 				onChoose: flip,
 				actionsOf,
+				additional,
+				add: (caption: string) => {
+					if (offering) void this.authoring.addToView(offering, caption);
+				},
+				pin: (caption: string, pinned: boolean) => {
+					if (offering) void this.authoring.pin(offering, caption, pinned);
+				},
 				viewActions: offering ? this.authoring.actionsOfView(offering) : [],
 			},
 			invalid,
-			// The list of the view, when it is open, stays open as long as the view offers the same, as the list shows it:
-			// each quick filter by caption, whether it is pinned, why it is invalid, and whether it is switched on.
+			// An open card must still describe the same definition, including a query from another view.
 			{
 				view,
 				offer: () => {
 					const now = view.place;
 					const switchedOn = now ? this.switches.switchedOn(now, viewName) : [];
 					return JSON.stringify({
-						viewName,
-						offered: offered.map(({ caption, pinned }) => [caption, pinned, invalid.get(caption) ?? null, switchedOn.includes(caption)]),
+						base: shown?.key, viewName, offered, additional: additional(),
+						states: offered.map(({ caption }) => [invalid.get(caption) ?? null, switchedOn.includes(caption)]),
 					});
 				},
 			},

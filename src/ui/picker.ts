@@ -1,6 +1,7 @@
-import { FuzzySuggestModal, Notice, renderResults, setIcon, type App, type FuzzyMatch } from 'obsidian';
+import { FuzzySuggestModal, Notice, setIcon, type App, type FuzzyMatch } from 'obsidian';
 import type { ToggleHost } from '../bases/toolbar-host';
-import type { QuickFilterDefinition } from '../definitions/model';
+import { drawCard, Inspector } from './card';
+import type { OfferedQuickFilter, QuickFilterDefinition } from '../definitions/model';
 import { canSwitch, type Look } from './looks';
 import { showActions, type ViewAction } from './menu';
 
@@ -28,6 +29,9 @@ export interface ListOf {
 }
 
 interface ListCallbacks {
+	additional(): QuickFilterDefinition[];
+	add(caption: string): void;
+	pin(caption: string, pinned: boolean): void;
 	viewActions: ViewAction[];
 	lookOf: (quickFilter: QuickFilterDefinition) => Look;
 	onChoose: (quickFilter: QuickFilterDefinition) => void;
@@ -69,7 +73,7 @@ export interface ListControl {
 export function drawListControl(
 	app: App,
 	host: ToggleHost,
-	quickFilters: QuickFilterDefinition[],
+	quickFilters: OfferedQuickFilter[],
 	callbacks: ListCallbacks,
 	whyInvalid: ReadonlyMap<string, string>,
 	of: ListOf,
@@ -176,10 +180,12 @@ let openList: { list: QuickFilterList; of: ListOf } | null = null;
 class QuickFilterList extends FuzzySuggestModal<QuickFilterDefinition> {
 	/** The row each quick filter was last drawn in. A search draws the rows anew. */
 	private readonly rows = new Map<QuickFilterDefinition, HTMLElement>();
+	private readonly inspector: Inspector;
+	private entire = false;
 
 	constructor(
 		app: App,
-		private quickFilters: QuickFilterDefinition[],
+		private quickFilters: OfferedQuickFilter[],
 		private callbacks: ListCallbacks,
 		private whyInvalid: ReadonlyMap<string, string>,
 		private control: HTMLElement,
@@ -188,6 +194,11 @@ class QuickFilterList extends FuzzySuggestModal<QuickFilterDefinition> {
 		this.modalEl.addClass('quick-filters-list');
 		this.setPlaceholder('Search quick filters');
 		this.emptyStateText = NO_MATCH;
+		this.inspector = new Inspector(this.modalEl);
+		this.inputEl.addEventListener('input', () => {
+			this.inspector.clear();
+			this.rows.clear();
+		}, true);
 		this.addTools();
 		// What the keys do, said at the foot of the list: the actions of a quick filter are reached without a pointer.
 		this.setInstructions([
@@ -196,6 +207,12 @@ class QuickFilterList extends FuzzySuggestModal<QuickFilterDefinition> {
 			{ command: 'shift ↵', purpose: 'for actions' },
 			{ command: 'esc', purpose: 'to close' },
 		]);
+		this.scope.register(['Mod'], 'Enter', () => {
+			for (const [item, row] of this.rows) {
+				if (row.isConnected && row.hasClass('is-selected')) this.inspector.inspect(row, item);
+			}
+			return false;
+		});
 		this.scope.register(['Shift'], 'Enter', () => {
 			this.showActionsOfPickedOut();
 			// The keys are used up: nothing is chosen by them.
@@ -207,7 +224,7 @@ class QuickFilterList extends FuzzySuggestModal<QuickFilterDefinition> {
 	 * Goes on with what a view drawn anew gives, in place of what the list was opened with: the
 	 * same quick filters, told apart by caption. What is on screen stays as it is.
 	 */
-	offerAnew(quickFilters: QuickFilterDefinition[], callbacks: ListCallbacks, whyInvalid: ReadonlyMap<string, string>, control: HTMLElement): void {
+	offerAnew(quickFilters: OfferedQuickFilter[], callbacks: ListCallbacks, whyInvalid: ReadonlyMap<string, string>, control: HTMLElement): void {
 		this.quickFilters = quickFilters;
 		this.callbacks = callbacks;
 		this.whyInvalid = whyInvalid;
@@ -217,7 +234,7 @@ class QuickFilterList extends FuzzySuggestModal<QuickFilterDefinition> {
 	private addTools(): void {
 		const tools = this.modalEl.createDiv({ cls: 'quick-filters-tools' });
 		this.inputEl.parentElement?.after(tools);
-		tools.createSpan({ text: 'Quick filters' });
+		this.addScopes(tools);
 		const create = tools.createEl('button', { cls: 'mod-cta quick-filters-new', text: '+ New', attr: { 'aria-label': 'New quick filter' } });
 		create.onclick = () => void this.createFilter();
 		const menu = tools.createEl('button', {
@@ -229,6 +246,26 @@ class QuickFilterList extends FuzzySuggestModal<QuickFilterDefinition> {
 			this.close();
 			void showActions(this.callbacks.viewActions, this.control);
 		};
+	}
+
+	private addScopes(tools: HTMLElement): void {
+		const group = tools.createDiv({ cls: 'quick-filters-scopes', attr: { role: 'group', 'aria-label': 'Search in' } });
+		const here = group.createEl('button', { text: 'This view', attr: { 'aria-pressed': 'true' } });
+		const all = group.createEl('button', { text: 'Entire base', attr: { 'aria-pressed': 'false' } });
+		const choose = (entire: boolean) => {
+			this.entire = entire;
+			here.setAttribute('aria-pressed', String(!entire));
+			all.setAttribute('aria-pressed', String(entire));
+			this.inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+			this.inputEl.focus();
+		};
+		here.onclick = () => choose(false);
+		all.onclick = () => choose(true);
+	}
+
+	override onClose(): void {
+		this.inspector.clear();
+		super.onClose();
 	}
 
 	private async createFilter(): Promise<void> {
@@ -244,37 +281,31 @@ class QuickFilterList extends FuzzySuggestModal<QuickFilterDefinition> {
 	}
 
 	override getItems(): QuickFilterDefinition[] {
-		return this.quickFilters;
+		return this.entire ? [...this.quickFilters, ...this.callbacks.additional()] : this.quickFilters;
 	}
 
 	override getItemText(quickFilter: QuickFilterDefinition): string {
 		return quickFilter.caption;
 	}
 
-	/**
-	 * Draws the row of a quick filter the way Obsidian draws a row that holds more than a name: the
-	 * caption, with the letters that match what is typed marked, and beside it, in words, how the
-	 * quick filter stands: on, off, applying, unavailable or invalid. Words, so that it is not told by
-	 * colour alone. Under the caption of one that is invalid, why. After the words, the button of the
-	 * actions of the quick filter.
-	 */
-	override renderSuggestion({ item, match }: FuzzyMatch<QuickFilterDefinition>, row: HTMLElement): void {
-		row.addClass('mod-complex', 'quick-filters-row');
-		renderResults(row.createDiv('suggestion-content').createDiv('suggestion-title'), item.caption, match);
-		const beside = row.createDiv('suggestion-aux');
-		beside.createSpan('quick-filters-row-state');
-		const actions = beside.createEl('button', {
-			cls: ['clickable-icon', 'quick-filters-row-actions'],
-			attr: { 'aria-label': `Actions for ${item.caption}`, 'aria-haspopup': 'menu' },
-		});
-		setIcon(actions, 'more-horizontal');
-		actions.addEventListener('click', (event) => {
-			// Obsidian takes any click inside a row as a choice of the row: this one is not.
-			event.stopPropagation();
-			this.showActionsOf(item, actions);
+	override renderSuggestion(value: FuzzyMatch<QuickFilterDefinition>, row: HTMLElement): void {
+		const { item } = value;
+		const pinned = 'pinned' in item && typeof item.pinned === 'boolean' ? item.pinned : undefined;
+		drawCard(row, value, pinned, {
+			inspect: () => this.inspector.inspect(row, item),
+			add: () => {
+				this.close();
+				this.callbacks.add(item.caption);
+			},
+			switch: () => this.onChooseItem(item),
+			pin: () => {
+				this.close();
+				this.callbacks.pin(item.caption, !pinned);
+			},
+			menu: (button) => this.showActionsOf(item, button),
 		});
 		this.rows.set(item, row);
-		this.showLook(item, row);
+		if (pinned !== undefined) this.showLook(item, row);
 	}
 
 	/** Shows the actions of the quick filter the list has picked out, as a press of the button in its row does. Nothing when the list holds no row. */
@@ -314,7 +345,7 @@ class QuickFilterList extends FuzzySuggestModal<QuickFilterDefinition> {
 	 */
 	showLooks(): void {
 		for (const [quickFilter, row] of this.rows) {
-			if (row.isConnected) {
+			if (row.isConnected && row.querySelector('.quick-filters-row-state')) {
 				this.showLook(quickFilter, row);
 			}
 		}
@@ -325,7 +356,10 @@ class QuickFilterList extends FuzzySuggestModal<QuickFilterDefinition> {
 		for (const other of Object.keys(STATES)) {
 			row.toggleClass(`quick-filters-row-${other}`, other === look);
 		}
-		row.querySelector('.quick-filters-row-state')?.setText(STATES[look]);
+		const state = row.querySelector('.quick-filters-row-state');
+		state?.setText(STATES[look]);
+		state?.setAttribute('aria-pressed', String(look === 'on'));
+		state?.setAttribute('aria-disabled', String(!canSwitch(look)));
 		const why = look === 'invalid' ? this.whyInvalid.get(quickFilter.caption) : undefined;
 		const said = row.querySelector('.suggestion-note');
 		if (why === undefined) {
@@ -345,7 +379,10 @@ class QuickFilterList extends FuzzySuggestModal<QuickFilterDefinition> {
 	}
 
 	override onChooseItem(quickFilter: QuickFilterDefinition): void {
-		if (canSwitch(this.callbacks.lookOf(quickFilter))) {
+		if (!('pinned' in quickFilter)) {
+			const row = this.rows.get(quickFilter);
+			if (row) this.inspector.inspect(row, quickFilter);
+		} else if (canSwitch(this.callbacks.lookOf(quickFilter))) {
 			this.callbacks.onChoose(quickFilter);
 		}
 	}

@@ -35,15 +35,27 @@ export function whyNothingToAdd(base: BaseToChange, viewName: string): string | 
 }
 
 /**
- * Has a view of a base offer one more of the quick filters the base defines: asks which, in a list
- * of the ones the view does not offer, and changes the base Bases holds in memory, for Bases to
+ * Offers the filter chosen on a card, or asks which one when opened from the view menu.
+ * Changes the base Bases holds in memory, for Bases to
  * save, with the view offering it, not pinned, after the ones it offers. Then says in a notice that it is in the list
  * of the view: it has no toggle there until it is pinned or switched on.
  *
  * Answers with the caption the file knows the quick filter by; with nothing when none was chosen,
  * or the base could not be changed so, which is said in a notice.
  */
-export async function addQuickFilterToView(base: BaseToChange, viewName: string): Promise<string | null> {
+export async function addQuickFilterToView(base: BaseToChange, viewName: string, selected?: string): Promise<string | null> {
+	const caption = selected ?? await chooseToAdd(base, viewName);
+	if (caption === null) return null;
+	const outcome = await changeInMemory(base, (now) => withChoiceAdded(now, { view: viewName, caption }));
+	if ('refused' in outcome) {
+		new Notice(NOT_ADDED[outcome.refused]);
+		return null;
+	}
+	new Notice(`"${outcome.caption}" is now in the list of quick filters of this view.`);
+	return outcome.caption;
+}
+
+async function chooseToAdd(base: BaseToChange, viewName: string): Promise<string | null> {
 	// What is offered is the base as Bases holds it in memory.
 	const held = readInMemory(base);
 	if ('refused' in held) {
@@ -56,17 +68,7 @@ export async function addQuickFilterToView(base: BaseToChange, viewName: string)
 		return null;
 	}
 	const chosen = await askWhich(base.app, 'Add which quick filter to this view?', addable);
-	const caption = chosen === null ? undefined : addable[chosen];
-	if (caption === undefined) {
-		return null;
-	}
-	const outcome = await changeInMemory(base, (now) => withChoiceAdded(now, { view: viewName, caption }));
-	if ('refused' in outcome) {
-		new Notice(NOT_ADDED[outcome.refused]);
-		return null;
-	}
-	new Notice(`"${outcome.caption}" is now in the list of quick filters of this view.`);
-	return outcome.caption;
+	return chosen === null ? null : addable[chosen] ?? null;
 }
 
 /** What the action that renames a quick filter is called, in the actions of its row. */

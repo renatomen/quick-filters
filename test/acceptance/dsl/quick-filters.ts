@@ -852,11 +852,46 @@ export const quickFilters = {
 				await obsidian.searchFromToolbar(base, view, words);
 			},
 
+			async shouldOfferScopes(...scopes: string[]): Promise<void> {
+				await eventually(async () => {
+					const options = await obsidian.searchScopes();
+					for (const scope of scopes) assert.ok(options.includes(scope), `Search does not offer ${scope}. It offers ${listed(options)}`);
+				});
+			},
+
 			async searchListFor(words: string): Promise<void> {
 				await obsidian.searchQuickFilterList(words);
 			},
 
-			/** Chooses the quick filter from the list of quick filters, which is open, with a click on it there. */
+			async searchEntireBase(): Promise<void> {
+				await obsidian.searchEntireBase();
+			},
+
+			async shouldOfferToAdd(caption: string): Promise<void> {
+				await eventually(async () => {
+					assert.ok(await obsidian.offersToAdd(caption), `The base should offer "${caption}" to add to this view.`);
+				});
+			},
+
+			async addFromCard(caption: string): Promise<void> {
+				await obsidian.addFromCard(caption);
+			},
+
+			async pinFromCard(caption: string): Promise<void> {
+				await obsidian.pinFromCard(caption);
+			},
+
+			async inspectCard(caption: string): Promise<void> {
+				await obsidian.inspectCard(caption);
+			},
+
+			async shouldShowQuery(query: string): Promise<void> {
+				await eventually(async () => {
+					assert.equal(await obsidian.inspectedQuery(), query, 'The inspected query should match the filter in the base.');
+				});
+			},
+
+			/** Presses the switch on a card in the open list. */
 			async chooseFromList(caption: string): Promise<void> {
 				await obsidian.chooseFromQuickFilterList(caption);
 			},

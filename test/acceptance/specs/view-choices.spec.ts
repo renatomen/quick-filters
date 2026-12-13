@@ -34,6 +34,63 @@ describe('The quick filters a view chooses to offer', () => {
 		],
 	};
 
+	describe('Browsing filter cards', () => {
+		const filters = quickFilters.inView('Cards', 'Everything');
+		beforeEach(async () => {
+			await notes.create('Alpha', { priority: 'high' });
+			await notes.create('Beta', { priority: 'low' });
+			await bases.create('Cards', { ...offeringHighUnpinned, quickFilters: [project, high, low] });
+			await bases.view('Cards', 'Everything').shouldShow('Alpha', 'Beta');
+			await filters.openList();
+		});
+
+		// AE33
+		it('should offer to search this view or the entire base', async () => {
+			await filters.shouldOfferScopes('This view', 'Entire base');
+		});
+
+		// AE34
+		it('should find only Low as available to add when widening a search for Low', async () => {
+			await filters.searchListFor('Low');
+			await filters.shouldSayInListThatNoQuickFiltersMatch();
+			await filters.searchEntireBase();
+			await filters.shouldFindInList('Low');
+			await filters.shouldOfferToAdd('Low');
+		});
+
+		// AE35
+		it('should add Low to Everything unpinned from its card', async () => {
+			await filters.searchEntireBase();
+			await filters.addFromCard('Low');
+			await bases.view('Cards', 'Everything').shouldOffer(
+				{ caption: 'Project', pinned: true },
+				{ caption: 'High', pinned: false },
+				{ caption: 'Low', pinned: false },
+			);
+		});
+
+		// AE36
+		it('should give High a pill when I pin it from its card', async () => {
+			await filters.pinFromCard('High');
+			await bases.view('Cards', 'Everything').shouldOffer({ caption: 'Project', pinned: true }, { caption: 'High', pinned: true });
+			await filters.shouldShowTogglesFor('Project', 'High');
+		});
+
+		// AE37
+		it('should show the exact priority query when I inspect High', async () => {
+			await filters.inspectCard('High');
+			await filters.shouldShowQuery('priority == "high"');
+		});
+
+		// AE38
+		it('should keep both notes visible when I inspect High', async () => {
+			await filters.inspectCard('High');
+			await filters.shouldShowQuery('priority == "high"');
+			await quickFilters.dismissList();
+			await bases.view('Cards', 'Everything').shouldGoOnShowing('Alpha', 'Beta');
+		});
+	});
+
 	// AE9
 	it('should offer a view only the quick filters it has opted into', async () => {
 		await bases.create('Opted in', {
