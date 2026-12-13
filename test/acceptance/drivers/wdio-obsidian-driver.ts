@@ -643,7 +643,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 			throw new Error(`${describePlace(place)} is not being watched for signals.`);
 		}
 		return {
-			drawn: signals.drawn.map(({ view, files }) => ({ view, notes: noteNames(files).sort() })),
+			drawn: signals.drawn.map(({ view, files }) => ({ view, notes: noteNames(files).sort(compareNames) })),
 			changedTo: signals.changedTo,
 		};
 	}
@@ -797,7 +797,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 				}
 			});
 			// The first line of a base written in a note, also inside a quote or a list item.
-			const startOfWrittenBase = /^[\s>]*(?:[-*+]\s+|\d+[.)]\s+)?(?:`{3,}|~{3,})\s*base\s*$/;
+			const startsBlock = (line: string): boolean => /^(?:`{3,}|~{3,})\s*base\s*$/.test(line.replace(/^[\s>]*(?:[-*+]\s+|\d+[.)]\s+)?/, ''));
 			const writtenPosition = (noteView: MarkdownView, hostEl: Element, internals: NoteViewInternals, reading: boolean): number | null => {
 				// A base written in the note: find the line its rendered block starts at, then count
 				// the bases written above that line and those before it inside the same block.
@@ -818,7 +818,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 				const above = noteView.data
 					.split('\n')
 					.slice(0, line)
-					.filter((text) => startOfWrittenBase.test(text)).length;
+					.filter(startsBlock).length;
 				const before = blockEl ? Array.from(blockEl.querySelectorAll('.block-language-base')).indexOf(hostEl) : 0;
 				return above + before + 1;
 			};
@@ -1385,7 +1385,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 	async writtenBaseOnDisk(note: string, position: number): Promise<{ content: unknown; before: string; after: string }> {
 		const text = Buffer.from(await this.bytesOfNote(note)).toString('utf8');
 		const lines = text.split('\n');
-		const starts = lines.flatMap((line, at) => (START_OF_WRITTEN_BASE.test(line) ? [at] : []));
+		const starts = lines.flatMap((line, at) => (startsWrittenBase(line) ? [at] : []));
 		const start = starts[position - 1];
 		if (start === undefined) {
 			throw new Error(`The note "${note}" holds ${starts.length} bases written in it, not ${position}.`);
@@ -1529,7 +1529,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 			throw new Error('Nothing asks which quick filter to add to a view.');
 		}
 		if (!offered.includes(caption)) {
-			throw new Error(`What asks which quick filter to add to a view does not offer "${caption}"; it offers ${offered.map((one) => `"${one}"`).join(', ')}.`);
+			throw new Error(`What asks which quick filter to add to a view does not offer "${caption}"; it offers ${quotedChoices(offered)}.`);
 		}
 		await click(`${CHOOSER} .suggestion-item:nth-child(${offered.indexOf(caption) + 1})`, 'What asks which quick filter to add to a view cannot be chosen from.');
 		await browser.waitUntil(async () => !(await browser.$(CHOOSER).isExisting()), {
@@ -2247,8 +2247,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 			}
 			// Obsidian draws the focus ring of a button as a shadow around it: not inset, not moved, not
 			// blurred, and some pixels wide. The drawn style lists the shadows of the toggle, a colour first.
-			const shadows = getComputedStyle(toggle).boxShadow.split(/,(?![^(]*\))/);
-			return shadows.some((shadow) => /\) 0px 0px 0px [1-9][\d.]*px$/.test(shadow.trim()));
+			return /\) 0px 0px 0px [1-9][\d.]*px\s*(?:,|$)/.test(getComputedStyle(toggle).boxShadow);
 		}, toggleOf(caption));
 	}
 
@@ -2267,14 +2266,14 @@ export class WdioObsidianDriver implements ObsidianDriver {
 			const style = getComputedStyle(toggle);
 			const { height } = toggle.getBoundingClientRect();
 			const radius = style.borderTopLeftRadius.endsWith('%')
-				? (parseFloat(style.borderTopLeftRadius) / 100) * height
-				: parseFloat(style.borderTopLeftRadius);
+				? (Number.parseFloat(style.borderTopLeftRadius) / 100) * height
+				: Number.parseFloat(style.borderTopLeftRadius);
 			return {
 				pill: radius >= height / 2 - 0.5,
 				signs: toggle.querySelectorAll('svg, .svg-icon').length,
 				filled: painted(style.backgroundColor),
 				// A line one pixel of the screen wide can be less than one pixel of the page on a scaled screen.
-				outlined: parseFloat(style.borderTopWidth) > 0 && style.borderTopStyle !== 'none' && painted(style.borderTopColor),
+				outlined: Number.parseFloat(style.borderTopWidth) > 0 && style.borderTopStyle !== 'none' && painted(style.borderTopColor),
 			};
 		}, toggleOf(caption));
 		if (look === null) {
@@ -2923,7 +2922,7 @@ async function answerWhatToSave(where: string, condition: string | undefined, ch
 		const wanted = condition ?? WHOLE_FILTER;
 		const offered = await offeredToChoose();
 		if (!offered.includes(wanted)) {
-			throw new Error(`Saving the filter of ${where} does not offer to save "${wanted}"; it offers ${offered.map((part) => `"${part}"`).join(', ')}.`);
+			throw new Error(`Saving the filter of ${where} does not offer to save "${wanted}"; it offers ${quotedChoices(offered)}.`);
 		}
 		await choose(wanted, offered);
 	} else if (condition !== undefined) {
@@ -3264,7 +3263,17 @@ function rowOfView(view: string): string {
 }
 
 /** The first line of a base written in a note, also inside a quote or a list item. */
-const START_OF_WRITTEN_BASE = /^[\s>]*(?:[-*+]\s+|\d+[.)]\s+)?(?:`{3,}|~{3,})\s*base\s*$/;
+const startsWrittenBase = (line: string): boolean => /^(?:`{3,}|~{3,})\s*base\s*$/.test(line.replace(/^[\s>]*(?:[-*+]\s+|\d+[.)]\s+)?/, ''));
+
+/** Keep the code-unit order used by the drawing assertions, independent of locale. */
+function compareNames(left: string, right: string): number {
+	if (left === right) return 0;
+	return left < right ? -1 : 1;
+}
+
+function quotedChoices(choices: string[]): string {
+	return choices.map(choice => `"${choice}"`).join(', ');
+}
 
 /** A description of a place, to go inside a sentence. */
 function lowerFirst(description: string): string {
