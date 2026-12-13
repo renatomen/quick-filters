@@ -75,6 +75,8 @@ The [first integrated scan](https://github.com/renatomen/quick-filters/actions/r
 
 **U4.1** Resolve both install-script findings (S6505). A clean locked install with scripts disabled ran esbuild, build, lint, 176 unit tests, coverage and 27 verdict tests. Local prepare selected `.githooks`. The release check rejected a mismatched tag and accepted the manifest version. All three assets were present. The reusable Linux job verifies Obsidian startup. No release was created.
 
+**U5.1** Characterized both polling helpers before replacing the loops. Moving the deadline check one interval earlier failed two examples. The original timing, last mismatch, first stability failure and serial slow checks pass with controlled time. Build, lint, 180 unit tests, coverage and 27 verdict tests passed. The Linux suite exercises the live observations.
+
 ### Original plugin build
 
 Status values: todo, in progress, done (with commit), blocked.

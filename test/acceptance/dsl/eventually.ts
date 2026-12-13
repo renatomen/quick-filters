@@ -7,15 +7,16 @@ import { setTimeout as pause } from 'node:timers/promises';
  */
 export async function eventually(check: () => Promise<void>, timeoutMs = 5000, intervalMs = 100): Promise<void> {
 	const deadline = Date.now() + timeoutMs;
-	for (;;) {
+	async function attempt(): Promise<void> {
 		try {
 			await check();
-			return;
-		} catch (failure) {
+		} catch (error) {
 			if (Date.now() >= deadline) {
-				throw failure;
+				throw error;
 			}
 			await pause(intervalMs);
+			return attempt();
 		}
 	}
+	return attempt();
 }
