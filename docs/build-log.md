@@ -83,6 +83,8 @@ The [first integrated scan](https://github.com/renatomen/quick-filters/actions/r
 
 **U6.1** Kept view discovery helpers inside the browser callback. A focused before-and-after check reported the same tab, embed and written-base position and omitted a view without a host or file. Build, lint, 182 unit tests, coverage and 27 verdict tests passed. Verify DOM observations and callback serialization on Linux.
 
+**U6.2** Characterized keyboard focus at zero, one, eight, twelve and thirteen stops, Unicode typing, two views in order and 517 notes with a peak batch of 100. All matched after the change. Build, lint, 182 unit tests, coverage and 27 verdict tests passed. The full Linux suite verifies the real window.
+
 ### Original plugin build
 
 Status values: todo, in progress, done (with commit), blocked.
