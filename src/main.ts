@@ -114,12 +114,14 @@ export default class QuickFiltersPlugin extends Plugin {
 			this.app,
 			host,
 			offered,
-			({ caption }) => looks.get(caption) ?? 'off',
-			flip,
-			// What can be done about one quick filter, in a menu in its row of the list.
-			({ caption }) => {
-				const quickFilter = offered.find((one) => one.caption === caption);
-				return offering && quickFilter ? this.authoring.actionsOfQuickFilter(offering, quickFilter) : [];
+			{
+				lookOf: ({ caption }) => looks.get(caption) ?? 'off',
+				onChoose: flip,
+				// What can be done about one quick filter, in a menu in its row of the list.
+				actionsOf: ({ caption }) => {
+					const quickFilter = offered.find((one) => one.caption === caption);
+					return offering && quickFilter ? this.authoring.actionsOfQuickFilter(offering, quickFilter) : [];
+				},
 			},
 			invalid,
 			// The list of the view, when it is open, stays open as long as the view offers the same, as the list shows it:
