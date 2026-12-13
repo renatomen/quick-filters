@@ -94,7 +94,8 @@ export default class QuickFiltersPlugin extends Plugin {
 		const additional = (expected = offered) => {
 			// A confirmed addition can precede the redraw. Pin changes leave membership alone.
 			if (expected.length !== offered.length) return readNotOffered(base, viewName, expected);
-			return remaining ??= readNotOffered(base, viewName, offered);
+			remaining ??= readNotOffered(base, viewName, offered);
+			return remaining;
 		};
 		// A quick filter whose criteria Bases cannot understand is invalid, and cannot be switched: why, by caption.
 		const reasons = view.whyInvalid(offered.map(({ criteria }) => criteria));
