@@ -1,13 +1,8 @@
-import { Menu, setIcon } from 'obsidian';
-import type { ToggleHost } from '../bases/toolbar-host';
-
-/** What the button of the actions is called, to assistive technology and to whoever rests the pointer on it. */
-const ACTIONS_NAME = 'Quick filter actions';
-
-const ACTIONS_CLASS = 'quick-filters-actions-button';
+import { Menu } from 'obsidian';
 
 /** Something that can be done about the quick filters of a view as a whole, or about one of them. */
 export interface ViewAction {
+	kind?: 'create';
 	/** What the action is called in the menu. */
 	title: string;
 	/** The name of the icon drawn in front of it. */
@@ -20,30 +15,6 @@ export interface ViewAction {
 	 */
 	withheld?(): Promise<string | null>;
 	take(): void;
-}
-
-/**
- * Draws the button of the actions of a view, in place of the one the host held, after whatever
- * else the host holds: a button in the toolbar of the view, which shows the actions given in a
- * menu, as `showActions` does. An action that cannot be taken right now is in the menu all the
- * same: a menu that left it out would not say what is missing.
- *
- * When the button the host held had the keyboard, the one drawn has it afterwards.
- */
-export function drawActionsControl(host: ToggleHost, actions: ViewAction[]): void {
-	const held = host.controls.querySelector<HTMLElement>(`.${ACTIONS_CLASS}`);
-	// The host may be in a window of its own, which has its own keyboard focus.
-	const hadKeyboard = !!held && held === host.controls.doc.activeElement;
-	held?.remove();
-	const button = host.controls.createEl('button', {
-		cls: ['clickable-icon', ACTIONS_CLASS],
-		attr: { 'aria-label': ACTIONS_NAME, 'aria-haspopup': 'menu' },
-	});
-	setIcon(button, 'more-horizontal');
-	button.addEventListener('click', () => void showActions(actions, button));
-	if (hadKeyboard) {
-		button.focus();
-	}
 }
 
 /** What whoever shows a menu of actions is told about it. */

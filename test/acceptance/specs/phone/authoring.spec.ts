@@ -43,7 +43,7 @@ describe('Trying a quick filter on a phone', () => {
 		await quickFilters.dismissList();
 	});
 
-	// AE11
+	// AE11, AE32
 	it('should create a quick filter on a phone without switching it on', async () => {
 		await devices.shouldBeAPhone();
 		await vault.empty();

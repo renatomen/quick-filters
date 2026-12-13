@@ -40,7 +40,7 @@ export function drawEditing(host: ToggleHost, edit: Editing | null): void {
 	held?.remove();
 	if (edit === null) {
 		if (keyboardOn) {
-			host.controls.querySelector('button')?.focus();
+			host.controls.querySelector('input')?.focus();
 		}
 		return;
 	}

@@ -342,6 +342,15 @@ describe('The quick filters a view chooses to offer', () => {
 			await quickFilters.inView('Many', 'Everything').shouldFindInList('High');
 		});
 
+		// AE31
+		it('should find only High when I type hi directly from the toolbar', async () => {
+			await bases.create('Direct search', offeringMany);
+			await bases.open('Direct search');
+			const filters = quickFilters.inView('Direct search', 'Everything');
+			await filters.searchFromToolbar('hi');
+			await filters.shouldFindInList('High');
+		});
+
 		// AE11, with the keyboard alone
 		it('should be found with the keyboard alone, which is on the control of the list again once the list is dismissed', async () => {
 			await bases.create('Many by keys', offeringMany);

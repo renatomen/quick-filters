@@ -1,4 +1,4 @@
-import { FuzzySuggestModal, renderResults, setIcon, type App, type FuzzyMatch } from 'obsidian';
+import { FuzzySuggestModal, Notice, renderResults, setIcon, type App, type FuzzyMatch } from 'obsidian';
 import type { ToggleHost } from '../bases/toolbar-host';
 import type { QuickFilterDefinition } from '../definitions/model';
 import { canSwitch, type Look } from './looks';
@@ -28,6 +28,7 @@ export interface ListOf {
 }
 
 interface ListCallbacks {
+	viewActions: ViewAction[];
 	lookOf: (quickFilter: QuickFilterDefinition) => Look;
 	onChoose: (quickFilter: QuickFilterDefinition) => void;
 	actionsOf: (quickFilter: QuickFilterDefinition) => ViewAction[];
@@ -44,7 +45,7 @@ export interface ListControl {
 
 /**
  * Draws the control of the list of a view, in place of the one the host held and in front of
- * whatever else the host holds: a button in the toolbar of the view, which opens a list of the quick filters given, the ones the view offers,
+ * whatever else the host holds: a search field in the toolbar of the view, which opens a list of the quick filters given, the ones the view offers,
  * pinned or not. The list is searched by caption. Each of its rows says how its quick filter is
  * drawn, as `lookOf` tells it, and the row of one drawn as invalid says why under its caption, as
  * `whyInvalid` holds it by caption. A quick filter chosen from the list is reported, unless it is
@@ -69,24 +70,24 @@ export function drawListControl(
 	app: App,
 	host: ToggleHost,
 	quickFilters: QuickFilterDefinition[],
-	{ lookOf, onChoose, actionsOf }: ListCallbacks,
+	callbacks: ListCallbacks,
 	whyInvalid: ReadonlyMap<string, string>,
 	of: ListOf,
 ): ListControl {
 	const held = host.controls.querySelector<HTMLElement>(`.${LIST_CONTROL_CLASS}`);
 	// The host may be in a window of its own, which has its own keyboard focus.
 	const hadKeyboard = !!held && held === host.controls.doc.activeElement;
-	held?.remove();
-	const control = createEl('button', {
-		cls: ['clickable-icon', LIST_CONTROL_CLASS],
-		// It opens something that takes the keyboard until it is dismissed.
-		attr: { 'aria-label': LIST_CONTROL_NAME, 'aria-haspopup': 'dialog' },
+	const { lookOf, viewActions } = callbacks;
+	const { controls } = host;
+	controls.empty();
+	const icon = controls.createDiv({ cls: 'quick-filters-search-icon' });
+	setIcon(icon, 'search');
+	const control = controls.createEl('input', {
+		cls: LIST_CONTROL_CLASS, type: 'search', placeholder: 'Filters',
+		attr: { 'aria-label': LIST_CONTROL_NAME, 'aria-haspopup': 'dialog', 'aria-keyshortcuts': 'Shift+Enter' },
 	});
-	// The first of the controls of a view, whatever else is drawn there.
-	host.controls.prepend(control);
-	setIcon(control, 'list-checks');
-	// The number is said in the name of the control; drawn, it is for the eye.
-	const count = control.createSpan({ cls: 'quick-filters-list-count', attr: { 'aria-hidden': 'true' } });
+	const count = controls.createSpan({ cls: 'quick-filters-list-count', attr: { 'aria-hidden': 'true' } });
+	setIcon(controls.createDiv({ cls: 'quick-filters-chevron' }), 'chevron-down');
 	const showCount = (): void => {
 		const on = quickFilters.filter((quickFilter) => lookOf(quickFilter) === 'on').length;
 		count.setText(on > 0 ? String(on) : '');
@@ -95,7 +96,9 @@ export function drawListControl(
 	// The list this control opened, or took over from the control of the view drawn before, while it is open.
 	let mine: QuickFilterList | null = null;
 	const own = (list: QuickFilterList): void => {
+		controls.addClass('is-browsing');
 		list.setCloseCallback(() => {
+			controls.removeClass('is-browsing');
 			if (openList?.list === list) {
 				openList = null;
 			}
@@ -106,17 +109,39 @@ export function drawListControl(
 	};
 	if (openList?.of.view === of.view) {
 		if (openList.of.offer() === of.offer()) {
-			openList.list.offerAnew(quickFilters, lookOf, onChoose, actionsOf, whyInvalid);
+			openList.list.offerAnew(quickFilters, callbacks, whyInvalid, control);
 			own(openList.list);
 		} else {
 			closeList();
 		}
 	}
-	control.addEventListener('click', () => {
-		const list = new QuickFilterList(app, quickFilters, lookOf, onChoose, actionsOf, whyInvalid);
+	const browse = () => {
+		if (mine) return;
+		const list = new QuickFilterList(app, quickFilters, callbacks, whyInvalid, control);
 		own(list);
+		const words = control.value;
+		control.value = '';
 		list.open();
+		if (words) {
+			list.inputEl.value = words;
+			list.inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+		}
+	};
+	control.onclick = browse;
+	// Keep focus in this window until the user finishes composing the search text.
+	control.oninput = (event) => {
+		if (!('isComposing' in event && event.isComposing) && control.value) browse();
+	};
+	control.addEventListener('compositionend', () => {
+		if (control.value) browse();
 	});
+	control.onkeydown = (event) => {
+		if (event.isComposing || !['Enter', 'ArrowDown'].includes(event.key)) return;
+		event.preventDefault();
+		event.stopPropagation();
+		if (event.shiftKey && event.key === 'Enter') void showActions(viewActions, control);
+		else browse();
+	};
 	if (hadKeyboard) {
 		control.focus();
 	}
@@ -155,15 +180,15 @@ class QuickFilterList extends FuzzySuggestModal<QuickFilterDefinition> {
 	constructor(
 		app: App,
 		private quickFilters: QuickFilterDefinition[],
-		private lookOf: (quickFilter: QuickFilterDefinition) => Look,
-		private onChoose: (quickFilter: QuickFilterDefinition) => void,
-		private actionsOf: (quickFilter: QuickFilterDefinition) => ViewAction[],
+		private callbacks: ListCallbacks,
 		private whyInvalid: ReadonlyMap<string, string>,
+		private control: HTMLElement,
 	) {
 		super(app);
 		this.modalEl.addClass('quick-filters-list');
 		this.setPlaceholder('Search quick filters');
 		this.emptyStateText = NO_MATCH;
+		this.addTools();
 		// What the keys do, said at the foot of the list: the actions of a quick filter are reached without a pointer.
 		this.setInstructions([
 			{ command: '↑↓', purpose: 'to move' },
@@ -182,18 +207,40 @@ class QuickFilterList extends FuzzySuggestModal<QuickFilterDefinition> {
 	 * Goes on with what a view drawn anew gives, in place of what the list was opened with: the
 	 * same quick filters, told apart by caption. What is on screen stays as it is.
 	 */
-	offerAnew(
-		quickFilters: QuickFilterDefinition[],
-		lookOf: (quickFilter: QuickFilterDefinition) => Look,
-		onChoose: (quickFilter: QuickFilterDefinition) => void,
-		actionsOf: (quickFilter: QuickFilterDefinition) => ViewAction[],
-		whyInvalid: ReadonlyMap<string, string>,
-	): void {
+	offerAnew(quickFilters: QuickFilterDefinition[], callbacks: ListCallbacks, whyInvalid: ReadonlyMap<string, string>, control: HTMLElement): void {
 		this.quickFilters = quickFilters;
-		this.lookOf = lookOf;
-		this.onChoose = onChoose;
-		this.actionsOf = actionsOf;
+		this.callbacks = callbacks;
 		this.whyInvalid = whyInvalid;
+		this.control = control;
+	}
+
+	private addTools(): void {
+		const tools = this.modalEl.createDiv({ cls: 'quick-filters-tools' });
+		this.inputEl.parentElement?.after(tools);
+		tools.createSpan({ text: 'Quick filters' });
+		const create = tools.createEl('button', { cls: 'mod-cta quick-filters-new', text: '+ New', attr: { 'aria-label': 'New quick filter' } });
+		create.onclick = () => void this.createFilter();
+		const menu = tools.createEl('button', {
+			cls: 'clickable-icon quick-filters-actions-button',
+			attr: { 'aria-label': 'Quick filter actions', 'aria-haspopup': 'menu' },
+		});
+		setIcon(menu, 'more-horizontal');
+		menu.onclick = () => {
+			this.close();
+			void showActions(this.callbacks.viewActions, this.control);
+		};
+	}
+
+	private async createFilter(): Promise<void> {
+		const create = this.callbacks.viewActions.find((action) => action.kind === 'create');
+		if (!create) return;
+		const problem = await create.withheld?.();
+		if (problem) {
+			new Notice(problem);
+			return;
+		}
+		this.close();
+		create.take();
 	}
 
 	override getItems(): QuickFilterDefinition[] {
@@ -248,7 +295,7 @@ class QuickFilterList extends FuzzySuggestModal<QuickFilterDefinition> {
 	 */
 	private showActionsOf(quickFilter: QuickFilterDefinition, button: HTMLElement): void {
 		let taken = false;
-		void showActions(this.actionsOf(quickFilter), button, {
+		void showActions(this.callbacks.actionsOf(quickFilter), button, {
 			taken: () => {
 				taken = true;
 				this.close();
@@ -274,7 +321,7 @@ class QuickFilterList extends FuzzySuggestModal<QuickFilterDefinition> {
 	}
 
 	private showLook(quickFilter: QuickFilterDefinition, row: HTMLElement): void {
-		const look = this.lookOf(quickFilter);
+		const look = this.callbacks.lookOf(quickFilter);
 		for (const other of Object.keys(STATES)) {
 			row.toggleClass(`quick-filters-row-${other}`, other === look);
 		}
@@ -298,8 +345,8 @@ class QuickFilterList extends FuzzySuggestModal<QuickFilterDefinition> {
 	}
 
 	override onChooseItem(quickFilter: QuickFilterDefinition): void {
-		if (canSwitch(this.lookOf(quickFilter))) {
-			this.onChoose(quickFilter);
+		if (canSwitch(this.callbacks.lookOf(quickFilter))) {
+			this.callbacks.onChoose(quickFilter);
 		}
 	}
 }

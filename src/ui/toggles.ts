@@ -116,7 +116,7 @@ export function drawToggles(
 					toggle.remove();
 					if (hadKeyboard) {
 						// The keyboard is not left nowhere: it goes to the control of the list, where the quick filter is still found.
-						host.controls.querySelector('button')?.focus();
+						host.controls.querySelector('input')?.focus();
 					}
 				}
 			});

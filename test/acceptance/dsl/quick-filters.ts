@@ -673,7 +673,7 @@ export const quickFilters = {
 				await obsidian.takeActionOnQuickFilter(base, view, caption, 'unpin');
 			},
 
-			/** Opens the actions of the quick filters of the view, with their button beside the control of its list, and leaves them open. */
+			/** Opens the actions of the quick filters of the view, from search, and leaves them open. */
 			async openActions(): Promise<void> {
 				await obsidian.openActionsOfView(base, view);
 			},
@@ -847,7 +847,11 @@ export const quickFilters = {
 				await obsidian.openQuickFilterListByKeyboard(base, view);
 			},
 
-			/** Types the words into the search of the list of quick filters, which is open, key by key. */
+			/** Type directly from the toolbar with search closed. */
+			async searchFromToolbar(words: string): Promise<void> {
+				await obsidian.searchFromToolbar(base, view, words);
+			},
+
 			async searchListFor(words: string): Promise<void> {
 				await obsidian.searchQuickFilterList(words);
 			},
@@ -941,19 +945,6 @@ export const quickFilters = {
 					assert.ok(
 						await obsidian.keyboardShownOnQuickFilterListControl(base, view),
 						`The view "${view}" of the base "${base}" does not show that the keyboard is on the control of its list of quick filters`,
-					);
-				});
-			},
-
-			/**
-			 * The button that opens the actions of quick filters shows that the keyboard is on it: it has
-			 * the keyboard, and shows it as Obsidian does for what a key pressed now would go to.
-			 */
-			async shouldShowThatTheKeyboardIsOnTheActions(): Promise<void> {
-				await eventually(async () => {
-					assert.ok(
-						await obsidian.keyboardShownOnQuickFilterActions(base, view),
-						`The view "${view}" of the base "${base}" does not show that the keyboard is on the button of the actions of its quick filters`,
 					);
 				});
 			},

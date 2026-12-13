@@ -630,14 +630,11 @@ export interface ObsidianDriver {
 
 	/**
 	 * Saves the filter of a view of a base as a quick filter with the keyboard alone: goes to the
-	 * button of the actions of quick filters key by key and presses it, goes down the menu to the
+	 * search field and presses Shift+Enter, goes down the menu to the
 	 * action that saves the filter of the view and takes it, types the caption where it is asked
 	 * for, and presses the key that confirms. Returns once what asked for the caption has gone.
 	 */
 	saveViewFilterAsQuickFilterByKeyboard(base: string, view: string, caption: string, condition?: string): Promise<void>;
-
-	/** Whether the button of the actions of quick filters of a view of a base has the keyboard and shows that it has. */
-	keyboardShownOnQuickFilterActions(base: string, view: string): Promise<boolean>;
 
 	/** Switches a quick filter on in a view of a base, with the toggle the view shows for it. */
 	switchOnQuickFilter(base: string, view: string, caption: string): Promise<void>;
@@ -688,6 +685,7 @@ export interface ObsidianDriver {
 	 * presses a button. Fails when the keyboard does not get to the control.
 	 */
 	openQuickFilterListByKeyboard(base: string, view: string): Promise<void>;
+	searchFromToolbar(base: string, view: string, words: string): Promise<void>;
 
 	/** Types words into the search of the list of quick filters that is open, key by key. Fails when the keyboard is not there. */
 	searchQuickFilterList(words: string): Promise<void>;
