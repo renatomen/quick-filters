@@ -23,7 +23,7 @@ export default defineConfig(
 				projectService: {
 					allowDefaultProject: [
 						'eslint.config.mjs', 'manifest.json', 'wdio.conf.mts', 'vitest.config.ts',
-						'test/acceptance/vault/.obsidian/plugins/roll-view/main.js',
+						'test/acceptance/fixtures/roll-view/main.js',
 						'scripts/sonar-verdict.mjs', 'test/sonar/verdict.test.mjs',
 					],
 				},

@@ -66,7 +66,11 @@ Follow the [workflow plan](plans/2026-12-13-1148-chore-development-workflow-plan
 
 The first hosted run indexed all 98 tracked files, imported LCOV and rejected one new shell finding (S7679). Naming the endpoint argument cleared it. The [driver probe](https://github.com/renatomen/quick-filters/pull/2) then passed incorrectly with automatic classification. The scanner ignored the explicit test patterns and marked the driver as test code. Disable [automatic configuration](https://docs.sonarsource.com/sonarqube-cloud/analyzing-source-code/scanners/sonarscanner-cli#scanner-cli-automatic-configuration) so only executable cases receive that classification.
 
-The verdict reads the policy from the protected base once it exists. Only the first base lacks the script. Review changes to the workflow itself before integration. The empty `.gitar/config/disabled` opts this repository out of the [extra review agent](https://community.sonarsource.com/t/now-available-in-beta-agentic-code-reviews-on-github-pull-requests/192393) after the first merge. Static analysis stays on.
+The verdict reads the policy from the protected base. Review changes to the workflow itself before integration. The empty `.gitar/config/disabled` opts this repository out of the [extra review agent](https://community.sonarsource.com/t/now-available-in-beta-agentic-code-reviews-on-github-pull-requests/192393) after the first merge. Static analysis stays on.
+
+The [first integrated scan](https://github.com/renatomen/quick-filters/actions/runs/49044287404) of `72e3f1b` matched all 109 existing issues by file, rule and message. It reported zero new issues. Both negative controls and their recovery are recorded on [the disposable PR](https://github.com/renatomen/quick-filters/pull/2). The component inventory omitted the hidden fixture plugin despite the full index count.
+
+**U1.2** Move the test plugin unchanged to `test/acceptance/fixtures/roll-view` so its code can be checked. Remove the one-time verdict checkout exception. Both moved files have matching hashes. Build, lint, 168 unit tests, coverage, 27 verdict tests and workflow lint passed. Verify the view in Linux acceptance and the JavaScript component on the new scan.
 
 ### Original plugin build
 

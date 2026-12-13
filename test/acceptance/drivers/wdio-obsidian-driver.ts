@@ -182,7 +182,7 @@ const LAYOUT_ICON: Record<Layout, string> = {
 
 /**
  * The view type a base file names for each layout. The one of another plugin is the type of the plugin
- * the acceptance tests install beside this one (`test/acceptance/vault/.obsidian/plugins/roll-view`).
+ * the acceptance tests install beside this one (`test/acceptance/fixtures/roll-view`).
  */
 const VIEW_TYPE: Record<ViewLayout, string> = {
 	table: 'table',
