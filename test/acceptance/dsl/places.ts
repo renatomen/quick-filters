@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { isDeepStrictEqual } from 'node:util';
 import { obsidian } from '../drivers';
 import type { NoteMode, Place } from '../drivers/obsidian-driver';
+import { ordered } from './collections';
 import { eventually } from './eventually';
 import { steadily } from './steadily';
 
@@ -132,7 +133,7 @@ function at(place: Place, description: string, which?: number) {
 		async shouldShow(...notes: string[]): Promise<void> {
 			await eventually(async () => {
 				const shown = await obsidian.notesShownAt(place);
-				assert.deepEqual([...shown.notes].sort(), [...notes].sort(), `The view "${shown.view}" of ${lowerFirst(description)} does not show the expected notes`);
+				assert.deepEqual(ordered(shown.notes), ordered(notes), `The view "${shown.view}" of ${lowerFirst(description)} does not show the expected notes`);
 			});
 		},
 
@@ -144,7 +145,7 @@ function at(place: Place, description: string, which?: number) {
 			await this.shouldShow(...notes);
 			await steadily(async () => {
 				const shown = await obsidian.notesShownAt(place);
-				assert.deepEqual([...shown.notes].sort(), [...notes].sort(), `The view "${shown.view}" of ${lowerFirst(description)} did not go on showing its notes`);
+				assert.deepEqual(ordered(shown.notes), ordered(notes), `The view "${shown.view}" of ${lowerFirst(description)} did not go on showing its notes`);
 			}, NARROWING_WINDOW_MS);
 		},
 
@@ -154,7 +155,7 @@ function at(place: Place, description: string, which?: number) {
 				const shown = await obsidian.notesShownInEachAt(place);
 				assert.ok(shown.length > 1, `${description} is on screen ${shown.length} times, not more than once`);
 				for (const [at, { view, notes: these }] of shown.entries()) {
-					assert.deepEqual([...these].sort(), [...notes].sort(), `The view "${view}" of ${lowerFirst(description)}, ${at + 1} from the top, does not show the expected notes`);
+					assert.deepEqual(ordered(these), ordered(notes), `The view "${view}" of ${lowerFirst(description)}, ${at + 1} from the top, does not show the expected notes`);
 				}
 			});
 		},
@@ -298,8 +299,8 @@ function at(place: Place, description: string, which?: number) {
 			await eventually(async () => {
 				const { drawn } = await obsidian.signalsOf(place);
 				assert.deepEqual(
-					drawn[drawn.length - 1],
-					{ view, notes: [...notes].sort() },
+					drawn.at(-1),
+					{ view, notes: ordered(notes) },
 					`${description} has not signalled the expected drawing; it signalled ${drawn.length} drawings`,
 				);
 			});
@@ -324,7 +325,7 @@ function at(place: Place, description: string, which?: number) {
 			await eventually(async () => {
 				const { changedTo } = await obsidian.signalsOf(place);
 				assert.equal(
-					changedTo[changedTo.length - 1],
+					changedTo.at(-1),
 					view,
 					`${description} has not signalled a change to the view "${view}"; it signalled ${changedTo.length} changes of view`,
 				);
