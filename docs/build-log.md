@@ -89,6 +89,8 @@ The [first integrated scan](https://github.com/renatomen/quick-filters/actions/r
 
 **U7.1** Repeated choices, exact Unicode spelling and nested negation passed on both reader implementations. A temporary change to spelling and grouping failed four tests. Build, lint, 184 unit tests, coverage and 27 verdict tests passed. The preceding driver run needed a clean Linux rerun after ChromeDriver reported a port collision. The same revision passed without a code change.
 
+**U7.2** Main `75c2b80` had 13 open issues including the save loop and key sort. A controlled clock and vault confirmed the same immediate success, transient read failure, success on read 81 and refusal after 80 waits of 50 ms before and after the change. Reversed Unicode keys including equivalent spellings still compare by code units. Build, lint, 184 unit and 27 verdict tests, coverage and actionlint passed locally. Linux exercises live saves and reopening.
+
 ### Original plugin build
 
 Status values: todo, in progress, done (with commit), blocked.

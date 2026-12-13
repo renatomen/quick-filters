@@ -116,7 +116,7 @@ export async function changeInEveryPlace<Made extends Changed, Reason extends st
  * time: for a base written in a note, the block it is written in, and nothing else of the note.
  */
 async function savedWithin(app: App, { file, block }: SavedTo, before: unknown, after: unknown): Promise<boolean> {
-	for (let waited = 0; ; waited += LOOK_AGAIN_MS) {
+	async function check(remaining: number): Promise<boolean> {
 		try {
 			const text = await app.vault.read(file);
 			const saved = block === null ? text : textOfWrittenBase(text, block);
@@ -126,11 +126,13 @@ async function savedWithin(app: App, { file, block }: SavedTo, before: unknown, 
 		} catch {
 			// A file that cannot be read holds no change; it may be read again in a moment.
 		}
-		if (waited >= SAVED_WITHIN_MS) {
+		if (remaining <= 0) {
 			return false;
 		}
 		await new Promise((resolve) => window.setTimeout(resolve, LOOK_AGAIN_MS));
+		return check(remaining - LOOK_AGAIN_MS);
 	}
+	return check(SAVED_WITHIN_MS);
 }
 
 /**
@@ -219,7 +221,15 @@ function canonical(value: unknown): unknown {
 		return list.map(canonical);
 	}
 	const map = mapOf(value);
-	return map ? Object.fromEntries(Object.keys(map).sort().map((key) => [key, canonical(map[key])])) : value;
+	return map ? Object.fromEntries(Object.keys(map).sort(compareKeys).map((key) => [key, canonical(map[key])])) : value;
+}
+
+/** Keep distinct Unicode keys in a stable order independent of the user's locale. */
+function compareKeys(left: string, right: string): number {
+	if (left === right) {
+		return 0;
+	}
+	return left < right ? -1 : 1;
 }
 
 function mapOf(value: unknown): Record<string, unknown> | undefined {
