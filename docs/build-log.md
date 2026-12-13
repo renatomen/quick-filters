@@ -121,6 +121,8 @@ The [first integrated scan](https://github.com/renatomen/quick-filters/actions/r
 
 **U8** [Descriptions, AE39–AE43](plans/2026-12-13-1848-feat-quick-filter-descriptions-plan.md). On `a49b306` the Low card ignored Can wait. Creation now keeps the description on reopen, an edit in Open appears in Inbox and clearing the text restores the summary. Deliberately dropping the draft text on Save as new failed AE43. After restoring it the copy alone had the new text. The shared-edit example now switches to Inbox before inspecting it. The reader ignores unknown description types and an unrelated save preserves them. Build, lint, test types, 242 unit tests, 27 verdict tests, coverage and the creation and phone examples passed. See the PR for Linux and analysis.
 
+**U9** [Inspector drafts, AE44–AE49](plans/2026-12-13-1910-feat-quick-filter-inspector-plan.md). On `890d3a4` the inspector showed no Edit action and a confirmed edit rejected a definition with no assignments. Low now previews Beta without adding it to Everything. Cancel preserves the bytes. Editing its description keeps Low in the base alone. Duplicating it offers only the new Later filter alongside the earlier choices. Review found that syncing an assignment to Inbox could leave the open inspector saying Base only. AE49 detected this with the refresh disabled and passed after restoring it. The first red run also exceeded the switching budget. Both following runs passed the original limit. Build, lint, test types, 244 unit tests, 27 verdict tests, coverage and inspector examples passed. See the PR for Linux and analysis.
+
 ### Original plugin build
 
 Status values: todo, in progress, done (with commit), blocked.

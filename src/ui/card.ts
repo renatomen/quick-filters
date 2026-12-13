@@ -59,13 +59,20 @@ export function drawCard(row: HTMLElement, { item, match }: FuzzyMatch<QuickFilt
 	};
 }
 
+export interface Inspection {
+	views: string[];
+	unavailable: string | null;
+	open: (mode: 'edit' | 'duplicate') => void;
+}
+
 /** Keep a single inspector attached to its card or to the side of the open prompt. */
 export class Inspector {
 	private current?: HTMLElement;
+	private refreshActions?: () => void;
 	private readonly panel = createDiv({ cls: 'quick-filters-query', attr: { 'aria-live': 'polite' } });
 	private readonly wide: MediaQueryList;
 
-	constructor(private readonly prompt: HTMLElement) {
+	constructor(private readonly prompt: HTMLElement, private readonly details: (caption: string) => Inspection) {
 		this.wide = prompt.win.matchMedia('(min-width: 940px)');
 		this.panel.onclick = (event) => event.stopPropagation();
 	}
@@ -83,6 +90,7 @@ export class Inspector {
 		this.panel.empty();
 		this.panel.createDiv({ cls: 'quick-filters-query-title', text: caption });
 		if (description) this.panel.createEl('p', { text: description });
+		this.drawActions(caption);
 		this.panel.createDiv({ cls: 'setting-item-description', text: 'Query' });
 		this.panel.createEl('code', { text: typeof criteria === 'string' ? criteria : JSON.stringify(criteria, null, 2) });
 		this.wide.addEventListener('change', this.place);
@@ -90,9 +98,36 @@ export class Inspector {
 		row.scrollIntoView({ block: 'nearest' });
 	}
 
+	private drawActions(caption: string): void {
+		const actions = this.panel.createDiv({ cls: 'quick-filters-inspect-actions' });
+		const buttons = (['edit', 'duplicate'] as const).map((mode) => {
+			const button = actions.createEl('button', {
+				cls: `quick-filters-inspect-${mode}`,
+				text: mode === 'edit' ? 'Edit' : 'Duplicate',
+			});
+			button.onclick = () => this.details(caption).open(mode);
+			return button;
+		});
+		const reason = this.panel.createDiv({ cls: 'setting-item-description' });
+		this.panel.createDiv({ cls: 'setting-item-description', text: 'Available in' });
+		const where = this.panel.createDiv({ cls: 'quick-filters-where' });
+		this.refreshActions = () => {
+			const { views, unavailable } = this.details(caption);
+			for (const button of buttons) button.disabled = unavailable !== null;
+			reason.setText(unavailable ?? '');
+			where.setText(views.length ? views.join(', ') : 'Base only');
+		};
+		this.refresh();
+	}
+
+	refresh(): void {
+		this.refreshActions?.();
+	}
+
 	clear(): void {
 		this.current?.removeClass('is-inspecting');
 		this.current = undefined;
+		this.refreshActions = undefined;
 		this.panel.remove();
 		this.wide.removeEventListener('change', this.place);
 	}

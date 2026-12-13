@@ -407,7 +407,7 @@ interface Revision {
 
 function sameAudience(base: unknown, { original, views }: Revision): boolean {
 	const affected = new Set(views);
-	if (!affected.size || affected.size !== views.length) return false;
+	if (affected.size !== views.length) return false;
 	const remaining = new Set(affected);
 	const entries = listOf(mapOf(base)?.views) ?? [];
 	for (const entry of entries) {

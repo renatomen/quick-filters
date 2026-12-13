@@ -126,6 +126,7 @@ export default class QuickFiltersPlugin extends Plugin {
 				onChoose: flip,
 				actionsOf,
 				additional,
+				inspect: (caption) => this.authoring.inspect(offering, caption),
 				add: (caption: string) => {
 					if (offering) void this.authoring.addToView(offering, caption);
 				},

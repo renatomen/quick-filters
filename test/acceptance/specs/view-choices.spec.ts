@@ -36,12 +36,88 @@ describe('The quick filters a view chooses to offer', () => {
 
 	describe('Browsing filter cards', () => {
 		const filters = quickFilters.inView('Cards', 'Everything');
+		const { draft, preview } = quickFilters;
 		beforeEach(async () => {
 			await notes.create('Alpha', { priority: 'high' });
 			await notes.create('Beta', { priority: 'low' });
 			await bases.create('Cards', { ...offeringHighUnpinned, quickFilters: [project, high, low] });
 			await bases.view('Cards', 'Everything').shouldShow('Alpha', 'Beta');
 			await filters.openList();
+		});
+
+		afterEach(async () => {
+			await preview.cancelIfOpen();
+		});
+
+		async function inspectLow(): Promise<void> {
+			await filters.searchEntireBase();
+			await filters.inspectCard('Low');
+			await filters.shouldShowQuery(low.criteria);
+		}
+
+		// AE44
+		it('should let me edit or duplicate Low without adding it to this view', async () => {
+			await inspectLow();
+			await filters.shouldOfferInInspector('Edit', 'Duplicate');
+		});
+
+		// AE49
+		it('should show a synced assignment to Inbox in the open inspector', async () => {
+			await inspectLow();
+			await filters.shouldShowAvailability('Base only');
+			const drawn = await places.tab('Cards').rememberedAsDrawn();
+			await bases.base('Cards').writeFile({
+				quickFilters: [project, high, low],
+				views: [...offeringHighUnpinned.views, { name: 'Inbox', offers: [{ caption: 'Low', pinned: false }] }],
+			});
+			await drawn.shouldBeDrawnAgain();
+			await filters.shouldShowAvailability('Inbox');
+		});
+
+		// AE45
+		it('should leave the base untouched when I cancel an edit of Low in the inspector', async () => {
+			const original = await bases.base('Cards').rememberedAsItIs();
+			await inspectLow();
+			await filters.takeInspectorAction('Edit');
+			await draft.describe('Can wait');
+			await preview.shouldMatch('Beta');
+			await preview.cancel();
+			await original.shouldBeExactlyAsItWas();
+		});
+
+		async function describeLow(): Promise<void> {
+			await inspectLow();
+			await filters.takeInspectorAction('Edit');
+			await draft.describe('Can wait');
+			await draft.saveChanges();
+		}
+
+		// AE46
+		it('should show the edited description of Low when I search the entire base', async () => {
+			await describeLow();
+			await filters.openList();
+			await filters.searchEntireBase();
+			await filters.shouldDescribe('Low', 'Can wait');
+		});
+
+		// AE47
+		it('should still offer only Project and High here after editing Low', async () => {
+			await describeLow();
+			await bases.view('Cards', 'Everything').shouldOffer({ caption: 'Project', pinned: true }, { caption: 'High', pinned: false });
+		});
+
+		// AE48
+		it('should offer Later here and keep Low in the base alone when I duplicate Low', async () => {
+			await inspectLow();
+			await filters.takeInspectorAction('Duplicate');
+			await draft.name('Later');
+			await preview.shouldMatch('Beta');
+			await draft.create();
+			await bases.view('Cards', 'Everything').shouldOffer(
+				{ caption: 'Project', pinned: true },
+				{ caption: 'High', pinned: false },
+				{ caption: 'Later', pinned: true },
+			);
 		});
 
 		// AE33

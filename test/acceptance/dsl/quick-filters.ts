@@ -895,6 +895,23 @@ export const quickFilters = {
 				await obsidian.inspectCard(caption);
 			},
 
+			async shouldShowAvailability(text: string): Promise<void> {
+				await eventually(async () => {
+					assert.equal(await obsidian.inspectedAvailability(), text, 'Expected the current assignments in the inspector.');
+				});
+			},
+
+			async shouldOfferInInspector(...actions: string[]): Promise<void> {
+				await eventually(async () => {
+					const options = await obsidian.inspectorActions();
+					for (const action of actions) assert.ok(options.includes(action), `Inspector should offer ${action}. It offers ${listed(options)}`);
+				});
+			},
+
+			async takeInspectorAction(action: 'Edit' | 'Duplicate'): Promise<void> {
+				await obsidian.takeInspectorAction(action);
+			},
+
 			async shouldShowQuery(query: string): Promise<void> {
 				await eventually(async () => {
 					assert.equal(await obsidian.inspectedQuery(), query, 'The inspected query should match the filter in the base.');

@@ -2216,6 +2216,25 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		}, rowOfQuickFilter(caption));
 	}
 
+	async inspectedAvailability(): Promise<string | null> {
+		return browser.execute((selector) => document.querySelector<HTMLElement>(selector)?.innerText.trim() ?? null,
+			`${QUICK_FILTER_LIST} .quick-filters-where`);
+	}
+
+	async inspectorActions(): Promise<string[]> {
+		return browser.execute((selector) => Array.from(document.querySelectorAll<HTMLButtonElement>(selector))
+			.filter((button) => button.isShown() && !button.disabled).map((button) => button.innerText.trim()), `${QUICK_FILTER_LIST} .quick-filters-query button`);
+	}
+
+	async takeInspectorAction(action: 'Edit' | 'Duplicate'): Promise<void> {
+		const button = `${QUICK_FILTER_LIST} .quick-filters-query button.quick-filters-inspect-${action.toLowerCase()}`;
+		await click(button, `The inspector does not offer ${action}.`, (await this.runsAsOnAPhone()) ? tap : undefined);
+		await browser.waitUntil(async () => !(await this.quickFilterListOpen()) && (await atRest(PREVIEW)), {
+			timeout: CONTROL_TIMEOUT_MS,
+			timeoutMsg: `${action} did not open a draft from the inspector.`,
+		});
+	}
+
 	async inspectedQuery(): Promise<string | null> {
 		return browser.execute((selector) => {
 			const query = document.querySelector<HTMLElement>(selector);

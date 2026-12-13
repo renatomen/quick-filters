@@ -11,6 +11,7 @@ interface Draft {
 	view: ViewHandle;
 	all: string[];
 	others: Criteria[];
+	copy?: QuickFilterDefinition;
 	edit?: {
 		original: QuickFilterDefinition;
 		views: string[];
@@ -22,12 +23,14 @@ interface Draft {
 }
 
 export class Preview extends Modal {
+	private readonly seed?: QuickFilterDefinition;
 	private dispose?: () => void;
 	private capture?: Capture;
 	private includeOriginal?: () => void;
 
 	constructor(app: App, private readonly draft: Draft) {
 		super(app);
+		this.seed = draft.edit?.original ?? draft.copy;
 	}
 
 	override onOpen(): void {
@@ -54,7 +57,7 @@ export class Preview extends Modal {
 		buttons.createEl('button', { cls: 'quick-filters-cancel', text: 'Cancel' }).onclick = () => this.close();
 		try {
 			this.dispose = view.preview({
-				container, scrollEl: contentEl, mobile, criteria: edit?.original.criteria ?? null, others,
+				container, scrollEl: contentEl, mobile, criteria: this.seed?.criteria ?? null, others,
 				show: (result) => showMatches(status, list, result),
 				ready: (capture, includeOriginal) => {
 					this.capture = capture;
@@ -75,7 +78,7 @@ export class Preview extends Modal {
 		const description = label.createEl('textarea', {
 			cls: 'quick-filters-description', placeholder: 'When would you use this filter?', attr: { rows: 2 },
 		});
-		description.value = edit?.original.description ?? '';
+		description.value = this.seed?.description ?? '';
 		const startNew = () => {
 			this.setTitle('New quick filter');
 			heading.empty();
