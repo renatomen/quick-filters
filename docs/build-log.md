@@ -71,6 +71,8 @@ The [first integrated scan](https://github.com/renatomen/quick-filters/actions/r
 
 **U2.1** Follow [the contributor guide](../AGENTS.md), [architecture](../ARCHITECTURE.md), [security guidance](../SECURITY.md) and [threat model](threat-model.md). Before setup the resolver returned zero packs. The new local pack supplies examples, layers and verification. A sandbox byte mutation failed the existing assertion with the same simulated rows and passed after restoration. Real Obsidian runs on the Linux virtual display.
 
+**U3.1** The old marker swallowed a driver exception containing the expected words. Only the designated assertion with its exact reason can satisfy the marker now. A disposable Mocha run accepted that assertion and rejected both the driver crash and unexpected success. Build, lint, 176 unit tests including eight regression cases, coverage and 27 verdict tests passed. The full host run uses Linux CI.
+
 ### Original plugin build
 
 Status values: todo, in progress, done (with commit), blocked.
