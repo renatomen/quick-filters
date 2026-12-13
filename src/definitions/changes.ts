@@ -335,6 +335,57 @@ export interface ChoiceRequest {
 	caption: string;
 }
 
+/** All names shown when the draft opened and the subset chosen for this save. */
+export interface Availability {
+	all: string[];
+	selected: string[];
+}
+
+/** Never offer a partial list or guess which of two identically named views is meant. */
+export function viewNames(base: unknown): string[] {
+	const names = new Set<string>();
+	for (const entry of listOf(mapOf(base)?.views) ?? []) {
+		const name = mapOf(entry)?.name;
+		if (typeof name !== 'string' || !name.trim() || names.has(name)) return [];
+		names.add(name);
+	}
+	return [...names];
+}
+
+function validChoice(entry: unknown): boolean {
+	const choice = mapOf(entry);
+	return typeof choice?.caption === 'string' && choice.caption.trim() !== '' &&
+		(choice.pinned === undefined || typeof choice.pinned === 'boolean');
+}
+
+type AssignmentProblem = 'views-changed' | 'not-a-list';
+
+/** Preserve every retained choice in place. Only creation can add a pin. */
+function assignViews(file: Record<string, unknown>, caption: string, { all, selected }: Availability, pinHere?: string): Changed | { refused: AssignmentProblem } {
+	const names = viewNames(file);
+	const wanted = new Set(selected);
+	if (!names.length || !same(names, all) || wanted.size !== selected.length || selected.some((name) => !names.includes(name))) {
+		return { refused: 'views-changed' };
+	}
+	const current = listOf(file.views) ?? [];
+	const views: unknown[] = [];
+	for (const entry of current) {
+		const view = mapOf(entry);
+		const choices = listOf(view?.quickFilters ?? []);
+		if (typeof view?.name !== 'string' || !choices?.every(validChoice)) return { refused: 'not-a-list' };
+		const keep = choices.filter((choice) => mapOf(choice)?.caption !== caption);
+		const offered = keep.length !== choices.length;
+		const offer = wanted.has(view.name);
+		if (offer === offered) {
+			views.push(entry);
+			continue;
+		}
+		const quickFilters = offer ? [...choices, { caption, pinned: view.name === pinHere }] : keep;
+		views.push({ ...view, quickFilters });
+	}
+	return { base: views.every((view, at) => view === current[at]) ? file : { ...file, views } };
+}
+
 /** The audience shown before saving. References use the exact caption, just as readOffered does. */
 export function viewsOffering(base: unknown, caption: string): string[] {
 	const names: string[] = [];
@@ -370,8 +421,8 @@ function sameAudience(base: unknown, { original, views }: Revision): boolean {
 	return remaining.size === 0;
 }
 
-/** Refuse stale edits inside the change that Bases will save. Only the definition's criteria change. */
-export function withQuickFilterRevised(base: unknown, request: Revision): Changed | { refused: 'filter-changed' | 'views-changed' | 'no-filter' | 'unchanged' } {
+/** Refuse stale edits inside the change that Bases will save. */
+export function withQuickFilterRevised(base: unknown, request: Revision, availability?: Availability): Changed | { refused: 'filter-changed' | AssignmentProblem | 'no-filter' | 'unchanged' } {
 	const file = mapOf(base);
 	const definitions = listOf(file?.quickFilters) ?? [];
 	const { original } = request;
@@ -382,8 +433,12 @@ export function withQuickFilterRevised(base: unknown, request: Revision): Change
 	if (!sameAudience(file, request)) return { refused: 'views-changed' };
 	const criteria = criteriaOf(request.criteria);
 	if (!criteria) return { refused: 'no-filter' };
-	if (same(criteria, criteriaOf(held.criteria))) return { refused: 'unchanged' };
-	return { base: { ...file, quickFilters: definitions.map((entry) => entry === held ? { ...held, criteria } : entry) } };
+	const updated = same(criteria, criteriaOf(held.criteria)) ? file : {
+		...file, quickFilters: definitions.map((entry) => entry === held ? { ...held, criteria } : entry),
+	};
+	const result = availability ? assignViews(updated, original.caption, availability) : { base: updated };
+	if ('refused' in result) return result;
+	return result.base === file ? { refused: 'unchanged' } : result;
 }
 
 /** A new definition must not bring a dangling reference in another view to life. */
@@ -392,8 +447,8 @@ function nameInUse(definitions: unknown[], views: unknown[], caption: string): b
 	return definitions.some(named) || views.some((view) => listOf(mapOf(view)?.quickFilters)?.some(named));
 }
 
-/** Create a pinned choice from a private draft, leaving the view's native filter intact. */
-export function withQuickFilterCreated(base: unknown, request: ChoiceRequest & { criteria: Criteria }): Changed | { refused: Exclude<Refusal, 'filter-changed'> } {
+/** Create a definition from a private draft, leaving native filters intact. */
+export function withQuickFilterCreated(base: unknown, request: ChoiceRequest & { criteria: Criteria }, availability?: Availability): Changed | { refused: Exclude<Refusal, 'filter-changed'> | 'views-changed' } {
 	const caption = request.caption.trim();
 	if (!caption) return { refused: 'no-caption' };
 	const criteria = criteriaOf(request.criteria);
@@ -403,15 +458,13 @@ export function withQuickFilterCreated(base: unknown, request: ChoiceRequest & {
 	if (!found || found.views.some((entry, at) => at !== found.position && mapOf(entry)?.name === request.view)) {
 		return { refused: 'view-gone' };
 	}
-	const { file, view } = found;
+	const { file } = found;
 	const definitions = listOf(file.quickFilters ?? []);
-	const choices = listOf(view.quickFilters ?? []);
-	if (!definitions || !choices) return { refused: 'not-a-list' };
+	if (!definitions) return { refused: 'not-a-list' };
 	if (nameInUse(definitions, found.views, caption)) return { refused: 'caption-taken' };
 
 	const updated = { ...file, quickFilters: [...definitions, { caption, criteria }] };
-	const pinned = { ...view, quickFilters: [...choices, { caption, pinned: true }] };
-	return { base: withViewAs({ ...found, file: updated }, pinned) };
+	return assignViews(updated, caption, availability ?? { all: viewNames(file), selected: [request.view] }, request.view);
 }
 
 /**

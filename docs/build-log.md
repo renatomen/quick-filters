@@ -109,6 +109,8 @@ The [first integrated scan](https://github.com/renatomen/quick-filters/actions/r
 
 **U3** [Shared Edit, AE17–AE22](plans/2026-12-13-1657-feat-edit-quick-filter-plan.md). Opening Edit on `9c888b6` changed the file. The new Edit passed the byte check in isolated Obsidian. Save updated the active results and persisted after reopening. Save as new kept both definitions. With High on, a low copy initially previewed one match instead of zero. It now includes High again. An untouched rule keeps its spelling even when the native editor normalizes it. Copy to view filter retains the intentional conversion and its scenarios. Build, lint, 218 unit and 27 verdict tests, coverage and desktop and phone draft examples passed. Check the PR for Linux and analysis results.
 
+**U4** [Availability, AE23-AE27](plans/2026-12-13-1717-feat-quick-filter-availability-plan.md). A new draft on `070ebae` offered no view choices. In isolated Obsidian the three choices now appear. Creating Low for all views pins it only here. Selecting Open and Inbox works on desktop and the phone profile. Removing Open keeps Inbox. Cancel preserves the file through the save window. Review caught a stale save count. It now follows the selection, and a single device update clears switches only where membership changed. Build, lint, 236 unit and 27 verdict tests, coverage and the creation and phone examples passed. See the PR for Linux and analysis results.
+
 ### Original plugin build
 
 Status values: todo, in progress, done (with commit), blocked.

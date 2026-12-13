@@ -83,6 +83,25 @@ export const quickFilters = {
 			await this.create();
 		},
 
+		async shouldOfferActions(...options: string[]): Promise<void> {
+			await eventually(async () => {
+				const shown = await obsidian.availabilityOptions();
+				for (const option of options) assert.ok(shown.includes(option), `Cannot choose ${option}. The draft offers ${listed(shown)}`);
+			});
+		},
+
+		async offerInAllViews(): Promise<void> {
+			await obsidian.chooseAvailability('All views');
+		},
+
+		async selectViews(): Promise<void> {
+			await obsidian.chooseAvailability('Selected');
+		},
+
+		async toggleView(view: string): Promise<void> {
+			await obsidian.toggleDraftView(view);
+		},
+
 		async shouldAffect(...views: string[]): Promise<void> {
 			await eventually(async () => {
 				const shown = await obsidian.draftViews();

@@ -2,7 +2,7 @@ import { Notice, type App } from 'obsidian';
 import type { ViewState } from '../bases/capability';
 import type { BaseInMemory, ShownBase, ViewHandle } from '../bases/locator';
 import type { OfferedQuickFilter } from '../definitions/model';
-import { viewsOffering } from '../definitions/changes';
+import { viewNames, viewsOffering } from '../definitions/changes';
 import { readOffered } from '../definitions/reader';
 import { Preview } from '../ui/preview';
 import type { SwitchStore } from '../state/switch-store';
@@ -121,8 +121,9 @@ export class Authoring {
 		const source = view.baseInMemory();
 		const offered = readOffered(source, viewName);
 		const chosen = offered.find((item) => item.caption === caption);
+		const all = viewNames(source);
 		const current = () => view.base?.key === base.key && view.viewName === viewName && !this.whyNotEdit(offering);
-		if (!place || (caption !== undefined && !chosen) || !current()) {
+		if (!place || !all.includes(viewName) || (caption !== undefined && !chosen) || !current()) {
 			new Notice('This view changed. Open the quick filter again.');
 			return;
 		}
@@ -135,17 +136,20 @@ export class Authoring {
 		const stale = 'The view changed. Reopen the draft.';
 		this.closePreview();
 		this.preview = new Preview(this.around.app, {
-			view,
+			view, all,
 			others: others.filter((_, index) => !invalid[index]),
 			edit: original && {
 				original, views, active: active.includes(original.caption),
-				save: (criteria) => current()
-					? reviseQuickFilter(this.toChange(base), original, views, criteria)
-					: Promise.resolve(stale),
+				save: async (criteria, choice) => {
+					if (!current()) return stale;
+					const problem = await reviseQuickFilter(this.toChange(base), original, views, criteria, choice);
+					if (!problem) this.around.switches.reassigned(base.key, original.caption, views, choice.selected);
+					return problem;
+				},
 			},
-			create: async (name, criteria) => {
+			create: async (name, criteria, choice) => {
 				if (!current()) return stale;
-				const problem = await createQuickFilter(this.toChange(base), viewName, name, criteria);
+				const problem = await createQuickFilter(this.toChange(base), viewName, name, criteria, choice);
 				// Closed embeds can still remember a filter removed outside this plugin.
 				if (!problem) this.around.switches.forgotten(base.key, name);
 				return problem;

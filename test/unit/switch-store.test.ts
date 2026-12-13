@@ -396,6 +396,22 @@ describe('the switches of a quick filter that a view of its base no longer offer
 	const tasks: Place = { kind: 'tab', base: 'Tasks.base' };
 	const embedded: Place = { kind: 'embed', note: 'Home.md', base: 'Projects.base' };
 
+	it('should clear added and removed views together and preserve a retained switch', () => {
+		const local = device();
+		const store = new SwitchStore(local);
+		store.flip(embedded, 'New', 'Project');
+		store.flip(projects, 'Old', 'Project');
+		store.flip(embedded, 'Kept', 'Project');
+		local.writes = 0;
+
+		store.reassigned('Projects.base', 'Project', ['Old', 'Kept'], ['Kept', 'New']);
+
+		expect(local.writes).toBe(1);
+		expect(store.switchedOn(embedded, 'Kept')).toEqual(['Project']);
+		expect(store.switchedOn(embedded, 'New')).toEqual([]);
+		expect(store.switchedOn(projects, 'Old')).toEqual([]);
+	});
+
 	it('should be gone from that view in every place that shows the base, and stay in the other views', () => {
 		const onThisDevice = device();
 		const store = new SwitchStore(onThisDevice);

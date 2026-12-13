@@ -2,17 +2,20 @@ import { Modal, Notice, Platform, type App } from 'obsidian';
 import type { Capture, DraftResult } from '../bases/draft';
 import type { ViewHandle } from '../bases/locator';
 import type { Criteria, QuickFilterDefinition } from '../definitions/model';
+import type { Availability } from '../definitions/changes';
+import { chooseViews } from './availability';
 
-type Create = (caption: string, criteria: Criteria) => Promise<string | null>;
+type Create = (caption: string, criteria: Criteria, availability: Availability) => Promise<string | null>;
 
 interface Draft {
 	view: ViewHandle;
+	all: string[];
 	others: Criteria[];
 	edit?: {
 		original: QuickFilterDefinition;
 		views: string[];
 		active: boolean;
-		save: (criteria: Criteria) => Promise<string | null>;
+		save: (criteria: Criteria, availability: Availability) => Promise<string | null>;
 	};
 	create: Create;
 	closed: () => void;
@@ -33,7 +36,6 @@ export class Preview extends Modal {
 		const { contentEl } = this;
 		const heading = contentEl.createDiv();
 		this.setTitle(edit ? `Edit · ${edit.original.caption}` : 'New quick filter');
-		if (edit) showAudience(heading, edit.views);
 
 		const mobile = Platform.isMobile;
 		const shell = contentEl.createDiv({ cls: 'menu quick-filters-builder' });
@@ -46,6 +48,7 @@ export class Preview extends Modal {
 			cls: 'setting-item-description',
 			text: `Completed conditions in “${view.viewName}” with active filters, before search and row limits.`,
 		});
+		const scope = contentEl.createDiv({ cls: 'quick-filters-scope' });
 		const error = contentEl.createDiv({ cls: 'quick-filters-problem', attr: { role: 'alert' } });
 		const buttons = contentEl.createDiv({ cls: 'modal-button-container' });
 		buttons.createEl('button', { cls: 'quick-filters-cancel', text: 'Cancel' }).onclick = () => this.close();
@@ -58,24 +61,21 @@ export class Preview extends Modal {
 					this.includeOriginal = includeOriginal;
 				},
 			});
-			if (this.capture) this.actions(heading, buttons, error);
+			if (this.capture) this.actions(heading, scope, buttons, error);
 		} catch {
 			shell.remove();
 			status.setText('Preview is unavailable in this view.');
 		}
 	}
 
-	private actions(heading: HTMLElement, buttons: HTMLElement, error: HTMLElement): void {
-		const { edit, view, create } = this.draft;
+	private actions(heading: HTMLElement, scope: HTMLElement, buttons: HTMLElement, error: HTMLElement): void {
+		const { edit, view, create, all } = this.draft;
 		const startNew = () => {
 			this.setTitle('New quick filter');
 			heading.empty();
 			error.empty();
 			const name = nameField(heading);
-			heading.createDiv({
-				cls: 'setting-item-description',
-				text: `Pinned in “${view.viewName}” only. Starts switched off.`,
-			});
+			const choice = chooseViews(scope, all, view.viewName);
 			const save = buttons.createEl('button', { cls: 'mod-cta', text: 'Create' });
 			save.onclick = () => {
 				const caption = name.value.trim();
@@ -84,7 +84,7 @@ export class Preview extends Modal {
 					error.setText('Enter a name for this quick filter.');
 					return;
 				}
-				void this.submit(save, error, (criteria) => create(caption, criteria));
+				void this.submit(save, error, (criteria) => create(caption, criteria, choice));
 			};
 			name.focus();
 		};
@@ -93,11 +93,9 @@ export class Preview extends Modal {
 			return;
 		}
 		const fork = buttons.createEl('button', { cls: 'quick-filters-fork', text: 'Save as new' });
-		const save = buttons.createEl('button', {
-			cls: 'mod-cta quick-filters-save-shared',
-			text: edit.views.length > 1 ? `Save for ${edit.views.length} views` : 'Save changes',
-		});
-		save.onclick = () => void this.submit(save, error, edit.save);
+		const save = buttons.createEl('button', { cls: 'mod-cta quick-filters-save-shared' });
+		const choice = chooseViews(scope, all, view.viewName, { previous: edit.views, save });
+		save.onclick = () => void this.submit(save, error, (criteria) => edit.save(criteria, choice));
 		fork.onclick = () => {
 			if (edit.active) this.includeOriginal?.();
 			fork.remove();
@@ -142,12 +140,6 @@ export class Preview extends Modal {
 			this.draft.closed();
 		}
 	}
-}
-
-function showAudience(heading: HTMLElement, views: string[]): void {
-	heading.createDiv({ cls: 'setting-item-description', text: 'Saving updates this filter wherever it’s used. Active results may change.' });
-	const list = heading.createEl('ul', { cls: 'quick-filters-audience', attr: { 'aria-label': 'Used in' } });
-	for (const view of views) list.createEl('li', { text: view });
 }
 
 function nameField(content: HTMLElement): HTMLInputElement {

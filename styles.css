@@ -23,6 +23,51 @@
 	margin-block: var(--size-4-4);
 }
 
+.quick-filters-scope {
+	margin-block-start: var(--size-4-4);
+}
+
+.quick-filters-options {
+	display: flex;
+	gap: var(--size-2-2);
+	padding: var(--size-2-2);
+	border-radius: var(--radius-m);
+	background: var(--background-secondary);
+}
+
+.quick-filters-options button {
+	flex: 1;
+	background: transparent;
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+	box-shadow: none;
+	padding-inline: var(--size-2-2);
+}
+
+.quick-filters-options button[aria-pressed="true"] {
+	color: var(--text-normal);
+	background: var(--background-primary);
+	box-shadow: var(--input-shadow);
+	font-weight: var(--font-medium);
+}
+
+.quick-filters-audience.is-selecting {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+}
+
+.quick-filters-audience label {
+	display: flex;
+	align-items: center;
+	min-height: var(--input-height);
+	gap: var(--size-4-2);
+}
+
+.is-mobile .quick-filters-options button,
+.is-mobile .quick-filters-audience label {
+	min-height: 44px;
+}
+
 .quick-filters-audience {
 	display: flex;
 	flex-wrap: wrap;
