@@ -15,6 +15,7 @@ import type {
 	NoteProperties,
 	ObsidianDriver,
 	OfferedQuickFilter,
+	PillGesture,
 	Place,
 	QuickFilterAction,
 	QuickFilterDefinition,
@@ -37,6 +38,7 @@ const SWITCHES_KEY = 'quick-filters-switches';
 const CONTROL_KEY = '\uE009';
 const END_KEY = '\uE010';
 const SHIFT_KEY = '\uE008';
+const F10_KEY = '\uE03A';
 const TAB_KEY = '\uE004';
 const ENTER_KEY = '\uE007';
 const DOWN_KEY = '\uE015';
@@ -1775,6 +1777,19 @@ export class WdioObsidianDriver implements ObsidianDriver {
 			timeout: CONTROL_TIMEOUT_MS,
 			timeoutMsg: 'The menu stayed open after the key that dismisses a menu.',
 		});
+	}
+
+	async openPillActions(base: string, view: string, caption: string, gesture: PillGesture): Promise<void> {
+		await this.showView(base, view);
+		if (gesture === 'keyboard') {
+			if (!(await this.goBackThroughToolbarByKeyboard(base, () => keyboardIsOnToggle(caption)))) throw new Error(`Cannot reach ${caption} by keyboard.`);
+			await browser.keys([SHIFT_KEY, F10_KEY]);
+			return;
+		}
+		const pill = await browser.$(toggleOf(caption)).getElement();
+		await pill.waitForClickable({ timeout: CONTROL_TIMEOUT_MS });
+		if (gesture === 'right-click') await pill.click({ button: 'right' });
+		else await browser.action('pointer', { parameters: { pointerType: 'touch' } }).move({ origin: pill }).down().pause(750).up().perform();
 	}
 
 	async takeActionOnQuickFilter(base: string, view: string, caption: string, action: QuickFilterAction): Promise<void> {

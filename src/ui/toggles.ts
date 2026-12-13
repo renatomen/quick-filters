@@ -1,5 +1,6 @@
 import type { ToggleHost } from '../bases/toolbar-host';
 import type { OfferedQuickFilter } from '../definitions/model';
+import { showActions, type ViewAction } from './menu';
 import { canSwitch, type Look } from './looks';
 
 /** What a view says, for as long as it holds, when quick filters cannot be applied in it. */
@@ -55,6 +56,7 @@ export function drawToggles(
 	quickFilters: OfferedQuickFilter[],
 	onClick: (quickFilter: OfferedQuickFilter) => void,
 	whyInvalid: ReadonlyMap<string, string>,
+	actionsOf: (quickFilter: OfferedQuickFilter) => ViewAction[],
 ): Toggles {
 	// The caption whose toggle is to have the keyboard again, until the toggles have been shown once.
 	let keyboardFor = captionWithKeyboard(host);
@@ -73,6 +75,7 @@ export function drawToggles(
 		// The caption alone: the styles tell on from off by a filled pill or an outlined one, not by colour
 		// alone. Assistive technology is told by the pressed state.
 		toggle.appendText(quickFilter.caption);
+		pillActions(toggle, () => actionsOf(quickFilter));
 		toggle.addEventListener('click', () => {
 			if (toggle.getAttribute('aria-disabled') !== 'true') {
 				pressed = quickFilter;
@@ -162,6 +165,57 @@ export function drawToggles(
 			}
 		},
 	};
+}
+
+/** Some touch hosts send contextmenu on hold, others only send pointer events. */
+function pillActions(button: HTMLButtonElement, actions: () => ViewAction[]): void {
+	let timer: number | undefined;
+	let held = false;
+	let startX = 0;
+	let startY = 0;
+	const cancel = () => {
+		if (timer === undefined) return;
+		button.win.clearTimeout(timer);
+		timer = undefined;
+	};
+	const open = () => {
+		cancel();
+		const entries = actions();
+		if (entries.length) void showActions(entries, button);
+	};
+	button.addEventListener('pointerdown', (event) => {
+		cancel();
+		held = false;
+		if (event.pointerType !== 'touch' || !event.isPrimary) return;
+		startX = event.clientX;
+		startY = event.clientY;
+		timer = button.win.setTimeout(() => {
+			held = true;
+			open();
+		}, 500);
+	});
+	button.addEventListener('pointermove', (event) => {
+		if (timer !== undefined && Math.hypot(event.clientX - startX, event.clientY - startY) > 10) cancel();
+	});
+	button.addEventListener('pointercancel', cancel);
+	button.addEventListener('pointerup', cancel);
+	button.addEventListener('contextmenu', (event) => {
+		event.preventDefault();
+		event.stopPropagation();
+		if (held) return;
+		held = timer !== undefined;
+		open();
+	});
+	button.addEventListener('keydown', (event) => {
+		if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return;
+		event.preventDefault();
+		event.stopPropagation();
+		open();
+	});
+	// A synthetic tap at the end of a hold must not switch the filter.
+	button.addEventListener('click', (event) => {
+		if (held && event.detail > 0) event.stopImmediatePropagation();
+	}, true);
 }
 
 /** The caption of the quick filter each toggle on screen was drawn for. */

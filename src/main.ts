@@ -8,7 +8,7 @@ import { placeKey, type Place } from './state/place-key';
 import { SwitchStore } from './state/switch-store';
 import { looksOf, type Look } from './ui/looks';
 import { drawEditing } from './ui/editing';
-import { drawActionsControl } from './ui/menu';
+import { drawActionsControl, type ViewAction } from './ui/menu';
 import { Notices } from './ui/notices';
 import { closeList, closeListOf, drawListControl } from './ui/picker';
 import { drawToggles } from './ui/toggles';
@@ -110,6 +110,10 @@ export default class QuickFiltersPlugin extends Plugin {
 		};
 		// How each quick filter the view offers is drawn right now, as a toggle and as a row of the list.
 		let looks: ReadonlyMap<string, Look> = new Map();
+		const actionsOf = ({ caption }: QuickFilterDefinition): ViewAction[] => {
+			const quickFilter = offered.find((one) => one.caption === caption);
+			return offering && quickFilter ? this.authoring.actionsOfQuickFilter(offering, quickFilter) : [];
+		};
 		// The control of the list is there whatever the view offers: a view that offers nothing has an empty list.
 		const list = drawListControl(
 			this.app,
@@ -118,11 +122,7 @@ export default class QuickFiltersPlugin extends Plugin {
 			{
 				lookOf: ({ caption }) => looks.get(caption) ?? 'off',
 				onChoose: flip,
-				// What can be done about one quick filter, in a menu in its row of the list.
-				actionsOf: ({ caption }) => {
-					const quickFilter = offered.find((one) => one.caption === caption);
-					return offering && quickFilter ? this.authoring.actionsOfQuickFilter(offering, quickFilter) : [];
-				},
+				actionsOf,
 			},
 			invalid,
 			// The list of the view, when it is open, stays open as long as the view offers the same, as the list shows it:
@@ -142,7 +142,7 @@ export default class QuickFiltersPlugin extends Plugin {
 		// What can be done about the quick filters of the view as a whole, in a menu beside the control of the list.
 		drawActionsControl(host, offering ? this.authoring.actionsOfView(offering) : []);
 		// A pinned quick filter has a toggle, and one that is not pinned has one while it narrows the view.
-		const toggles = drawToggles(host, offered, flip, invalid);
+		const toggles = drawToggles(host, offered, flip, invalid, actionsOf);
 		const narrowBySwitchedOn = (): void => {
 			const now = view.place;
 			const switchedOn = now ? this.switches.switchedOn(now, viewName) : [];

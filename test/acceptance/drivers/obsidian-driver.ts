@@ -89,6 +89,7 @@ export interface ToggleLook {
 }
 
 /** Something a user can do about one quick filter, from the actions in its row of the list of quick filters. */
+export type PillGesture = 'right-click' | 'keyboard' | 'hold';
 export type QuickFilterAction = 'copyToView' | 'edit' | 'rename' | 'delete' | 'remove' | 'pin' | 'unpin';
 
 /** How a view lays out its notes. */
@@ -573,6 +574,7 @@ export interface ObsidianDriver {
 	 * list has gone, as it goes when an action is taken; what the action does then is not waited for.
 	 */
 	takeActionOnQuickFilter(base: string, view: string, caption: string, action: QuickFilterAction): Promise<void>;
+	openPillActions(base: string, view: string, caption: string, gesture: PillGesture): Promise<void>;
 
 	/**
 	 * Takes an action on a quick filter the view of the base on screen at a place offers, the way a
