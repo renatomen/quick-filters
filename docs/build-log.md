@@ -119,6 +119,8 @@ The [first integrated scan](https://github.com/renatomen/quick-filters/actions/r
 
 **U7** [Cards, AE33–AE38](plans/2026-12-13-1826-feat-quick-filter-cards-plan.md). On `b9ded35` search offered New but no scope. Cards now keep the search across scopes, show the query without switching and support direct Add and Pin. Verified the desktop side panel and phone drawer in the sandbox. Review kept the inspector inline on tablets. Under concurrent host runs switching took 1792 ms against a 1000 ms budget. Base-only reads are now deferred and reuse the existing view choices. With a single host suite the unchanged timing check passed. Build, lint, 236 unit and 27 verdict tests, coverage and both card specifications passed. See the PR for Linux and analysis.
 
+**U8** [Descriptions, AE39–AE43](plans/2026-12-13-1848-feat-quick-filter-descriptions-plan.md). On `a49b306` the Low card ignored Can wait. Creation now keeps the description on reopen, an edit in Open appears in Inbox and clearing the text restores the summary. Deliberately dropping the draft text on Save as new failed AE43. After restoring it the copy alone had the new text. The shared-edit example now switches to Inbox before inspecting it. The reader ignores unknown description types and an unrelated save preserves them. Build, lint, test types, 242 unit tests, 27 verdict tests, coverage and the creation and phone examples passed. See the PR for Linux and analysis.
+
 ### Original plugin build
 
 Status values: todo, in progress, done (with commit), blocked.

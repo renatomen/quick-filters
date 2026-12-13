@@ -1,6 +1,7 @@
 import { bases } from '../dsl/bases';
 import { devices } from '../dsl/devices';
 import { notes } from '../dsl/notes';
+import { places } from '../dsl/places';
 import { quickFilters } from '../dsl/quick-filters';
 import { vault } from '../dsl/vault';
 
@@ -27,6 +28,7 @@ describe('Creating a quick filter from scratch', () => {
 
 	afterEach(async () => {
 		await preview.cancelIfOpen();
+		await quickFilters.dismissList();
 	});
 
 	async function draftLow(): Promise<void> {
@@ -78,6 +80,17 @@ describe('Creating a quick filter from scratch', () => {
 
 		await filters.switchOn('Low');
 		await tasks.shouldShow('Beta');
+	});
+
+	// AE40
+	it('should keep the description of Low after reopening the base', async () => {
+		await draftLow();
+		await draft.describe('Can wait');
+		await draft.create();
+		await bases.close('Tasks');
+		await bases.open('Tasks');
+		await filters.openList();
+		await filters.shouldDescribe('Low', 'Can wait');
 	});
 
 	// AE11
@@ -137,11 +150,11 @@ describe('Creating a quick filter from scratch', () => {
 	});
 });
 
-describe('Changing where Low is available', () => {
+describe('Editing a shared Low filter', () => {
 	beforeEach(async () => {
 		await createTaskNotes();
 		await bases.create('Tasks', {
-			quickFilters: [{ caption: 'Low', criteria: 'priority == "low"' }],
+			quickFilters: [{ caption: 'Low', criteria: 'priority == "low"', description: 'Can wait' }],
 			views: [
 				{ name: 'Open', filter: 'status != "done"', offers: [{ caption: 'Low', pinned: true }] },
 				{ name: 'All' },
@@ -153,6 +166,43 @@ describe('Changing where Low is available', () => {
 
 	afterEach(async () => {
 		await preview.cancelIfOpen();
+		await quickFilters.dismissList();
+	});
+
+	// AE39
+	it('should show the shared description of Low on its card', async () => {
+		await filters.openList();
+		await filters.shouldDescribe('Low', 'Can wait');
+	});
+
+	// AE41
+	it('should show the description edited in Open on the Low card in Inbox', async () => {
+		await filters.edit('Low');
+		await draft.describe('Next week');
+		await draft.saveChanges();
+		await places.tab('Tasks').switchTo('Inbox');
+		const inbox = quickFilters.inView('Tasks', 'Inbox');
+		await inbox.openList();
+		await inbox.shouldDescribe('Low', 'Next week');
+	});
+
+	// AE43
+	it('should put the draft description on Later alone when saving as new', async () => {
+		await filters.edit('Low');
+		await draft.describe('Next week');
+		await draft.saveAsNew('Later');
+		await filters.openList();
+		await filters.shouldDescribe('Later', 'Next week');
+		await filters.shouldDescribe('Low', 'Can wait');
+	});
+
+	// AE42
+	it('should summarize the query again when I clear the description of Low', async () => {
+		await filters.edit('Low');
+		await draft.describe('');
+		await draft.saveChanges();
+		await filters.openList();
+		await filters.shouldDescribe('Low', 'priority == "low"');
 	});
 
 	// AE26

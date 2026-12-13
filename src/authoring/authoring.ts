@@ -140,16 +140,16 @@ export class Authoring {
 			others: others.filter((_, index) => !invalid[index]),
 			edit: original && {
 				original, views, active: active.includes(original.caption),
-				save: async (criteria, choice) => {
+				save: async (details) => {
 					if (!current()) return stale;
-					const problem = await reviseQuickFilter(this.toChange(base), original, views, criteria, choice);
-					if (!problem) this.around.switches.reassigned(base.key, original.caption, views, choice.selected);
+					const problem = await reviseQuickFilter(this.toChange(base), original, views, details);
+					if (!problem) this.around.switches.reassigned(base.key, original.caption, views, details.availability.selected);
 					return problem;
 				},
 			},
-			create: async (name, criteria, choice) => {
+			create: async (name, details) => {
 				if (!current()) return stale;
-				const problem = await createQuickFilter(this.toChange(base), viewName, name, criteria, choice);
+				const problem = await createQuickFilter(this.toChange(base), viewName, name, details);
 				// Closed embeds can still remember a filter removed outside this plugin.
 				if (!problem) this.around.switches.forgotten(base.key, name);
 				return problem;

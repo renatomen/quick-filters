@@ -9,6 +9,8 @@ export type Criteria = string | Record<string, unknown>;
 export interface QuickFilterDefinition {
 	/** The name the quick filter is shown and switched by. */
 	caption: string;
+	/** Optional shared explanation shown on a card. */
+	description?: string;
 	/** What a note must meet. */
 	criteria: Criteria;
 }

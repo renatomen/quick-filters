@@ -84,6 +84,7 @@
 	font-size: var(--font-ui-small);
 }
 
+.quick-filters-about,
 .quick-filters-name {
 	display: grid;
 	gap: var(--size-4-1);
@@ -91,6 +92,13 @@
 	font-weight: var(--font-medium);
 }
 
+.quick-filters-description {
+	resize: vertical;
+	min-height: 3.5rem;
+	font-weight: var(--font-normal);
+}
+
+.quick-filters-description,
 .quick-filters-name input {
 	width: 100%;
 }
@@ -372,6 +380,10 @@
 .quick-filters-query-title {
 	font-weight: var(--font-semibold);
 	margin-bottom: var(--size-4-2);
+}
+
+.quick-filters-query p {
+	white-space: pre-wrap;
 }
 
 .quick-filters-query code {

@@ -55,6 +55,10 @@ export const quickFilters = {
 			await obsidian.nameNewQuickFilter(caption);
 		},
 
+		async describe(description: string): Promise<void> {
+			await obsidian.describeDraft(description);
+		},
+
 		async requirePriority(priority: string): Promise<void> {
 			await obsidian.addPriorityCondition(priority);
 		},
@@ -850,6 +854,12 @@ export const quickFilters = {
 			/** Type directly from the toolbar with search closed. */
 			async searchFromToolbar(words: string): Promise<void> {
 				await obsidian.searchFromToolbar(base, view, words);
+			},
+
+			async shouldDescribe(caption: string, text: string): Promise<void> {
+				await eventually(async () => {
+					assert.equal(await obsidian.cardSummary(caption), text, `The card for ${caption} should say "${text}"`);
+				});
 			},
 
 			async shouldOfferScopes(...scopes: string[]): Promise<void> {

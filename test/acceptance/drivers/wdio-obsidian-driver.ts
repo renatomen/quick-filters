@@ -1649,6 +1649,14 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		await typeKeys(caption);
 	}
 
+	async describeDraft(description: string): Promise<void> {
+		await this.dismissPropertySuggestions();
+		await click(`${PREVIEW} textarea.quick-filters-description`, 'The draft has no description field.');
+		await browser.keys([CONTROL_KEY, 'a']);
+		if (description) await typeKeys(description);
+		else await browser.keys('Backspace');
+	}
+
 	async addUnfinishedCondition(): Promise<void> {
 		await click('//div[contains(@class,"quick-filters-preview")]//*[normalize-space(text())="Add filter"]', 'The native editor offers no new condition.');
 	}
@@ -2198,6 +2206,14 @@ export class WdioObsidianDriver implements ObsidianDriver {
 
 	async inspectCard(caption: string): Promise<void> {
 		await this.pressOnCard(caption, 'suggestion-title');
+	}
+
+	async cardSummary(caption: string): Promise<string | null> {
+		return browser.execute((xpath) => {
+			const row = document.evaluate(xpath, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE).singleNodeValue as Element | null;
+			const summary = row?.querySelector<HTMLElement>('.quick-filters-summary');
+			return summary?.isShown() ? summary.innerText.trim() : null;
+		}, rowOfQuickFilter(caption));
 	}
 
 	async inspectedQuery(): Promise<string | null> {

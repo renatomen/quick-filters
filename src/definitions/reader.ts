@@ -10,9 +10,9 @@ import type { Criteria, OfferedQuickFilter, QuickFilterDefinition } from './mode
 export function readDefinitions(base: unknown): QuickFilterDefinition[] {
 	const definitions: QuickFilterDefinition[] = [];
 	for (const entry of listAt(base, 'quickFilters')) {
-		const { caption, criteria } = mapOf(entry);
+		const { caption, criteria, description } = mapOf(entry);
 		if (isText(caption) && isCriteria(criteria)) {
-			definitions.push({ caption, criteria });
+			definitions.push(isText(description) ? { caption, criteria, description } : { caption, criteria });
 		}
 	}
 	return definitions;

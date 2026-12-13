@@ -2,10 +2,10 @@ import { Modal, Notice, Platform, type App } from 'obsidian';
 import type { Capture, DraftResult } from '../bases/draft';
 import type { ViewHandle } from '../bases/locator';
 import type { Criteria, QuickFilterDefinition } from '../definitions/model';
-import type { Availability } from '../definitions/changes';
+import type { DraftDetails } from '../authoring/create';
 import { chooseViews } from './availability';
 
-type Create = (caption: string, criteria: Criteria, availability: Availability) => Promise<string | null>;
+type Create = (caption: string, details: DraftDetails) => Promise<string | null>;
 
 interface Draft {
 	view: ViewHandle;
@@ -15,7 +15,7 @@ interface Draft {
 		original: QuickFilterDefinition;
 		views: string[];
 		active: boolean;
-		save: (criteria: Criteria, availability: Availability) => Promise<string | null>;
+		save: (details: DraftDetails) => Promise<string | null>;
 	};
 	create: Create;
 	closed: () => void;
@@ -70,6 +70,12 @@ export class Preview extends Modal {
 
 	private actions(heading: HTMLElement, scope: HTMLElement, buttons: HTMLElement, error: HTMLElement): void {
 		const { edit, view, create, all } = this.draft;
+		const label = createEl('label', { cls: 'quick-filters-about', text: 'Description (optional)' });
+		heading.after(label);
+		const description = label.createEl('textarea', {
+			cls: 'quick-filters-description', placeholder: 'When would you use this filter?', attr: { rows: 2 },
+		});
+		description.value = edit?.original.description ?? '';
 		const startNew = () => {
 			this.setTitle('New quick filter');
 			heading.empty();
@@ -84,7 +90,7 @@ export class Preview extends Modal {
 					error.setText('Enter a name for this quick filter.');
 					return;
 				}
-				void this.submit(save, error, (criteria) => create(caption, criteria, choice));
+				void this.submit(save, error, (criteria) => create(caption, { criteria, description: description.value, availability: choice }));
 			};
 			name.focus();
 		};
@@ -95,7 +101,7 @@ export class Preview extends Modal {
 		const fork = buttons.createEl('button', { cls: 'quick-filters-fork', text: 'Save as new' });
 		const save = buttons.createEl('button', { cls: 'mod-cta quick-filters-save-shared' });
 		const choice = chooseViews(scope, all, view.viewName, { previous: edit.views, save });
-		save.onclick = () => void this.submit(save, error, (criteria) => edit.save(criteria, choice));
+		save.onclick = () => void this.submit(save, error, (criteria) => edit.save({ criteria, description: description.value, availability: choice }));
 		fork.onclick = () => {
 			if (edit.active) this.includeOriginal?.();
 			fork.remove();

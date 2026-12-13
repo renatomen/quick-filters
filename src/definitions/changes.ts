@@ -399,6 +399,7 @@ export function viewsOffering(base: unknown, caption: string): string[] {
 }
 
 interface Revision {
+	description?: string;
 	original: QuickFilterDefinition;
 	views: string[];
 	criteria: Criteria;
@@ -421,6 +422,23 @@ function sameAudience(base: unknown, { original, views }: Revision): boolean {
 	return remaining.size === 0;
 }
 
+/** Leave unknown hand-written metadata intact. An explicit empty draft clears a text description. */
+function reviseText(held: Record<string, unknown>, { description, original }: Revision): Record<string, unknown> | null {
+	if (description === undefined) return held;
+	const prior = held.description;
+	const text = description.trim();
+	if (prior !== undefined && typeof prior !== 'string') {
+		return text || original.description ? null : held;
+	}
+	const current = prior?.trim() ?? '';
+	if (current !== (original.description?.trim() ?? '')) return null;
+	if (current === text) return held;
+	const updated = { ...held };
+	if (text) updated.description = text;
+	else delete updated.description;
+	return updated;
+}
+
 /** Refuse stale edits inside the change that Bases will save. */
 export function withQuickFilterRevised(base: unknown, request: Revision, availability?: Availability): Changed | { refused: 'filter-changed' | AssignmentProblem | 'no-filter' | 'unchanged' } {
 	const file = mapOf(base);
@@ -433,8 +451,11 @@ export function withQuickFilterRevised(base: unknown, request: Revision, availab
 	if (!sameAudience(file, request)) return { refused: 'views-changed' };
 	const criteria = criteriaOf(request.criteria);
 	if (!criteria) return { refused: 'no-filter' };
-	const updated = same(criteria, criteriaOf(held.criteria)) ? file : {
-		...file, quickFilters: definitions.map((entry) => entry === held ? { ...held, criteria } : entry),
+	const described = reviseText(held, request);
+	if (!described) return { refused: 'filter-changed' };
+	const revised = same(criteria, criteriaOf(held.criteria)) ? described : { ...described, criteria };
+	const updated = revised === held ? file : {
+		...file, quickFilters: definitions.map((entry) => entry === held ? revised : entry),
 	};
 	const result = availability ? assignViews(updated, original.caption, availability) : { base: updated };
 	if ('refused' in result) return result;
@@ -448,7 +469,7 @@ function nameInUse(definitions: unknown[], views: unknown[], caption: string): b
 }
 
 /** Create a definition from a private draft, leaving native filters intact. */
-export function withQuickFilterCreated(base: unknown, request: ChoiceRequest & { criteria: Criteria }, availability?: Availability): Changed | { refused: Exclude<Refusal, 'filter-changed'> | 'views-changed' } {
+export function withQuickFilterCreated(base: unknown, request: ChoiceRequest & QuickFilterDefinition, availability?: Availability): Changed | { refused: Exclude<Refusal, 'filter-changed'> | 'views-changed' } {
 	const caption = request.caption.trim();
 	if (!caption) return { refused: 'no-caption' };
 	const criteria = criteriaOf(request.criteria);
@@ -463,7 +484,9 @@ export function withQuickFilterCreated(base: unknown, request: ChoiceRequest & {
 	if (!definitions) return { refused: 'not-a-list' };
 	if (nameInUse(definitions, found.views, caption)) return { refused: 'caption-taken' };
 
-	const updated = { ...file, quickFilters: [...definitions, { caption, criteria }] };
+	const description = request.description?.trim();
+	const definition = description ? { caption, criteria, description } : { caption, criteria };
+	const updated = { ...file, quickFilters: [...definitions, definition] };
 	return assignViews(updated, caption, availability ?? { all: viewNames(file), selected: [request.view] }, request.view);
 }
 
