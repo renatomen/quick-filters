@@ -139,7 +139,12 @@ export class ViewLocator extends Component {
 		// and the one of the editor hidden behind it would have the editor save it later.
 		const places = (): BasesController[] => {
 			const showing = placeControllers(this.app).filter((controller) => baseOf(this.app, controller)?.key === base.key);
-			const rank = (controller: BasesController): number => (tabOf(this.app, controller) ? 0 : controller.viewContainerEl.isShown() ? 1 : 2);
+			const rank = (controller: BasesController): number => {
+				if (tabOf(this.app, controller)) {
+					return 0;
+				}
+				return controller.viewContainerEl.isShown() ? 1 : 2;
+			};
 			return showing.sort((one, other) => rank(one) - rank(other));
 		};
 		return {

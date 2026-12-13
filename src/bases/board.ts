@@ -79,10 +79,10 @@ export function keepColumnsOf(controller: BasesController, narrowed: () => boole
 			move.call(this, group, place);
 		},
 	};
-	if (Object.prototype.hasOwnProperty.call(board, 'hideColumn')) {
+	if (Object.hasOwn(board, 'hideColumn')) {
 		kept.replacedHide = hide;
 	}
-	if (Object.prototype.hasOwnProperty.call(board, 'moveColumn')) {
+	if (Object.hasOwn(board, 'moveColumn')) {
 		kept.replacedMove = move;
 	}
 	board.hideColumn = kept.stepHide;

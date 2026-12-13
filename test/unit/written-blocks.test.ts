@@ -49,6 +49,13 @@ describe('what the block of a base written in a note holds', () => {
 		expect(textOfWrittenBase(quoted, 0)).toBe('views:\n  - type: table\n    name: Quoted');
 	});
 
+	it('should keep the numbered item indentation and require a matching fence at least as long', () => {
+		const numbered = ['12) ~~~~base', '    views:', '      ~~~', '    ~~~~~'].join('\n');
+
+		expect(writtenBasesAbove(numbered, 4)).toBe(1);
+		expect(textOfWrittenBase(numbered, 0)).toBe('views:\n  ~~~');
+	});
+
 	it('should be nothing for a base the note does not have, or one whose block is not closed', () => {
 		expect(textOfWrittenBase(note, 2)).toBeNull();
 		expect(textOfWrittenBase('```base\nviews: []\n', 0)).toBeNull();
