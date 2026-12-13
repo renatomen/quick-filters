@@ -111,6 +111,8 @@ The [first integrated scan](https://github.com/renatomen/quick-filters/actions/r
 
 **U4** [Availability, AE23-AE27](plans/2026-12-13-1717-feat-quick-filter-availability-plan.md). A new draft on `070ebae` offered no view choices. In isolated Obsidian the three choices now appear. Creating Low for all views pins it only here. Selecting Open and Inbox works on desktop and the phone profile. Removing Open keeps Inbox. Cancel preserves the file through the save window. Review caught a stale save count. It now follows the selection, and a single device update clears switches only where membership changed. Build, lint, 236 unit and 27 verdict tests, coverage and the creation and phone examples passed. See the PR for Linux and analysis results.
 
+**U5** [Pill actions, AE28–AE30](plans/2026-12-13-1735-feat-quick-filter-pill-actions-plan.md). On `f931eb2` neither right-click nor holding a pill offered Edit. After sharing the list menu, right-click offers Edit and Unpin, Shift+F10 lets the user unpin and a touch hold followed by dismissal leaves High off. The keyboard driver starts from ordinary toolbar navigation. Build, lint, 236 unit and 27 verdict tests, coverage and both affected host specifications passed. Physical phone gestures remain unverified. See the PR for Linux and analysis results.
+
 ### Original plugin build
 
 Status values: todo, in progress, done (with commit), blocked.

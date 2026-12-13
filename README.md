@@ -18,7 +18,7 @@ You don't need to write any YAML. In a view's toolbar, the **Quick filter action
 - **Save filter as quick filter**: build a filter with Bases' own filter editor first. This asks for a caption and moves the view's filter into a new quick filter. If the view's filter requires all of several conditions, it asks whether to save the whole filter or one of them. The new quick filter is offered and pinned in this view and switched on there, so the view shows the same notes as before.
 - **Add quick filter to this view**: offers a quick filter the base defines that this view doesn't offer yet.
 
-In the list of quick filters, each row has a button of its own (**Actions for** and the caption) with:
+Right-click a pill, press **Shift+F10** with the pill focused, or hold it on a touch screen. A normal click or tap still switches it. The same menu is available from **Actions for** in each row of the list.
 
 - **Edit** opens a private draft in Obsidian’s condition editor. Try changes and see up to six matching notes. The preview replaces the chosen filter and keeps the other active filters and the view’s own conditions. Counts use completed conditions before search and row limits. Cancel or close to discard.
 - Choose **This view**, **All views** (the views that exist now) or **Selected** in a new draft or an edit. Under **Selected**, tick each view that should offer the filter. Clear every box to keep it in the base alone. The preview always uses the view you started in.

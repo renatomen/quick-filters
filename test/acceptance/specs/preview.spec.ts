@@ -43,6 +43,21 @@ describe('Trying a quick filter without changing the view', () => {
 		await preview.cancelIfOpen();
 	});
 
+	// AE28
+	it('should offer Edit and Unpin directly from the High pill', async () => {
+		await filters.openPillActions('High', 'right-click');
+		await quickFilters.actions.shouldOffer('Edit', 'Unpin');
+		await quickFilters.actions.dismiss();
+	});
+
+	// AE29
+	it('should unpin High from its keyboard menu and keep it available', async () => {
+		await filters.openPillActions('High', 'keyboard');
+		await quickFilters.actions.shouldOffer('Unpin');
+		await quickFilters.actions.takeWithKeyboard('Unpin');
+		await tasks.shouldOffer({ caption: 'High', pinned: false }, { caption: 'Except Echo', pinned: true });
+	});
+
 	async function tryPriority(priority: string): Promise<void> {
 		await filters.previewByKeyboard('High');
 		await preview.shouldMatch('Alpha', 'Delta');

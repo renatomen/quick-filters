@@ -128,6 +128,21 @@ describe('Pinning a quick filter in a view, on a phone', () => {
 		await quickFilters.dismissList();
 	});
 
+	// AE30
+	it('should leave High off when I hold its pill and dismiss its actions', async () => {
+		await notes.create('Alpha', { priority: 'high' });
+		await bases.create('Phone', {
+			quickFilters: [{ caption: 'High', criteria: 'priority == "high"' }],
+			views: [{ name: 'Tasks', offers: [{ caption: 'High', pinned: true }] }],
+		});
+		await bases.view('Phone', 'Tasks').shouldShow('Alpha');
+		const filters = quickFilters.inView('Phone', 'Tasks');
+		await filters.openPillActions('High', 'hold');
+		await quickFilters.actions.shouldOffer('Edit', 'Unpin');
+		await quickFilters.actions.dismiss();
+		await filters.shouldShowAsOff('High');
+	});
+
 	// U21.3, at phone size: an action taken in a row closes the list, which slides away to the bottom edge.
 	it('should give a quick filter a toggle when it is pinned from its row of the list, and take the toggle away when it is unpinned', async () => {
 		await notes.create('Alpha', { tags: ['project'], priority: 'high' });

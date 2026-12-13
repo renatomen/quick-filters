@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { obsidian } from '../drivers';
-import type { ToggleDrawing } from '../drivers/obsidian-driver';
+import type { PillGesture, ToggleDrawing } from '../drivers/obsidian-driver';
 import { ordered } from './collections';
 import { eventually } from './eventually';
 import { steadily } from './steadily';
@@ -568,6 +568,10 @@ export const quickFilters = {
 
 			async preview(caption: string): Promise<void> {
 				await this.edit(caption);
+			},
+
+			async openPillActions(caption: string, gesture: PillGesture): Promise<void> {
+				await obsidian.openPillActions(base, view, caption, gesture);
 			},
 
 			async previewByKeyboard(caption: string): Promise<void> {
