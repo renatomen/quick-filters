@@ -306,6 +306,15 @@ function at(place: Place, description: string, which?: number) {
 			});
 		},
 
+		/** Even a brief change between two checks of the visible notes would leave a different drawing. */
+		async shouldNeverHaveDrawnAnythingElse(view: string, ...notes: string[]): Promise<void> {
+			const { drawn } = await obsidian.signalsOf(place);
+			const expected = { view, notes: ordered(notes) };
+			for (const drawing of drawn) {
+				assert.deepEqual(drawing, expected, `${description} briefly showed different results`);
+			}
+		},
+
 		/**
 		 * The base at the place stops drawing: after the drawings it has signalled so far, none follows
 		 * for a while. A base that is drawn again and again without end never gets there.

@@ -4,6 +4,7 @@ import { baseKeyOf, type Place } from '../state/place-key';
 import { readBaseInMemory, stopWatchingBaseInMemory, watchBaseInMemory } from './base-in-memory';
 import { changeInEveryPlace, tabOf, wholeBaseOf, type Changed, type NotChanged } from './change-in-memory';
 import type { ViewState } from './capability';
+import { preview, type DraftOptions } from './draft';
 import { canEvaluate, readCriteria, whyInvalid } from './evaluator';
 import type { BasesController, BasesEntry } from './internals';
 import { narrow, release } from './overlay';
@@ -25,6 +26,8 @@ export interface ViewHandle {
 	 * reads it anew from the file when the file changes. Null while the place shows no base.
 	 */
 	baseInMemory(): unknown;
+	/** Mounts independent native conditions. The caller disposes them when the draft closes. */
+	preview(options: DraftOptions): () => void;
 	/** Where the view shows its quick filters; null when the place cannot show them. */
 	toggleHost(): ToggleHost | null;
 	/**
@@ -212,6 +215,7 @@ export class ViewLocator extends Component {
 					return controller.viewName;
 				},
 				baseInMemory: () => readBaseInMemory(controller.query),
+				preview: (options) => preview(controller, options, () => entriesOf(controller)),
 				toggleHost: () => {
 					const host = toggleHostOf(controller);
 					// A row the host moves to is watched as the toolbar was, for a place that starts or stops hiding it.

@@ -99,6 +99,10 @@ The [first integrated scan](https://github.com/renatomen/quick-filters/actions/r
 
 **U7.5** Main `6243c4f` had only the ESLint selector and esbuild import findings. Six virtual lint cases still enforce the boundary for private imports and property access. Production bundle, stylesheet and manifest hashes matched before and after. The release validator rejected a mismatched tag and accepted the manifest version without publishing. Build, lint, 185 unit and 27 verdict tests, coverage and actionlint passed locally. Close the baseline after the merged revision passes [Linux CI](https://github.com/renatomen/quick-filters/actions/workflows/ci.yml), [SonarQube](https://github.com/renatomen/quick-filters/actions/workflows/sonar.yml) and the matching full [zero open issue check](https://sonarcloud.io/project/issues?id=renatomen_quick-filters).
 
+### Quick filter drafts (2026-12-13)
+
+**U1** [Preview, AE1–AE8](plans/2026-12-13-1554-feat-quick-filter-drafts-plan.md). Baseline `4ef86bb` passed Linux and SonarQube with zero open issues. High offered Edit, Rename, Unpin, Remove and Delete, with no Preview. A malformed group raised an uncaught parser error in the adapter test. Preview now uses independent native conditions and reports invalid groups separately. In an isolated Obsidian session, low previewed Beta while Open kept Alpha and Delta. The base stayed byte-identical across both save windows. Phone emulation required dismissing native suggestions before Cancel. Build, lint, 191 unit tests, 27 verdict tests and coverage passed. Use the PR for the Linux run and gate on the submitted revision. Edit still copies into the view. Explicit draft saving and physical phone checks remain open.
+
 ### Original plugin build
 
 Status values: todo, in progress, done (with commit), blocked.

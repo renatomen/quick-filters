@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { obsidian } from '../drivers';
 import type { ToggleDrawing } from '../drivers/obsidian-driver';
+import { ordered } from './collections';
 import { eventually } from './eventually';
 import { steadily } from './steadily';
 
@@ -49,6 +50,38 @@ async function shouldBeListedAs(expected: ToggleDrawing, inWords: string, captio
 }
 
 export const quickFilters = {
+	preview: {
+		async changePriorityTo(priority: string): Promise<void> {
+			await obsidian.changePreviewPriority(priority);
+		},
+
+		async shouldMatch(...notes: string[]): Promise<void> {
+			await eventually(async () => {
+				const shown = await obsidian.previewMatches();
+				assert.ok(shown, 'No quick filter preview is open');
+				const summary = notes.length === 1 ? '1 match' : `${notes.length} matches`;
+				assert.equal(shown.summary, summary, `The preview says "${shown.summary}" instead of "${summary}"`);
+				assert.deepEqual(ordered(shown.names), ordered(notes), `Expected ${listed(notes)} in the preview, saw ${listed(shown.names)}`);
+			});
+		},
+
+		async cancel(): Promise<void> {
+			await obsidian.cancelPreview();
+		},
+
+		async shouldBeClosed(): Promise<void> {
+			await eventually(async () => {
+				assert.equal(await obsidian.previewMatches(), null, 'The quick filter preview is still open');
+			});
+		},
+
+		async cancelIfOpen(): Promise<void> {
+			if (await obsidian.previewMatches()) {
+				await this.cancel();
+			}
+		},
+	},
+
 	async shouldHaveLoadedWithoutErrors(): Promise<void> {
 		const problems = await obsidian.pluginLoadProblems();
 		assert.deepEqual(problems, [], 'Quick filters did not load cleanly');
@@ -463,6 +496,16 @@ export const quickFilters = {
 			 */
 			async openActionsOf(caption: string): Promise<void> {
 				await obsidian.openActionsOfQuickFilter(base, view, caption);
+			},
+
+			async preview(caption: string): Promise<void> {
+				await obsidian.takeActionOnQuickFilter(base, view, caption, 'preview');
+			},
+
+			async previewByKeyboard(caption: string): Promise<void> {
+				await this.openActionsOf(caption);
+				await quickFilters.actions.shouldOffer('Preview');
+				await quickFilters.actions.takeWithKeyboard('Preview');
 			},
 
 			/**

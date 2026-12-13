@@ -19,6 +19,7 @@ You don't need to write any YAML. In a view's toolbar, the **Quick filter action
 
 In the list of quick filters, each row has a button of its own (**Actions for** and the caption) with:
 
+- **Preview** opens a separate copy in Obsidian’s condition editor. Try a change to see the count and up to six matching notes. It replaces that quick filter for the preview and keeps other active filters and the view’s own conditions. Counts reflect completed conditions before search and row limits. Cancel or close to discard. Preview never saves or changes the live view.
 - **Edit**: copies the quick filter's criteria into the view's filter so you can change them in Bases' filter editor. The view says "Editing" and the caption, with **Save over** to replace the quick filter with what the filter now holds (after you confirm), and **Discard copy** to take the copy out again.
 - **Rename**: switches stay on under the new name on this device.
 - **Pin** or **Unpin**: moves the quick filter between the toggles and the list.

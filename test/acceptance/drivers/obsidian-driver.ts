@@ -89,7 +89,7 @@ export interface ToggleLook {
 }
 
 /** Something a user can do about one quick filter, from the actions in its row of the list of quick filters. */
-export type QuickFilterAction = 'edit' | 'rename' | 'delete' | 'remove' | 'pin' | 'unpin';
+export type QuickFilterAction = 'preview' | 'edit' | 'rename' | 'delete' | 'remove' | 'pin' | 'unpin';
 
 /** How a view lays out its notes. */
 export type Layout = 'table' | 'cards';
@@ -523,6 +523,10 @@ export interface ObsidianDriver {
 	 * in the row of the quick filter. Returns once the menu of the actions has come to rest.
 	 */
 	openActionsOfQuickFilter(base: string, view: string, caption: string): Promise<void>;
+
+	changePreviewPriority(priority: string): Promise<void>;
+	previewMatches(): Promise<{ summary: string; names: string[] } | null>;
+	cancelPreview(): Promise<void>;
 
 	/**
 	 * Opens the actions of a quick filter in the list of quick filters that is open, with the

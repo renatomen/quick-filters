@@ -32,7 +32,7 @@ export default class QuickFiltersPlugin extends Plugin {
 		write: (document) => this.app.saveLocalStorage(SWITCHES_KEY, document),
 	});
 	private readonly locator = new ViewLocator(this.app, (view) => this.showToggles(view));
-	/** What a user can do, from a view, that changes the file of its base. */
+	/** Quick filter previews and changes opened from a view. */
 	private readonly authoring = new Authoring({
 		app: this.app,
 		switches: this.switches,
@@ -60,6 +60,7 @@ export default class QuickFiltersPlugin extends Plugin {
 		);
 		// A list left open would outlive the views it was opened from.
 		this.register(closeList);
+		this.register(() => this.authoring.closePreview());
 	}
 
 	/**

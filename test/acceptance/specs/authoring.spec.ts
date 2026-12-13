@@ -578,6 +578,7 @@ describe('Changing a quick filter by editing a copy of it in the filter of a vie
 		await quickFilters.inView('One at a time', 'Everything').openActionsOf('Client');
 
 		await quickFilters.actions.shouldWithhold('Edit', /"Project" is already being edited in this view/);
+		await quickFilters.actions.shouldWithhold('Preview', /"Project" is already being edited in this view/);
 		await quickFilters.actions.dismiss();
 		await bases.view('One at a time', 'Everything').shouldHaveAsItsOwnFilter({ and: ['file.hasTag("project")'] });
 	});
