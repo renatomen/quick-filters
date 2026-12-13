@@ -1812,7 +1812,21 @@ export class WdioObsidianDriver implements ObsidianDriver {
 
 	/** Chooses an action from the actions of a quick filter, which are open, and waits for the list of quick filters to go, as it goes when an action is taken. */
 	private async takeActionOfQuickFilter(caption: string, action: QuickFilterAction, where: string): Promise<void> {
-		await click(menuItem(QUICK_FILTER_ACTIONS[action]), `The actions of ${where} do not offer to ${action} it.`);
+		const item = menuItem(QUICK_FILTER_ACTIONS[action]);
+		const problem = `The actions of ${where} do not offer to ${action} it.`;
+		if (await this.runsAsOnAPhone()) {
+			// The sheet and its entries can settle separately. Target the actual entry with a finger.
+			await browser.waitUntil(() => atRest(item), { timeout: CONTROL_TIMEOUT_MS, timeoutMsg: problem });
+			await click(item, problem, tap);
+		} else {
+			await click(item, problem);
+		}
+		if (action === 'edit') {
+			await browser.waitUntil(() => atRest(PREVIEW), {
+				timeout: CONTROL_TIMEOUT_MS,
+				timeoutMsg: `Edit did not open a draft for ${where}.`,
+			});
+		}
 		// An action taken closes the list first. At the size of a phone Obsidian slides the list away, and while it goes
 		// it is still there: a next step would take it for a list that is open, and look in it for rows that are going.
 		await browser.waitUntil(async () => !(await this.quickFilterListOpen()), {
@@ -3088,11 +3102,11 @@ async function quickFilterPickedOutByKeyboard(caption: string): Promise<void> {
 }
 
 /** Clicks the control a selector names once it can be clicked, or fails with the given problem. */
-async function click(selector: string, problem: string): Promise<void> {
+async function click(selector: string, problem: string, press?: (control: WebdriverIO.Element) => Promise<unknown>): Promise<void> {
 	await clickOnceClickable(async () => {
 		const control = await browser.$(selector).getElement();
 		return control.elementId ? control : null;
-	}, problem);
+	}, problem, press);
 }
 
 /**
