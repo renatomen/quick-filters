@@ -1117,8 +1117,8 @@ export class WdioObsidianDriver implements ObsidianDriver {
 				for (const entry of controller.results.values()) {
 					try {
 						filter.test(entry);
-					} catch (failure) {
-						return { verdict: 'failing', problem: failure instanceof Error ? failure.message : String(failure) };
+					} catch (error) {
+						return { verdict: 'failing', problem: error instanceof Error ? error.message : String(error) };
 					}
 				}
 				return { verdict: 'sound' };
