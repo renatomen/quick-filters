@@ -2,14 +2,15 @@ import { Notice, type App } from 'obsidian';
 import type { ViewState } from '../bases/capability';
 import type { BaseInMemory, ShownBase, ViewHandle } from '../bases/locator';
 import type { OfferedQuickFilter } from '../definitions/model';
+import { viewsOffering } from '../definitions/changes';
 import { readOffered } from '../definitions/reader';
 import { Preview } from '../ui/preview';
 import type { SwitchStore } from '../state/switch-store';
 import type { Editing } from '../ui/editing';
 import type { ViewAction } from '../ui/menu';
 import type { BaseToChange } from './change';
-import { createQuickFilter } from './create';
-import { discardCopy, EDIT, editByCopy } from './edit';
+import { createQuickFilter, reviseQuickFilter } from './create';
+import { COPY_TO_VIEW, discardCopy, editByCopy } from './edit';
 import { Edits } from './edits';
 import { ADD_TO_VIEW, addQuickFilterToView, DELETE, deleteQuickFilter, PIN, pinQuickFilter, REMOVE_FROM_VIEW, removeQuickFilterFromView, RENAME, renameQuickFilter, UNPIN, whyNothingToAdd } from './manage';
 import { NOT_WHILE_UNAVAILABLE, SAVE_FILTER, saveFilterAsQuickFilter, whyNothingToSave } from './save-as-quick-filter';
@@ -93,16 +94,16 @@ export class Authoring {
 	actionsOfQuickFilter(offering: Offering, { caption, pinned }: OfferedQuickFilter): ViewAction[] {
 		return [
 			{
-				title: 'Preview',
-				icon: 'eye',
+				title: 'Edit',
+				icon: 'pencil',
 				withheld: () => Promise.resolve(this.whyNotEdit(offering)),
 				take: () => this.openDraft(offering, caption),
 			},
 			{
-				title: EDIT,
-				icon: 'pencil',
+				title: COPY_TO_VIEW,
+				icon: 'copy-plus',
 				withheld: () => Promise.resolve(this.whyNotEdit(offering)),
-				take: () => void this.edit(offering, caption),
+				take: () => void this.copyToViewFilter(offering, caption),
 			},
 			{ title: RENAME, icon: 'text-cursor-input', take: () => void this.rename(offering, caption) },
 			// One of the two, as fits: a pinned quick filter can be unpinned, and one that is not can be pinned.
@@ -117,7 +118,8 @@ export class Authoring {
 	private openDraft(offering: Offering, caption?: string): void {
 		const { view, viewName, base } = offering;
 		const place = view.place;
-		const offered = readOffered(view.baseInMemory(), viewName);
+		const source = view.baseInMemory();
+		const offered = readOffered(source, viewName);
 		const chosen = offered.find((item) => item.caption === caption);
 		const current = () => view.base?.key === base.key && view.viewName === viewName && !this.whyNotEdit(offering);
 		if (!place || (caption !== undefined && !chosen) || !current()) {
@@ -128,18 +130,25 @@ export class Authoring {
 		const active = this.around.switches.switchedOn(place, viewName);
 		const others = offered.filter((item) => item.caption !== caption && active.includes(item.caption)).map((item) => item.criteria);
 		const invalid = others.length ? view.whyInvalid(others) : [];
+		const original = chosen && structuredClone(chosen);
+		const views = original ? viewsOffering(source, original.caption) : [];
+		const stale = 'The view changed. Reopen the draft.';
 		this.closePreview();
 		this.preview = new Preview(this.around.app, {
 			view,
 			others: others.filter((_, index) => !invalid[index]),
-			mode: chosen ? { chosen } : {
-				create: async (name, criteria) => {
-					if (!current()) return 'The view changed. Reopen the draft.';
-					const problem = await createQuickFilter(this.toChange(base), viewName, name, criteria);
-					// Closed embeds can still remember a filter removed outside this plugin.
-					if (!problem) this.around.switches.forgotten(base.key, name);
-					return problem;
-				},
+			edit: original && {
+				original, views, active: active.includes(original.caption),
+				save: (criteria) => current()
+					? reviseQuickFilter(this.toChange(base), original, views, criteria)
+					: Promise.resolve(stale),
+			},
+			create: async (name, criteria) => {
+				if (!current()) return stale;
+				const problem = await createQuickFilter(this.toChange(base), viewName, name, criteria);
+				// Closed embeds can still remember a filter removed outside this plugin.
+				if (!problem) this.around.switches.forgotten(base.key, name);
+				return problem;
 			},
 			closed: () => { this.preview = null; },
 		});
@@ -204,7 +213,7 @@ export class Authoring {
 	 * view, in the base, and the edit is remembered here, in memory, until it ends. It is remembered
 	 * in the turn the base answers, before the views of the base are handed out with the copy.
 	 */
-	private async edit(offering: Offering, caption: string): Promise<void> {
+	private async copyToViewFilter(offering: Offering, caption: string): Promise<void> {
 		const { base, viewName } = offering;
 		// Asked again: the menu may have been open for a while.
 		if (this.whyNotEdit(offering) !== null) {

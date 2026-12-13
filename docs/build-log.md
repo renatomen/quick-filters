@@ -107,6 +107,8 @@ The [first integrated scan](https://github.com/renatomen/quick-filters/actions/r
 
 **U2** [Create a quick filter, AE9–AE16](plans/2026-12-13-1637-feat-create-quick-filter-plan.md). On `5a75627` the view offered only Save filter as quick filter and Add quick filter to this view. A view with no filter refused the old conversion. New quick filter now creates a private draft from scratch and pins the saved result here, off. In isolated Obsidian the desktop and phone creation examples passed. Reopening and switching Low on showed Beta alone. Cancel and refusal of an incomplete draft preserved the file. A duplicate name could be corrected without losing conditions. Build, lint, 203 unit tests, 27 verdict tests and coverage passed. Check the PR for Linux and analysis results. Shared Edit still uses the copy path.
 
+**U3** [Shared Edit, AE17–AE22](plans/2026-12-13-1657-feat-edit-quick-filter-plan.md). Opening Edit on `9c888b6` changed the file. The new Edit passed the byte check in isolated Obsidian. Save updated the active results and persisted after reopening. Save as new kept both definitions. With High on, a low copy initially previewed one match instead of zero. It now includes High again. An untouched rule keeps its spelling even when the native editor normalizes it. Copy to view filter retains the intentional conversion and its scenarios. Build, lint, 218 unit and 27 verdict tests, coverage and desktop and phone draft examples passed. Check the PR for Linux and analysis results.
+
 ### Original plugin build
 
 Status values: todo, in progress, done (with commit), blocked.

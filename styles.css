@@ -23,6 +23,22 @@
 	margin-block: var(--size-4-4);
 }
 
+.quick-filters-audience {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--size-4-1);
+	padding: 0;
+	margin-block: var(--size-4-2);
+	list-style: none;
+}
+
+.quick-filters-audience li {
+	background: var(--background-secondary);
+	border-radius: var(--radius-m);
+	padding: var(--size-2-1) var(--size-4-2);
+	font-size: var(--font-ui-small);
+}
+
 .quick-filters-name {
 	display: grid;
 	gap: var(--size-4-1);

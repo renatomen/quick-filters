@@ -449,7 +449,7 @@ describe('Changing a quick filter by editing a copy of it in the filter of a vie
 
 		await quickFilters.inView('Row actions', 'Everything').openActionsOf('Project');
 
-		await quickFilters.actions.shouldOffer('Edit');
+		await quickFilters.actions.shouldOffer('Edit', 'Copy to view filter');
 		// Pressing the button of the actions is not choosing the quick filter, and neither is going back without an action.
 		await quickFilters.actions.dismiss();
 		await quickFilters.inView('Row actions', 'Everything').shouldFindInList('Project');
@@ -472,7 +472,7 @@ describe('Changing a quick filter by editing a copy of it in the filter of a vie
 		await bases.view('Edited', 'Everything').shouldShow('Alpha', 'Beta', 'Delta');
 
 		// Editing puts a copy of what "Project" asks for into the filter of the view, where Bases' own editor can change it.
-		await quickFilters.inView('Edited', 'Everything').edit('Project');
+		await quickFilters.inView('Edited', 'Everything').copyToViewFilter('Project');
 		await bases.view('Edited', 'Everything').shouldHaveAsItsOwnFilter({ and: ['file.hasTag("project")'] });
 		await bases.view('Edited', 'Everything').shouldShow('Alpha');
 		await bases.view('Edited', 'Everything').changeTagAskedForThroughBases('project', 'client');
@@ -498,7 +498,7 @@ describe('Changing a quick filter by editing a copy of it in the filter of a vie
 			quickFilters: [{ caption: 'Project', criteria: 'file.hasTag("project")' }],
 			views: [{ name: 'Everything', offers: [{ caption: 'Project', pinned: true }] }],
 		});
-		await quickFilters.inView('Hurried', 'Everything').edit('Project');
+		await quickFilters.inView('Hurried', 'Everything').copyToViewFilter('Project');
 		await bases.view('Hurried', 'Everything').shouldShow('Alpha');
 
 		// Bases writes a change made in its editor to the file a moment later: a user is faster than that.
@@ -525,7 +525,7 @@ describe('Changing a quick filter by editing a copy of it in the filter of a vie
 		});
 		await quickFilters.inView('Being edited', 'Everything').shouldNotSayItIsEditing();
 
-		await quickFilters.inView('Being edited', 'Everything').edit('Project');
+		await quickFilters.inView('Being edited', 'Everything').copyToViewFilter('Project');
 
 		await quickFilters.inView('Being edited', 'Everything').shouldSayItIsEditing('Project');
 		// The copy is in the filter of this view and of no other: another view says nothing, and this one says it again when it is back.
@@ -542,7 +542,7 @@ describe('Changing a quick filter by editing a copy of it in the filter of a vie
 			quickFilters: [{ caption: 'Project', criteria: 'file.hasTag("project")' }],
 			views: [{ name: 'Everything', offers: [{ caption: 'Project', pinned: true }] }],
 		});
-		await quickFilters.inView('Named before', 'Everything').edit('Project');
+		await quickFilters.inView('Named before', 'Everything').copyToViewFilter('Project');
 		await quickFilters.inView('Named before', 'Everything').shouldSayItIsEditing('Project');
 
 		await bases.base('Named before').renameTo('Named after');
@@ -572,13 +572,13 @@ describe('Changing a quick filter by editing a copy of it in the filter of a vie
 				},
 			],
 		});
-		await quickFilters.inView('One at a time', 'Everything').edit('Project');
+		await quickFilters.inView('One at a time', 'Everything').copyToViewFilter('Project');
 		await quickFilters.inView('One at a time', 'Everything').shouldSayItIsEditing('Project');
 
 		await quickFilters.inView('One at a time', 'Everything').openActionsOf('Client');
 
 		await quickFilters.actions.shouldWithhold('Edit', /"Project" is already being edited in this view/);
-		await quickFilters.actions.shouldWithhold('Preview', /"Project" is already being edited in this view/);
+		await quickFilters.actions.shouldWithhold('Copy to view filter', /"Project" is already being edited in this view/);
 		await quickFilters.actions.dismiss();
 		await bases.view('One at a time', 'Everything').shouldHaveAsItsOwnFilter({ and: ['file.hasTag("project")'] });
 	});
@@ -594,7 +594,7 @@ describe('Changing a quick filter by editing a copy of it in the filter of a vie
 			views: [{ name: 'Mine', filter: workOrHome, offers: [{ caption: 'Project', pinned: true }] }],
 		});
 		await bases.view('Discarded', 'Mine').shouldShow('Alpha', 'Beta', 'Gamma');
-		await quickFilters.inView('Discarded', 'Mine').edit('Project');
+		await quickFilters.inView('Discarded', 'Mine').copyToViewFilter('Project');
 		await bases.view('Discarded', 'Mine').shouldHaveAsItsOwnFilter({ and: [workOrHome, 'file.hasTag("project")'] });
 		await bases.view('Discarded', 'Mine').shouldShow('Alpha');
 		await bases.view('Discarded', 'Mine').changeTagAskedForThroughBases('project', 'client');
@@ -619,7 +619,7 @@ describe('Changing a quick filter by editing a copy of it in the filter of a vie
 			views: [{ name: 'Everything', offers: [{ caption: 'Project', pinned: true }] }],
 		};
 		await bases.create('Copy gone', withoutACopy);
-		await quickFilters.inView('Copy gone', 'Everything').edit('Project');
+		await quickFilters.inView('Copy gone', 'Everything').copyToViewFilter('Project');
 		await bases.view('Copy gone', 'Everything').shouldShow('Alpha');
 		// The file of the base is written from elsewhere, as by another device, without the copy.
 		await bases.base('Copy gone').writeFile(withoutACopy);
@@ -642,7 +642,7 @@ describe('Changing a quick filter by editing a copy of it in the filter of a vie
 		await bases.createHolding('Abandoned', { quickFilters: [project], views: [everything] });
 		await bases.open('Abandoned');
 		const synced = await devices.whatQuickFiltersSyncRememberedAsItIs();
-		await quickFilters.inView('Abandoned', 'Everything').edit('Project');
+		await quickFilters.inView('Abandoned', 'Everything').copyToViewFilter('Project');
 		await bases.view('Abandoned', 'Everything').changeTagAskedForThroughBases('project', 'client');
 		await bases.view('Abandoned', 'Everything').shouldShow('Beta', 'Gamma');
 		await quickFilters.inView('Abandoned', 'Everything').shouldSayItIsEditing('Project');
@@ -670,7 +670,7 @@ describe('Changing a quick filter by editing a copy of it in the filter of a vie
 			quickFilters: [{ caption: 'Project', criteria: 'file.hasTag("project")' }],
 			views: [{ name: 'Everything', offers: [{ caption: 'Project', pinned: true }] }],
 		});
-		await quickFilters.inView('Declined', 'Everything').edit('Project');
+		await quickFilters.inView('Declined', 'Everything').copyToViewFilter('Project');
 		await bases.view('Declined', 'Everything').changeTagAskedForThroughBases('project', 'client');
 		await bases.view('Declined', 'Everything').shouldShow('Beta');
 		const asItWas = await bases.base('Declined').rememberedAsItIs();
@@ -705,6 +705,7 @@ describe('Changing a quick filter by editing a copy of it in the filter of a vie
 
 		// A copy put into the filter of a view that cannot be narrowed could not be seen to do anything, nor saved from there.
 		await quickFilters.actions.shouldWithhold('Edit', /unavailable in this view/i);
+		await quickFilters.actions.shouldWithhold('Copy to view filter', /unavailable in this view/i);
 		await quickFilters.actions.dismiss();
 		await base.shouldBeExactlyAsItWas();
 	});
@@ -728,7 +729,7 @@ describe('Changing a quick filter by editing a copy of it in the filter of a vie
 				},
 			],
 		});
-		await quickFilters.inView('Unavailable since', 'Everything').edit('Project');
+		await quickFilters.inView('Unavailable since', 'Everything').copyToViewFilter('Project');
 		await bases.view('Unavailable since', 'Everything').shouldShow('Alpha', 'Beta');
 		await places.tab('Unavailable since').keepEveryNoteWhateverNarrowsIt();
 		await quickFilters.inView('Unavailable since', 'Everything').switchOn('High');
@@ -769,8 +770,8 @@ describe('Changing a quick filter by editing a copy of it in the filter of a vie
 		await quickFilters.inView('By keyboard', 'Everything').shouldSayInListWhichKeyOpensActions();
 
 		await quickFilters.inView('By keyboard', 'Everything').openActionsWithKeyboardOf('Client');
-		await quickFilters.actions.shouldOffer('Edit');
-		await quickFilters.actions.takeWithKeyboard('Edit');
+		await quickFilters.actions.shouldOffer('Edit', 'Copy to view filter');
+		await quickFilters.actions.takeWithKeyboard('Copy to view filter');
 
 		await quickFilters.shouldShowNoList();
 		await quickFilters.inView('By keyboard', 'Everything').shouldSayItIsEditing('Client');
@@ -785,7 +786,7 @@ describe('Changing a quick filter by editing a copy of it in the filter of a vie
 			quickFilters: [{ caption: 'Project', criteria: 'file.hasTag("project")' }],
 			views: [{ name: 'Everything', offers: [{ caption: 'Project', pinned: true }] }],
 		});
-		await quickFilters.inView('Saved by keyboard', 'Everything').edit('Project');
+		await quickFilters.inView('Saved by keyboard', 'Everything').copyToViewFilter('Project');
 		await quickFilters.inView('Saved by keyboard', 'Everything').shouldSayItIsEditing('Project');
 
 		await quickFilters.inView('Saved by keyboard', 'Everything').saveCopyOverWithKeyboard();
@@ -972,7 +973,7 @@ describe('Renaming a quick filter, deleting it, and choosing which views offer i
 			quickFilters: [{ caption: 'Project', criteria: 'file.hasTag("project")' }],
 			views: [{ name: 'Everything', offers: [{ caption: 'Project', pinned: true }] }],
 		});
-		await quickFilters.inView('Renamed while edited', 'Everything').edit('Project');
+		await quickFilters.inView('Renamed while edited', 'Everything').copyToViewFilter('Project');
 		await quickFilters.inView('Renamed while edited', 'Everything').shouldSayItIsEditing('Project');
 
 		await quickFilters.inView('Renamed while edited', 'Everything').rename('Project', 'Projects');
@@ -1061,7 +1062,7 @@ describe('Renaming a quick filter, deleting it, and choosing which views offer i
 			quickFilters: [{ caption: 'Project', criteria: 'file.hasTag("project")' }],
 			views: [{ name: 'Everything', offers: [{ caption: 'Project', pinned: true }] }],
 		});
-		await quickFilters.inView('Deleted while edited', 'Everything').edit('Project');
+		await quickFilters.inView('Deleted while edited', 'Everything').copyToViewFilter('Project');
 		await quickFilters.inView('Deleted while edited', 'Everything').shouldSayItIsEditing('Project');
 
 		await quickFilters.inView('Deleted while edited', 'Everything').delete('Project');
@@ -1279,6 +1280,7 @@ describe('Renaming a quick filter, deleting it, and choosing which views offer i
 
 		await quickFilters.actions.shouldOffer('Rename', 'Unpin', 'Remove from this view', 'Delete');
 		await quickFilters.actions.shouldWithhold('Edit', /unavailable in this view/i);
+		await quickFilters.actions.shouldWithhold('Copy to view filter', /unavailable in this view/i);
 		await quickFilters.actions.dismiss();
 		await quickFilters.dismissList();
 		await quickFilters.inView('Managed while unavailable', 'Everything').openActions();

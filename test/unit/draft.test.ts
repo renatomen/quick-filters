@@ -44,6 +44,15 @@ function fixture() {
 }
 
 describe('Independent conditions in Bases', () => {
+	it('should preserve the original spelling when the editor normalizes an untouched expression', () => {
+		const { controller, options, display, capture } = fixture();
+		options.criteria = 'priority=="high"';
+		display.mockImplementation(() => { options.criteria = { and: ['priority == "high"'] }; });
+		const close = preview(controller, options, () => []);
+		expect(capture()).toEqual({ criteria: 'priority=="high"' });
+		close();
+	});
+
 	it('should start blank and read the latest native conditions on Create', () => {
 		const { controller, options, capture, rows } = fixture();
 		options.criteria = null;

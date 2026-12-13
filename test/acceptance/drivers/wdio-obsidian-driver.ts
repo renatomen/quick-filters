@@ -1662,6 +1662,20 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		await click(`${PREVIEW} .modal-button-container .mod-cta`, 'The draft cannot be created.');
 	}
 
+	async saveSharedDraft(): Promise<void> {
+		await this.dismissPropertySuggestions();
+		await click(`${PREVIEW} .quick-filters-save-shared`, 'The edit offers no shared save.');
+	}
+
+	async forkDraft(): Promise<void> {
+		await this.dismissPropertySuggestions();
+		await click(`${PREVIEW} .quick-filters-fork`, 'The edit offers no way to save as new.');
+	}
+
+	async draftViews(): Promise<string[]> {
+		return browser.execute((selector) => Array.from(document.querySelectorAll(selector), (element) => element.textContent), `${PREVIEW} .quick-filters-audience li`);
+	}
+
 	async draftProblem(): Promise<string | null> {
 		return browser.execute((selector) => document.querySelector(selector)?.textContent.trim() ?? null, `${PREVIEW} [role="alert"]`);
 	}
@@ -1694,7 +1708,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 
 	async cancelPreview(): Promise<void> {
 		await this.dismissPropertySuggestions();
-		await click(`${PREVIEW} .modal-button-container button:not(.mod-cta)`, 'Cannot cancel the preview.');
+		await click(`${PREVIEW} .quick-filters-cancel`, 'Cannot cancel the preview.');
 		await browser.waitUntil(async () => (await this.previewMatches()) === null, {
 			timeout: CONTROL_TIMEOUT_MS,
 			timeoutMsg: 'The preview remained open after Cancel.',
@@ -2939,7 +2953,7 @@ const PREVIEW = '.modal.quick-filters-preview';
 
 /** What each action on one quick filter is called in the menu of the actions of its row. */
 const QUICK_FILTER_ACTIONS: Record<QuickFilterAction, string> = {
-	preview: 'Preview',
+	copyToView: 'Copy to view filter',
 	edit: 'Edit',
 	rename: 'Rename',
 	delete: 'Delete',

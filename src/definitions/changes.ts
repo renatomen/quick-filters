@@ -1,4 +1,4 @@
-import type { Criteria } from './model';
+import type { Criteria, QuickFilterDefinition } from './model';
 
 /**
  * What each authoring action makes of a base: pure functions of the base as plain data, which
@@ -333,6 +333,57 @@ export interface ChoiceRequest {
 	view: string;
 	/** The caption of the quick filter, whatever its capitals. */
 	caption: string;
+}
+
+/** The audience shown before saving. References use the exact caption, just as readOffered does. */
+export function viewsOffering(base: unknown, caption: string): string[] {
+	const names: string[] = [];
+	for (const entry of listOf(mapOf(base)?.views) ?? []) {
+		const view = mapOf(entry);
+		if (typeof view?.name !== 'string') continue;
+		const choices = listOf(view.quickFilters) ?? [];
+		if (choices.some((choice) => mapOf(choice)?.caption === caption)) names.push(view.name);
+	}
+	return names;
+}
+
+interface Revision {
+	original: QuickFilterDefinition;
+	views: string[];
+	criteria: Criteria;
+}
+
+function sameAudience(base: unknown, { original, views }: Revision): boolean {
+	const affected = new Set(views);
+	if (!affected.size || affected.size !== views.length) return false;
+	const remaining = new Set(affected);
+	const entries = listOf(mapOf(base)?.views) ?? [];
+	for (const entry of entries) {
+		const view = mapOf(entry);
+		const choices = listOf(view?.quickFilters) ?? [];
+		const count = choices.filter((choice) => mapOf(choice)?.caption === original.caption).length;
+		const name = view?.name;
+		if (typeof name === 'string' && affected.has(name)) {
+			if (count !== 1 || !remaining.delete(name)) return false;
+		} else if (count) return false;
+	}
+	return remaining.size === 0;
+}
+
+/** Refuse stale edits inside the change that Bases will save. Only the definition's criteria change. */
+export function withQuickFilterRevised(base: unknown, request: Revision): Changed | { refused: 'filter-changed' | 'views-changed' | 'no-filter' | 'unchanged' } {
+	const file = mapOf(base);
+	const definitions = listOf(file?.quickFilters) ?? [];
+	const { original } = request;
+	const [held, ...others] = definitions.map(mapOf).filter((item) => sameCaption(item?.caption, original.caption));
+	if (!file || !held || others.length || held.caption !== original.caption || !same(held.criteria, original.criteria)) {
+		return { refused: 'filter-changed' };
+	}
+	if (!sameAudience(file, request)) return { refused: 'views-changed' };
+	const criteria = criteriaOf(request.criteria);
+	if (!criteria) return { refused: 'no-filter' };
+	if (same(criteria, criteriaOf(held.criteria))) return { refused: 'unchanged' };
+	return { base: { ...file, quickFilters: definitions.map((entry) => entry === held ? { ...held, criteria } : entry) } };
 }
 
 /** A new definition must not bring a dangling reference in another view to life. */

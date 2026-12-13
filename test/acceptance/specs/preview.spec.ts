@@ -1,4 +1,5 @@
 import { bases } from '../dsl/bases';
+import { devices } from '../dsl/devices';
 import { notes } from '../dsl/notes';
 import { places } from '../dsl/places';
 import { quickFilters } from '../dsl/quick-filters';
@@ -7,10 +8,12 @@ import { vault } from '../dsl/vault';
 describe('Trying a quick filter without changing the view', () => {
 	const tasks = bases.view('Tasks', 'Open');
 	const filters = quickFilters.inView('Tasks', 'Open');
-	const preview = quickFilters.preview;
+	const { draft, preview } = quickFilters;
+	const exceptEcho = { caption: 'Except Echo', criteria: 'file.basename != "Echo"' };
 
 	beforeEach(async () => {
 		await vault.empty();
+		await devices.rememberNoSwitches();
 		await notes.create('Alpha', { status: 'open', priority: 'high' });
 		await notes.create('Beta', { status: 'open', priority: 'low' });
 		await notes.create('Gamma', { status: 'done', priority: 'low' });
@@ -18,13 +21,16 @@ describe('Trying a quick filter without changing the view', () => {
 		await bases.create('Tasks', {
 			quickFilters: [
 				{ caption: 'High', criteria: 'priority == "high"' },
-				{ caption: 'Except Echo', criteria: 'file.basename != "Echo"' },
+				{ ...exceptEcho },
 			],
-			views: [{
-				name: 'Open',
-				filter: 'status != "done"',
-				offers: [{ caption: 'High', pinned: true }, { caption: 'Except Echo', pinned: true }],
-			}],
+			views: [
+				{
+					name: 'Open',
+					filter: 'status != "done"',
+					offers: [{ caption: 'High', pinned: true }, { caption: 'Except Echo', pinned: true }],
+				},
+				{ name: 'All', offers: [{ caption: 'High', pinned: false }] },
+			],
 		});
 		await tasks.shouldShow('Alpha', 'Beta', 'Delta');
 		await tasks.sortByNoteName();
@@ -110,5 +116,55 @@ describe('Trying a quick filter without changing the view', () => {
 	it('should report zero matches for a priority no task has', async () => {
 		await tryPriority('medium');
 		await preview.shouldMatch();
+	});
+
+	// AE17
+	it('should leave the base untouched when Edit opens', async () => {
+		const original = await bases.base('Tasks').rememberedAsItIs();
+		await filters.edit('High');
+		await original.shouldBeExactlyAsItWas();
+		await preview.shouldMatch('Alpha', 'Delta');
+	});
+
+	// AE18
+	it('should apply the new criteria immediately when saving a switched-on quick filter', async () => {
+		await tryPriority('low');
+		await draft.saveChanges();
+		await tasks.shouldGoOnShowing('Beta');
+		await filters.shouldShowAsOn('High');
+	});
+
+	// AE19
+	it('should retain the changed definition when reopening the base', async () => {
+		await tryPriority('low');
+		await draft.saveChanges();
+		await bases.close('Tasks');
+		await bases.open('Tasks');
+		await bases.base('Tasks').shouldDefineQuickFilters({ caption: 'High', criteria: 'priority == "low"' }, exceptEcho);
+	});
+
+	// AE20
+	it('should show every affected view before saving a shared filter, even where it is unpinned', async () => {
+		await filters.edit('High');
+		await draft.shouldAffect('Open', 'All');
+	});
+
+	// AE22
+	it('should include High again in the preview when changing from a replacement to a new filter', async () => {
+		await tryPriority('low');
+		await preview.shouldMatch('Beta');
+		await draft.startCopy();
+		await preview.shouldMatch();
+	});
+
+	// AE21
+	it('should keep the original definition when saving changed criteria as a new quick filter', async () => {
+		await tryPriority('low');
+		await draft.saveAsNew('Low');
+		await bases.base('Tasks').shouldDefineQuickFilters(
+			{ caption: 'High', criteria: 'priority == "high"' },
+			exceptEcho,
+			{ caption: 'Low', criteria: 'priority == "low"' },
+		);
 	});
 });
