@@ -1,0 +1,98 @@
+import { Platform, renderResults, setIcon, type FuzzyMatch } from 'obsidian';
+import type { QuickFilterDefinition } from '../definitions/model';
+import { filterOnOneLine } from '../definitions/reader';
+
+interface Actions {
+	inspect(): void;
+	add(): void;
+	switch(): void;
+	pin(): void;
+	menu(button: HTMLElement): void;
+}
+
+/** A missing pin state means the filter is in the base only. */
+export function drawCard(row: HTMLElement, { item, match }: FuzzyMatch<QuickFilterDefinition>, pinned: boolean | undefined, actions: Actions): void {
+	const local = pinned !== undefined;
+	row.addClass('mod-complex', 'quick-filters-row', 'quick-filters-card');
+	const body = row.createDiv('suggestion-content');
+	const title = body.createDiv('suggestion-title');
+	renderResults(title, item.caption, match);
+	body.createDiv({ cls: 'quick-filters-summary', text: filterOnOneLine(item.criteria) });
+	const origin = body.createDiv('quick-filters-origin');
+	setIcon(origin, local ? 'layout-list' : 'database');
+	origin.appendText(local ? 'This view' : 'Base');
+	const beside = row.createDiv('suggestion-aux');
+	row.onclick = (event) => {
+		event.stopPropagation();
+		actions.inspect();
+	};
+	if (!local) {
+		const add = beside.createEl('button', { cls: 'quick-filters-add', text: 'Add', attr: { 'aria-label': `Add ${item.caption} to this view` } });
+		add.onclick = (event) => {
+			event.stopPropagation();
+			actions.add();
+		};
+		return;
+	}
+	const state = beside.createEl('button', { cls: 'quick-filters-row-state', attr: { 'aria-label': `Switch ${item.caption}` } });
+	state.onclick = (event) => {
+		event.stopPropagation();
+		actions.switch();
+	};
+	const pin = beside.createEl('button', {
+		cls: 'clickable-icon quick-filters-pin',
+		attr: { 'aria-label': `${pinned ? 'Unpin' : 'Pin'} ${item.caption}`, 'aria-pressed': String(pinned) },
+	});
+	setIcon(pin, 'pin');
+	pin.onclick = (event) => {
+		event.stopPropagation();
+		actions.pin();
+	};
+	const menu = beside.createEl('button', {
+		cls: 'clickable-icon quick-filters-row-actions',
+		attr: { 'aria-label': `Actions for ${item.caption}`, 'aria-haspopup': 'menu' },
+	});
+	setIcon(menu, 'more-horizontal');
+	menu.onclick = (event) => {
+		event.stopPropagation();
+		actions.menu(menu);
+	};
+}
+
+/** Keep a single inspector attached to its card or to the side of the open prompt. */
+export class Inspector {
+	private current?: HTMLElement;
+	private readonly panel = createDiv({ cls: 'quick-filters-query', attr: { 'aria-live': 'polite' } });
+	private readonly wide: MediaQueryList;
+
+	constructor(private readonly prompt: HTMLElement) {
+		this.wide = prompt.win.matchMedia('(min-width: 940px)');
+		this.panel.onclick = (event) => event.stopPropagation();
+	}
+
+	private readonly place = () => {
+		if (this.current) (!Platform.isMobile && this.wide.matches ? this.prompt : this.current).append(this.panel);
+	};
+
+	inspect(row: HTMLElement, { caption, criteria }: QuickFilterDefinition): void {
+		const collapse = this.current === row;
+		this.clear();
+		if (collapse) return;
+		this.current = row;
+		row.addClass('is-inspecting');
+		this.panel.empty();
+		this.panel.createDiv({ cls: 'quick-filters-query-title', text: caption });
+		this.panel.createDiv({ cls: 'setting-item-description', text: 'Query' });
+		this.panel.createEl('code', { text: typeof criteria === 'string' ? criteria : JSON.stringify(criteria, null, 2) });
+		this.wide.addEventListener('change', this.place);
+		this.place();
+		row.scrollIntoView({ block: 'nearest' });
+	}
+
+	clear(): void {
+		this.current?.removeClass('is-inspecting');
+		this.current = undefined;
+		this.panel.remove();
+		this.wide.removeEventListener('change', this.place);
+	}
+}

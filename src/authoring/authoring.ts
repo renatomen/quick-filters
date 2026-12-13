@@ -2,7 +2,7 @@ import { Notice, type App } from 'obsidian';
 import type { ViewState } from '../bases/capability';
 import type { BaseInMemory, ShownBase, ViewHandle } from '../bases/locator';
 import type { OfferedQuickFilter } from '../definitions/model';
-import { viewNames, viewsOffering } from '../definitions/changes';
+import { captionOfAnother, viewNames, viewsOffering } from '../definitions/changes';
 import { readOffered } from '../definitions/reader';
 import { Preview } from '../ui/preview';
 import type { SwitchStore } from '../state/switch-store';
@@ -291,8 +291,11 @@ export class Authoring {
 	 * Has a view of a base offer one more of the quick filters its base defines, not pinned. Once the
 	 * base has answered, the view lists it, switched off.
 	 */
-	private async addToView({ base, viewName }: Offering): Promise<void> {
-		await addQuickFilterToView(this.toChange(base), viewName);
+	async addToView(offering: Offering, selected?: string): Promise<void> {
+		if (!this.stillShowing(offering, selected)) return;
+		const { base, viewName } = offering;
+		const caption = await addQuickFilterToView(this.toChange(base), viewName, selected);
+		if (caption !== null) this.around.switches.removedFromView(base.key, viewName, caption);
 	}
 
 	/**
@@ -300,8 +303,23 @@ export class Authoring {
 	 * answered, the view draws a toggle for it, or none while it is off. Nothing is switched: the
 	 * switches of the view go on as they were.
 	 */
-	private async pin({ base, viewName }: Offering, caption: string, pinned: boolean): Promise<void> {
+	async pin(offering: Offering, caption: string, pinned: boolean): Promise<void> {
+		if (!this.stillShowing(offering, caption)) return;
+		const { base, viewName } = offering;
 		await pinQuickFilter(this.toChange(base), viewName, caption, pinned);
+	}
+
+	private stillShowing({ view, base, viewName }: Offering, caption?: string): boolean {
+		const live = view.baseInMemory();
+		if (view.base?.key !== base.key || view.viewName !== viewName || !viewNames(live).includes(viewName)) {
+			new Notice('This view changed. Open quick filters again.');
+			return false;
+		}
+		if (caption !== undefined && captionOfAnother(live, caption, caption) !== undefined) {
+			new Notice('More than one quick filter has this name. Check the base before trying again.');
+			return false;
+		}
+		return true;
 	}
 
 	/**

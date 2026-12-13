@@ -2,15 +2,35 @@ import { bases } from '../../dsl/bases';
 import { devices } from '../../dsl/devices';
 import { notes } from '../../dsl/notes';
 import { quickFilters } from '../../dsl/quick-filters';
+import { vault } from '../../dsl/vault';
 
 describe('The quick filters a view chooses to offer, on a phone', () => {
 	before(async () => {
 		await devices.shouldBeAPhone();
 	});
 
+	beforeEach(async () => {
+		await vault.empty();
+		await devices.rememberNoSwitches();
+	});
+
 	// A list of quick filters that a specification left open would lie over everything the next one does.
 	afterEach(async () => {
 		await quickFilters.dismissList();
+	});
+
+	// AE37, at phone size
+	it('should show the exact priority query when I tap the High card', async () => {
+		await notes.create('Alpha', { priority: 'high' });
+		await bases.create('Cards', {
+			quickFilters: [{ caption: 'High', criteria: 'priority == "high"' }],
+			views: [{ name: 'Everything', offers: [{ caption: 'High', pinned: false }] }],
+		});
+		await bases.view('Cards', 'Everything').shouldShow('Alpha');
+		const filters = quickFilters.inView('Cards', 'Everything');
+		await filters.openList();
+		await filters.inspectCard('High');
+		await filters.shouldShowQuery('priority == "high"');
 	});
 
 	// AE10, at phone size

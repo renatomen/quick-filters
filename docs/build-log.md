@@ -117,6 +117,8 @@ The [first integrated scan](https://github.com/renatomen/quick-filters/actions/r
 
 **U6** [Search, AE31–AE32](plans/2026-12-13-1807-feat-quick-filter-search-plan.md). Typing `hi` left the old toolbar button focused with no list. The same keystrokes now show High alone. Search includes New and view actions. Both keyboard routes return focus to the field. A phone tap on New opens a draft. The field initially left only 14 px for pills in a 170 px pane, breaking the visibility and stable position examples. Search now takes a line of its own below 19 rem. Both split-pane cases passed. Build, lint, 236 unit and 27 verdict tests, coverage, search, surfaces and phone authoring passed. The desktop dropdown was inspected in the sandbox. Physical touch keyboards and pop-out composition are unverified. See the PR for Linux and analysis.
 
+**U7** [Cards, AE33–AE38](plans/2026-12-13-1826-feat-quick-filter-cards-plan.md). On `b9ded35` search offered New but no scope. Cards now keep the search across scopes, show the query without switching and support direct Add and Pin. Verified the desktop side panel and phone drawer in the sandbox. Review kept the inspector inline on tablets. Under concurrent host runs switching took 1792 ms against a 1000 ms budget. Base-only reads are now deferred and reuse the existing view choices. With a single host suite the unchanged timing check passed. Build, lint, 236 unit and 27 verdict tests, coverage and both card specifications passed. See the PR for Linux and analysis.
+
 ### Original plugin build
 
 Status values: todo, in progress, done (with commit), blocked.

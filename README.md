@@ -10,9 +10,17 @@ Switching a quick filter on or off writes nothing. The base file, and the note t
 
 Changing the quick filters themselves (saving, editing, renaming, pinning, deleting, adding to or removing from a view) does change the base, just as a change made with Bases' own controls does, and Bases saves it.
 
+## Find a quick filter
+
+Tap **Filters** or type in the field beside the pills. **This view** shows the filters available here. Choose **Entire base** to include other filters without losing the search text. **Add** offers one of them in this view, unpinned and off.
+
+- Tap the card to inspect the query. It opens beside the results on a wide desktop and inside the card on a narrow screen or mobile device. Tap again to collapse it.
+- Use **On** or **Off** to switch. Use the pin icon to keep or remove a shortcut. A filled pin means the shortcut stays visible here.
+- With focus in search, use the arrow keys to move, Enter to switch, Ctrl+Enter (Cmd+Enter on Mac) to inspect and Shift+Enter for actions. Escape closes the list.
+
 ## Making quick filters in Obsidian
 
-Tap **Filters** or type in the field beside the pills. Choose **+ New** to start a draft. The three dots inside search open the view actions. With the toolbar field focused, Enter opens search and Shift+Enter opens the actions directly.
+Choose **+ New** inside search to start a draft. The three dots inside search open the view actions. With the toolbar field focused, Enter opens search and Shift+Enter opens the actions directly.
 
 - **New quick filter** opens a blank draft with Obsidian’s condition editor. Name it, choose the conditions and check the preview. By default **Create** pins it here, switched off. The view keeps its own filter. **Cancel** discards the draft. Finish or remove any unfinished conditions before creating.
 - **Save filter as quick filter**: build a filter with Bases' own filter editor first. This asks for a caption and moves the view's filter into a new quick filter. If the view's filter requires all of several conditions, it asks whether to save the whole filter or one of them. The new quick filter is offered and pinned in this view and switched on there, so the view shows the same notes as before.

@@ -686,11 +686,18 @@ export interface ObsidianDriver {
 	 */
 	openQuickFilterListByKeyboard(base: string, view: string): Promise<void>;
 	searchFromToolbar(base: string, view: string, words: string): Promise<void>;
+	searchScopes(): Promise<string[]>;
+	searchEntireBase(): Promise<void>;
+	offersToAdd(caption: string): Promise<boolean>;
+	addFromCard(caption: string): Promise<void>;
+	pinFromCard(caption: string): Promise<void>;
+	inspectCard(caption: string): Promise<void>;
+	inspectedQuery(): Promise<string | null>;
 
 	/** Types words into the search of the list of quick filters that is open, key by key. Fails when the keyboard is not there. */
 	searchQuickFilterList(words: string): Promise<void>;
 
-	/** Chooses a quick filter from the list of quick filters that is open, with a click on it there. Fails when the list does not hold it. */
+	/** Presses the switch on a card in the open list. */
 	chooseFromQuickFilterList(caption: string): Promise<void>;
 
 	/**

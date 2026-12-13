@@ -2170,6 +2170,43 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		await quickFilterListOpened(`the view "${view}" of the base "${base}" after typing "${words}"`);
 	}
 
+	async searchScopes(): Promise<string[]> {
+		return browser.execute((list) => Array.from(document.querySelectorAll<HTMLElement>(`${list} .quick-filters-scopes button`))
+			.filter((button) => button.isShown()).map((button) => button.innerText.trim()), QUICK_FILTER_LIST);
+	}
+
+	async searchEntireBase(): Promise<void> {
+		await click('//div[contains(@class,"quick-filters-scopes")]//button[normalize-space()="Entire base"]', 'Search does not offer the entire base.');
+	}
+
+	async offersToAdd(caption: string): Promise<boolean> {
+		return browser.execute((xpath) => {
+			const row = document.evaluate(xpath, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE).singleNodeValue as Element | null;
+			const origin = row?.querySelector<HTMLElement>('.quick-filters-origin');
+			const add = row?.querySelector<HTMLButtonElement>('.quick-filters-add');
+			return origin?.isShown() === true && origin.innerText.trim() === 'Base' && add?.isShown() === true && !add.disabled;
+		}, rowOfQuickFilter(caption));
+	}
+
+	async addFromCard(caption: string): Promise<void> {
+		await this.pressOnCard(caption, 'quick-filters-add');
+	}
+
+	async pinFromCard(caption: string): Promise<void> {
+		await this.pressOnCard(caption, 'quick-filters-pin');
+	}
+
+	async inspectCard(caption: string): Promise<void> {
+		await this.pressOnCard(caption, 'suggestion-title');
+	}
+
+	async inspectedQuery(): Promise<string | null> {
+		return browser.execute((selector) => {
+			const query = document.querySelector<HTMLElement>(selector);
+			return query?.isShown() ? query.innerText : null;
+		}, `${QUICK_FILTER_LIST} .quick-filters-query code`);
+	}
+
 	async searchQuickFilterList(words: string): Promise<void> {
 		if (!(await keyboardIsOn(QUICK_FILTER_LIST_SEARCH))) {
 			throw new Error('No list of quick filters is open with the keyboard in its search.');
@@ -2178,11 +2215,15 @@ export class WdioObsidianDriver implements ObsidianDriver {
 	}
 
 	async chooseFromQuickFilterList(caption: string): Promise<void> {
+		await this.pressOnCard(caption, 'quick-filters-row-state');
+	}
+
+	private async pressOnCard(caption: string, control: string): Promise<void> {
 		const row = rowOfQuickFilter(caption);
-		const problem = `No list of quick filters is open that holds the quick filter "${caption}".`;
+		const problem = `Cannot reach ${control} on the card for "${caption}".`;
 		// The rows move when the list does, and when a search leaves fewer of them.
 		await browser.waitUntil(() => atRest(row), { timeout: CONTROL_TIMEOUT_MS, timeoutMsg: problem });
-		await click(row, problem);
+		await click(`${row}//*[contains(@class,"${control}")]`, problem, (await this.runsAsOnAPhone()) ? tap : undefined);
 	}
 
 	async chooseFromQuickFilterListByKeyboard(caption: string): Promise<void> {
@@ -2225,7 +2266,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		// What a row says beside its caption, in words: they are what a user reads, and what is read out.
 		const said = await browser.execute((xpath) => {
 			const row = document.evaluate(xpath, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE).singleNodeValue as Element | null;
-			return row && (row.querySelector<HTMLElement>('.suggestion-aux')?.innerText.trim() ?? '');
+			return row && (row.querySelector<HTMLElement>('.quick-filters-row-state')?.innerText.trim() ?? '');
 		}, rowOfQuickFilter(caption));
 		if (said === null) {
 			throw new Error(`No list of quick filters is open that holds the quick filter "${caption}".`);
@@ -2249,7 +2290,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 			const row = document.evaluate(xpath, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE).singleNodeValue as Element | null;
 			return (
 				row && {
-					state: row.querySelector<HTMLElement>('.suggestion-aux')?.innerText.trim() ?? '',
+					state: row.querySelector<HTMLElement>('.quick-filters-row-state')?.innerText.trim() ?? '',
 					why: row.querySelector<HTMLElement>('.suggestion-content .suggestion-note')?.innerText.trim() ?? '',
 				}
 			);
