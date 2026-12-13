@@ -695,6 +695,9 @@ export interface ObsidianDriver {
 	pinFromCard(caption: string): Promise<void>;
 	inspectCard(caption: string): Promise<void>;
 	inspectedQuery(): Promise<string | null>;
+	inspectorActions(): Promise<string[]>;
+	inspectedAvailability(): Promise<string | null>;
+	takeInspectorAction(action: 'Edit' | 'Duplicate'): Promise<void>;
 	cardSummary(caption: string): Promise<string | null>;
 
 	/** Types words into the search of the list of quick filters that is open, key by key. Fails when the keyboard is not there. */

@@ -10,6 +10,18 @@ const base = { quickFilters: [original], views: [open, all] };
 const request = { original, views: ['Open', 'All'], criteria };
 
 describe('Saving changes to a shared quick filter', () => {
+	it('should allow editing a base-only definition without assigning it', () => {
+		const alone = { quickFilters: [original], views: [{ name: 'Open' }] };
+		expect(withQuickFilterRevised(alone, { ...request, views: [] }, { all: ['Open'], selected: [] })).toEqual({
+			base: { ...alone, quickFilters: [{ ...original, criteria }] },
+		});
+	});
+
+	it('should refuse to remove an assignment made after opening a base-only definition', () => {
+		expect(withQuickFilterRevised(base, { ...request, views: [] }, { all: ['Open', 'All'], selected: [] }))
+			.toEqual({ refused: 'views-changed' });
+	});
+
 	it('should name the views that offer the filter by its exact caption, whether pinned or not', () => {
 		const other = { name: 'Other', quickFilters: [{ caption: 'HIGH' }] };
 		expect(viewsOffering({ ...base, views: [open, other, all] }, 'High')).toEqual(['Open', 'All']);

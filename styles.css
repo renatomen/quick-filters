@@ -382,6 +382,22 @@
 	margin-bottom: var(--size-4-2);
 }
 
+.quick-filters-inspect-actions {
+	display: flex;
+	gap: var(--size-4-2);
+	flex-wrap: wrap;
+	margin-bottom: var(--size-4-3);
+}
+
+.quick-filters-inspect-actions button {
+	flex: 1;
+}
+
+.quick-filters-where {
+	margin-bottom: var(--size-4-3);
+	font-size: var(--font-ui-small);
+}
+
 .quick-filters-query p {
 	white-space: pre-wrap;
 }

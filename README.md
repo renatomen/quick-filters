@@ -14,7 +14,7 @@ Changing the quick filters themselves (saving, editing, renaming, pinning, delet
 
 Tap **Filters** or type in the field beside the pills. **This view** shows the filters available here. Choose **Entire base** to include other filters without losing the search text. **Add** offers one of them in this view, unpinned and off.
 
-- Tap the card to inspect the query. It opens beside the results on a wide desktop and inside the card on a narrow screen or mobile device. Tap again to collapse it.
+- Tap the card to inspect the query. It opens beside the results on a wide desktop and inside the card on a narrow screen or mobile device. The inspector lists the views using the filter. Choose **Edit** to change it or **Duplicate** to start a new filter from its conditions and description. Both work without adding the original to this view. Tap the card again to collapse it.
 - Use **On** or **Off** to switch. Use the pin icon to keep or remove a shortcut. A filled pin means the shortcut stays visible here.
 - With focus in search, use the arrow keys to move, Enter to switch, Ctrl+Enter (Cmd+Enter on Mac) to inspect and Shift+Enter for actions. Escape closes the list.
 

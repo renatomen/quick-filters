@@ -1,6 +1,6 @@
 import { FuzzySuggestModal, Notice, setIcon, type App, type FuzzyMatch } from 'obsidian';
 import type { ToggleHost } from '../bases/toolbar-host';
-import { drawCard, Inspector } from './card';
+import { drawCard, Inspector, type Inspection } from './card';
 import type { OfferedQuickFilter, QuickFilterDefinition } from '../definitions/model';
 import { canSwitch, type Look } from './looks';
 import { showActions, type ViewAction } from './menu';
@@ -30,6 +30,7 @@ export interface ListOf {
 
 interface ListCallbacks {
 	additional(): QuickFilterDefinition[];
+	inspect(caption: string): Inspection;
 	add(caption: string): void;
 	pin(caption: string, pinned: boolean): void;
 	viewActions: ViewAction[];
@@ -194,7 +195,16 @@ class QuickFilterList extends FuzzySuggestModal<QuickFilterDefinition> {
 		this.modalEl.addClass('quick-filters-list');
 		this.setPlaceholder('Search quick filters');
 		this.emptyStateText = NO_MATCH;
-		this.inspector = new Inspector(this.modalEl);
+		this.inspector = new Inspector(this.modalEl, (caption) => {
+			const details = this.callbacks.inspect(caption);
+			return {
+				...details,
+				open: (mode) => {
+					this.close();
+					details.open(mode);
+				},
+			};
+		});
 		this.inputEl.addEventListener('input', () => {
 			this.inspector.clear();
 			this.rows.clear();
@@ -344,6 +354,7 @@ class QuickFilterList extends FuzzySuggestModal<QuickFilterDefinition> {
 	 * otherwise: the one picked out stays picked out, and the list stays where it was scrolled to.
 	 */
 	showLooks(): void {
+		this.inspector.refresh();
 		for (const [quickFilter, row] of this.rows) {
 			if (row.isConnected && row.querySelector('.quick-filters-row-state')) {
 				this.showLook(quickFilter, row);

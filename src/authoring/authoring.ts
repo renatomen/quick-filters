@@ -3,9 +3,10 @@ import type { ViewState } from '../bases/capability';
 import type { BaseInMemory, ShownBase, ViewHandle } from '../bases/locator';
 import type { OfferedQuickFilter } from '../definitions/model';
 import { captionOfAnother, viewNames, viewsOffering } from '../definitions/changes';
-import { readOffered } from '../definitions/reader';
+import { readDefinitions, readOffered } from '../definitions/reader';
 import { Preview } from '../ui/preview';
 import type { SwitchStore } from '../state/switch-store';
+import type { Inspection } from '../ui/card';
 import type { Editing } from '../ui/editing';
 import type { ViewAction } from '../ui/menu';
 import type { BaseToChange } from './change';
@@ -115,12 +116,23 @@ export class Authoring {
 		];
 	}
 
-	private openDraft(offering: Offering, caption?: string): void {
+	inspect(offering: Offering | null, caption: string): Inspection {
+		return {
+			views: offering ? viewsOffering(offering.view.baseInMemory(), caption) : [],
+			unavailable: offering ? this.whyNotEdit(offering) : NOT_WHILE_UNAVAILABLE,
+			open: (mode) => {
+				if (offering) this.openDraft(offering, caption, mode);
+			},
+		};
+	}
+
+	private openDraft(offering: Offering, caption?: string, inspection?: 'edit' | 'duplicate'): void {
 		const { view, viewName, base } = offering;
 		const place = view.place;
 		const source = view.baseInMemory();
+		if (!this.unambiguous(source, caption)) return;
 		const offered = readOffered(source, viewName);
-		const chosen = offered.find((item) => item.caption === caption);
+		const chosen = (inspection ? readDefinitions(source) : offered).find((item) => item.caption === caption);
 		const all = viewNames(source);
 		const current = () => view.base?.key === base.key && view.viewName === viewName && !this.whyNotEdit(offering);
 		if (!place || !all.includes(viewName) || (caption !== undefined && !chosen) || !current()) {
@@ -129,14 +141,17 @@ export class Authoring {
 		}
 
 		const active = this.around.switches.switchedOn(place, viewName);
-		const others = offered.filter((item) => item.caption !== caption && active.includes(item.caption)).map((item) => item.criteria);
+		const duplicate = inspection === 'duplicate';
+		const others = offered.filter((item) => (duplicate || item.caption !== caption) && active.includes(item.caption)).map((item) => item.criteria);
 		const invalid = others.length ? view.whyInvalid(others) : [];
-		const original = chosen && structuredClone(chosen);
+		const seed = chosen && structuredClone(chosen);
+		const original = duplicate ? undefined : seed;
 		const views = original ? viewsOffering(source, original.caption) : [];
 		const stale = 'The view changed. Reopen the draft.';
 		this.closePreview();
 		this.preview = new Preview(this.around.app, {
 			view, all,
+			copy: duplicate ? seed : undefined,
 			others: others.filter((_, index) => !invalid[index]),
 			edit: original && {
 				original, views, active: active.includes(original.caption),
@@ -315,6 +330,10 @@ export class Authoring {
 			new Notice('This view changed. Open quick filters again.');
 			return false;
 		}
+		return this.unambiguous(live, caption);
+	}
+
+	private unambiguous(live: unknown, caption?: string): boolean {
 		if (caption !== undefined && captionOfAnother(live, caption, caption) !== undefined) {
 			new Notice('More than one quick filter has this name. Check the base before trying again.');
 			return false;
