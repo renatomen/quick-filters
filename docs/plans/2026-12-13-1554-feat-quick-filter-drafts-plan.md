@@ -53,7 +53,7 @@ ATDD Review approved these separate outcomes under the owner's delegation. Asser
 
 ### Technical decisions
 
-KTD1. The 1.15.1 disposable-vault experiment (local report revision `d9fc74f`) exercised a fresh section and editor in a Modal on desktop and emulated mobile. These are private, version-sensitive APIs. Keep constructor checks and read-only context inside `src/bases/`. Never reuse a live section, supply a live query or attach a save callback. Dispose listeners and ignore late updates. Check the original place and view before using a retained handle.
+KTD1. The 1.15.1 disposable-vault experiment ([native editor findings](../reports/2026-12-13-quick-filter-ux/native-builder/findings.md)) exercised a fresh section and editor in a Modal on desktop and emulated mobile. These are private, version-sensitive APIs. Keep constructor checks and read-only context inside `src/bases/`. Never reuse a live section, supply a live query or attach a save callback. Dispose listeners and ignore late updates. Check the original place and view before using a retained handle.
 
 KTD2. Use the original results map as described in [characterization](../research/bases-characterization.md). Its entries precede the quick filter overlay. Reading rendered rows would miss Beta. Reuse the evaluator. Bound the list of examples and label truncated results. Do not promise a vault-wide comparison.
 

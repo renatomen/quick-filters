@@ -1,0 +1,29 @@
+{
+  "samples": 588,
+  "controllers": 1,
+  "initial": [
+    [
+      "Open",
+      [
+        "Tasks/Alpha.md",
+        "Tasks/Delta.md"
+      ],
+      "true"
+    ]
+  ],
+  "same": false,
+  "transient": 1,
+  "writes": [
+    "setFilters",
+    "save",
+    "setQuery",
+    "write Tasks.base",
+    "modify Tasks.base"
+  ],
+  "errors": [],
+  "redraws": 2,
+  "calls": {},
+  "opened": [],
+  "closed": true,
+  "diskSame": false
+}
