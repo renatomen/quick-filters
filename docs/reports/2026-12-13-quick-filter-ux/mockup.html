@@ -1,0 +1,1684 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="color-scheme" content="light dark" />
+		<meta
+			http-equiv="Content-Security-Policy"
+			content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+		/>
+		<title>Quick filters · Interactive design study</title>
+		<style>
+			body {
+				margin: 0;
+				color: light-dark(#292631, #f4f3fb);
+				background: light-dark(#f6f6fa, #161619);
+				font:
+					14px/1.45 system-ui,
+					sans-serif;
+			}
+			main {
+				margin: auto;
+				max-width: 1050px;
+				padding: clamp(6px, 2vw, 24px);
+			}
+			header,
+			nav,
+			footer {
+				display: flex;
+				gap: 10px;
+				align-items: center;
+				flex-wrap: wrap;
+			}
+			header,
+			footer {
+				justify-content: space-between;
+				margin: 12px 4px 16px;
+			}
+			header h1 {
+				margin: 0;
+				font-size: 18px;
+				letter-spacing: -0.4px;
+			}
+			nav {
+				gap: 3px;
+			}
+			nav button {
+				font: inherit;
+				cursor: pointer;
+				border: 0;
+				border-radius: 8px;
+				color: inherit;
+				background: transparent;
+				padding: 8px 13px;
+				min-height: 40px;
+			}
+			nav button:hover {
+				background: light-dark(#e8e7ec, #34343a);
+			}
+			nav [aria-pressed='true'],
+			nav [aria-pressed='true']:hover {
+				background: light-dark(#302e39, #eeeef4);
+				color: light-dark(#fff, #222127);
+			}
+			footer {
+				color: light-dark(#595663, #c5c3ce);
+				font-size: 13px;
+			}
+			@media (max-width: 490px) {
+				header {
+					justify-content: center;
+				}
+				header h1 {
+					font-size: 16px;
+				}
+			}
+
+			#qf-review .qf {
+				--paper: light-dark(#fff, #222225);
+				--soft: light-dark(#f6f6f8, #29292d);
+				--hair: light-dark(#e4e4e9, #3b3b40);
+				--ink: light-dark(#26252b, #f0eff3);
+				--dim: light-dark(#64636e, #b6b4c1);
+				--edge: light-dark(#b8b7c1, #676570);
+				--violet: light-dark(#6743cf, #b9a4ff);
+				--wash: light-dark(#f1edff, #38314e);
+				--solid: light-dark(#7150d8, #7957df);
+				--danger: light-dark(#ae3642, #ff9da3);
+				--shadow: 0 10px 36px #1511251c, 0 2px 6px #1511250c;
+				color: var(--ink);
+				background: var(--paper);
+				font:
+					14px/1.42 -apple-system,
+					BlinkMacSystemFont,
+					'Segoe UI',
+					sans-serif;
+				height: 688px;
+				width: 100%;
+				margin: auto;
+				position: relative;
+				overflow: hidden;
+				border: 1px solid var(--hair);
+				border-radius: 14px;
+				container-type: inline-size;
+				isolation: isolate;
+				text-align: left;
+				box-sizing: border-box;
+				--pad: 22px;
+				--hit: 34px;
+				--gap: 9px;
+			}
+			#qf-review .phone {
+				max-width: 390px;
+				border-radius: 23px;
+				--hit: 44px;
+			}
+			#qf-review .qf * {
+				box-sizing: border-box;
+				min-width: 0;
+			}
+			#qf-review .qf :is(button, input, select) {
+				font: inherit;
+				color: inherit;
+				letter-spacing: inherit;
+				box-shadow: none;
+				margin: 0;
+			}
+			#qf-review .qf button {
+				background: none;
+				border: 0;
+				display: inline-flex;
+				align-items: center;
+				justify-content: center;
+				gap: 6px;
+				padding: 6px 10px;
+				min-height: var(--hit);
+				border-radius: 8px;
+				font-weight: 500;
+				overflow-wrap: anywhere;
+				transition: background 0.13s;
+			}
+			#qf-review .qf :is(button, select, [type='checkbox']) {
+				cursor: pointer;
+			}
+			#qf-review .qf button:hover {
+				background: var(--soft);
+			}
+			#qf-review .qf button:disabled {
+				opacity: 0.46;
+				cursor: default;
+			}
+			#qf-review .qf :focus-visible {
+				outline: 2px solid var(--violet);
+				outline-offset: -2px;
+			}
+			#qf-review .qf [hidden] {
+				display: none !important;
+			}
+			#qf-review .qf :is(b, strong) {
+				font-weight: 600;
+			}
+			#qf-review .qf svg {
+				flex: none;
+				width: 16px;
+				height: 16px;
+				stroke-width: 1.8;
+			}
+			#qf-review .qf .r {
+				display: flex;
+				align-items: center;
+				gap: 8px;
+			}
+			#qf-review .qf .between {
+				justify-content: space-between;
+			}
+			#qf-review .qf .grow {
+				flex: 1;
+			}
+			#qf-review .qf .muted {
+				color: var(--dim);
+			}
+			#qf-review .qf .sm {
+				font-size: 12px;
+			}
+			#qf-review .qf .wrap {
+				flex-wrap: wrap;
+			}
+			#qf-review .qf .ic {
+				height: var(--hit);
+				width: var(--hit);
+				padding: 0;
+				flex: none;
+				color: var(--dim);
+			}
+			#qf-review .qf .primary,
+			#qf-review .qf .pill.on {
+				background: var(--solid);
+				color: white;
+				border-color: transparent;
+			}
+			#qf-review .qf .primary:hover,
+			#qf-review .qf .pill.on:hover {
+				filter: brightness(1.08);
+			}
+			#qf-review .qf .outline {
+				border: 1px solid var(--hair);
+				box-shadow: 0 1px 2px #00000008;
+			}
+			#qf-review .qf .accent {
+				color: var(--violet);
+			}
+			#qf-review .qf .danger {
+				color: var(--danger);
+			}
+			#qf-review .qf .crumb {
+				height: 42px;
+				background: var(--soft);
+				border-bottom: 1px solid var(--hair);
+				padding: 0 var(--pad);
+				font-size: 13px;
+			}
+			#qf-review .qf .crumb svg:first-child {
+				color: var(--violet);
+			}
+			#qf-review .qf .view {
+				padding: 14px var(--pad) 12px;
+				gap: 12px;
+			}
+			#qf-review .qf .view select {
+				border: 0;
+				background: var(--paper);
+				font-size: 17px;
+				font-weight: 600;
+				padding: 2px 0;
+				min-height: 36px;
+				max-width: 165px;
+			}
+			#qf-review .qf .native {
+				border-left: 1px solid var(--hair);
+				padding-left: 14px;
+				font-size: 12px;
+			}
+			#qf-review .qf .tools {
+				position: relative;
+				padding: 0 var(--pad) 14px;
+				display: flex;
+				align-items: center;
+				flex-wrap: wrap;
+				gap: 10px;
+			}
+			#qf-review .qf .search {
+				padding: 0 3px 0 11px;
+				border-radius: 11px;
+				border: 1px solid var(--edge);
+				width: 281px;
+				background: var(--paper);
+				min-height: 39px;
+				color: var(--dim);
+				gap: 6px;
+			}
+			#qf-review .qf .search.open {
+				border-color: var(--violet);
+				box-shadow: 0 0 0 3px var(--wash);
+			}
+			#qf-review .qf .search input {
+				width: 100%;
+				padding: 0;
+				border: 0;
+				outline: 0;
+				background: none;
+				color: var(--ink);
+				height: 36px;
+			}
+			#qf-review .qf .search input::placeholder {
+				color: var(--dim);
+			}
+			#qf-review .qf .num {
+				white-space: nowrap;
+				font-size: 12px;
+				padding: 2px 7px;
+				color: var(--violet);
+				background: var(--wash);
+				border-radius: 15px;
+				font-weight: 600;
+			}
+			#qf-review .qf .pills {
+				flex-wrap: wrap;
+				gap: 7px;
+				max-height: 120px;
+				overflow: auto;
+			}
+			#qf-review .qf .pill {
+				user-select: none;
+				-webkit-touch-callout: none;
+				border-radius: 999px;
+				border: 1px solid var(--edge);
+				padding: 5px 14px;
+				font-size: 13px;
+			}
+			#qf-review .qf .base {
+				border-top: 1px solid var(--hair);
+				overflow: auto;
+				height: 100%;
+				padding-bottom: 220px;
+			}
+			#qf-review .qf .tr {
+				display: grid;
+				align-items: center;
+				grid-template-columns: 2fr 1fr 1fr 1fr;
+				border-bottom: 1px solid var(--hair);
+				padding: 0 var(--pad);
+				min-height: 47px;
+				gap: 10px;
+			}
+			#qf-review .qf .th {
+				color: var(--dim);
+				font-size: 13px;
+				min-height: 36px;
+				background: var(--soft);
+			}
+			#qf-review .qf .tag {
+				display: inline-flex;
+				border-radius: 6px;
+				padding: 3px 8px;
+				background: var(--soft);
+				font-size: 12px;
+			}
+			#qf-review .qf .High {
+				background: light-dark(#fff0e3, #492f24);
+				color: light-dark(#92490c, #ffbb7a);
+			}
+			#qf-review .qf .popup {
+				position: absolute;
+				top: calc(100% - 6px);
+				left: calc(var(--pad) - 2px);
+				width: min(776px, 100% - var(--pad) * 2 + 4px);
+				border-radius: 14px;
+				border: 1px solid var(--hair);
+				background: var(--paper);
+				box-shadow: var(--shadow);
+				overflow: hidden;
+				z-index: 2;
+				display: flex;
+				flex-direction: column;
+			}
+			#qf-review .qf .pophead {
+				padding: 11px 13px;
+				gap: 10px;
+				border-bottom: 1px solid var(--hair);
+			}
+			#qf-review .qf .seg {
+				display: flex;
+				align-items: stretch;
+				border-radius: 9px;
+				background: var(--soft);
+				padding: 3px;
+				gap: 2px;
+			}
+			#qf-review .qf .seg button {
+				font-size: 13px;
+				padding: 5px 12px;
+				color: var(--dim);
+				flex: auto;
+				min-height: calc(var(--hit) - 4px);
+				border-radius: 7px;
+			}
+			#qf-review .qf .seg .sel {
+				background: var(--paper);
+				box-shadow: 0 1px 3px #0002;
+				color: var(--ink);
+				font-weight: 600;
+			}
+			#qf-review .qf .cols {
+				display: grid;
+				grid-template-columns: 1fr;
+				min-height: 0;
+				flex: 1;
+			}
+			#qf-review .qf .cols.split {
+				grid-template-columns: 1.12fr 1fr;
+			}
+			#qf-review .qf .stack {
+				display: flex;
+				flex-direction: column;
+				gap: var(--gap);
+			}
+			#qf-review .qf .cards {
+				padding: 12px;
+				overflow: auto;
+				overscroll-behavior: contain;
+				scrollbar-width: thin;
+			}
+			#qf-review .qf .item {
+				border-radius: 11px;
+				border: 1px solid var(--hair);
+				background: var(--paper);
+				overflow-wrap: anywhere;
+			}
+			#qf-review .qf .item.chosen {
+				border-color: var(--violet);
+				background: color-mix(in srgb, var(--wash) 48%, var(--paper));
+			}
+			#qf-review .qf .cardrow {
+				display: flex;
+				align-items: center;
+				gap: 3px;
+				padding: 3px 7px 3px 6px;
+			}
+			#qf-review .qf .inspect {
+				flex: 1;
+				text-align: left;
+				justify-content: space-between;
+				padding: 6px;
+				gap: 2px;
+				font-weight: 400;
+			}
+			#qf-review .qf .inspect:hover {
+				background: transparent;
+			}
+			#qf-review .qf .inspect:hover b {
+				color: var(--violet);
+			}
+			#qf-review .qf .desc {
+				display: block;
+				color: var(--dim);
+				font-size: 13px;
+				margin: 2px 0 5px;
+				overflow-wrap: anywhere;
+			}
+			#qf-review .qf .source {
+				font-size: 12px;
+				color: var(--dim);
+				gap: 5px;
+			}
+			#qf-review .qf .source svg {
+				width: 13px;
+				height: 13px;
+			}
+			#qf-review .qf .pinned svg {
+				fill: var(--violet);
+				color: var(--violet);
+				transform: rotate(30deg);
+			}
+			#qf-review .qf .switch {
+				width: 46px;
+				flex: none;
+				padding: 0;
+			}
+			#qf-review .qf .switch span {
+				width: 34px;
+				height: 21px;
+				border-radius: 99px;
+				background: var(--edge);
+				display: flex;
+				align-items: center;
+				padding: 3px;
+			}
+			#qf-review .qf .switch span:after {
+				content: '';
+				width: 15px;
+				height: 15px;
+				border-radius: 50%;
+				background: white;
+				box-shadow: 0 1px 3px #0002;
+				transition: transform 0.16s;
+			}
+			#qf-review .qf .switch[aria-checked='true'] span {
+				background: var(--solid);
+			}
+			#qf-review .qf .switch[aria-checked='true'] span:after {
+				transform: translateX(13px);
+			}
+			#qf-review .qf .info {
+				padding: 14px 18px;
+				border-left: 1px solid var(--hair);
+				overflow: auto;
+				scrollbar-width: thin;
+				overflow-wrap: anywhere;
+				overscroll-behavior: contain;
+				--gap: 14px;
+			}
+			#qf-review .qf .ttl {
+				font-size: 17px;
+				letter-spacing: -0.25px;
+				font-weight: 600;
+			}
+			#qf-review .qf .group {
+				border-radius: 10px;
+				border: 1px solid var(--hair);
+				overflow: hidden;
+				background: var(--paper);
+			}
+			#qf-review .qf .cap {
+				padding: 8px 11px;
+				font-size: 13px;
+				font-weight: 600;
+				background: var(--soft);
+			}
+			#qf-review .qf .line {
+				border-top: 1px solid var(--hair);
+				padding: 9px 11px;
+				font-size: 13px;
+			}
+			#qf-review .qf .line svg {
+				color: var(--dim);
+				width: 14px;
+			}
+			#qf-review .qf code {
+				font:
+					13px/1.5 Consolas,
+					monospace;
+				overflow-wrap: anywhere;
+				white-space: pre-wrap;
+				color: var(--violet);
+				background: none;
+				padding: 0;
+			}
+			#qf-review .qf .flush {
+				padding: 0 4px;
+				min-height: 28px;
+				font-size: 13px;
+			}
+			#qf-review .qf .empty {
+				padding: 28px 12px;
+				text-align: center;
+				align-items: center;
+			}
+			#qf-review .qf .context {
+				position: absolute;
+				z-index: 6;
+				width: 212px;
+				border-radius: 12px;
+				padding: 5px;
+				border: 1px solid var(--hair);
+				background: var(--paper);
+				box-shadow: var(--shadow);
+			}
+			#qf-review .qf .context button {
+				width: 100%;
+				justify-content: flex-start;
+			}
+			#qf-review .qf .context b {
+				display: block;
+				padding: 6px 10px;
+				overflow-wrap: anywhere;
+			}
+			#qf-review .qf .edit {
+				position: absolute;
+				inset: 0;
+				background: #12111b40;
+				z-index: 4;
+				padding: 22px 16px;
+				display: flex;
+				justify-content: center;
+				align-items: center;
+			}
+			#qf-review .qf .sheet {
+				background: var(--paper);
+				border-radius: 16px;
+				box-shadow: var(--shadow);
+				width: min(820px, 100%);
+				max-height: 100%;
+				overflow: hidden;
+				display: flex;
+				flex-direction: column;
+			}
+			#qf-review .qf .sheethead,
+			#qf-review .qf .foot {
+				padding: 14px 18px;
+				border-bottom: 1px solid var(--hair);
+			}
+			#qf-review .qf .foot {
+				border-top: 1px solid var(--hair);
+				border-bottom: none;
+				gap: 10px;
+			}
+			#qf-review .qf .formbody {
+				display: grid;
+				grid-template-columns: 1.3fr 1fr;
+				overflow: auto;
+				overscroll-behavior: contain;
+				scrollbar-width: thin;
+			}
+			#qf-review .qf .fields {
+				padding: 18px;
+				--gap: 15px;
+			}
+			#qf-review .qf .field {
+				display: flex;
+				flex-direction: column;
+				gap: 5px;
+				font-size: 13px;
+				font-weight: 600;
+			}
+			#qf-review .qf .fields :is(input:not([type='checkbox']), select) {
+				width: 100%;
+				background: var(--paper);
+				border: 1px solid var(--edge);
+				border-radius: 8px;
+				padding: 7px 9px;
+				font-size: 14px;
+				font-weight: 400;
+				min-height: var(--hit);
+			}
+			#qf-review .qf .fields .rule {
+				display: grid;
+				grid-template-columns: 1fr 0.83fr 1fr auto;
+				gap: 5px;
+				padding: 8px;
+			}
+			#qf-review .qf .fields .rule select {
+				padding-inline: 3px;
+				font-size: 13px;
+			}
+			#qf-review .qf .fields .rule + .rule {
+				border-top: 1px solid var(--hair);
+			}
+			#qf-review .qf .check {
+				padding: 4px 0;
+				min-height: var(--hit);
+				cursor: pointer;
+			}
+			#qf-review .qf input[type='checkbox'] {
+				width: 17px;
+				height: 17px;
+				accent-color: var(--solid);
+			}
+			#qf-review .qf .toast {
+				position: absolute;
+				z-index: 7;
+				bottom: 12px;
+				left: 50%;
+				transform: translateX(-50%);
+				max-width: 92%;
+				width: max-content;
+				background: var(--ink);
+				color: var(--paper);
+				border-radius: 12px;
+				padding: 6px 12px;
+				box-shadow: var(--shadow);
+				font-size: 13px;
+				overflow-wrap: anywhere;
+			}
+			#qf-review .qf .toast button {
+				color: inherit;
+				text-decoration: underline;
+			}
+			#qf-review .qf .toast button:hover {
+				background: transparent;
+			}
+			#qf-review .qf .warn {
+				background: var(--wash);
+				border-radius: 9px;
+				padding: 10px 12px;
+				font-size: 13px;
+				overflow-wrap: anywhere;
+			}
+			#qf-review .qf .shortPreview {
+				display: none;
+			}
+			#qf-review .qf .fromBase {
+				display: flex;
+				width: 46px;
+				justify-content: center;
+				flex: none;
+				color: var(--dim);
+			}
+			#qf-review .qf .fromBase svg {
+				width: 19px;
+				height: 19px;
+			}
+			#qf-review .qf .search:focus-within {
+				border-color: var(--violet);
+				box-shadow: 0 0 0 3px var(--wash);
+			}
+			#qf-review .qf .item .inspect > svg {
+				color: var(--dim);
+				width: 14px;
+			}
+			#qf-review .qf .formbody > .info {
+				position: sticky;
+				top: 0;
+				align-self: start;
+			}
+			#qf-review .qf .previewMode {
+				font-weight: 500;
+				color: var(--violet);
+				font-size: 12px;
+				min-height: 26px;
+				padding: 1px 3px;
+			}
+			#qf-review .qf .base {
+				overscroll-behavior: contain;
+			}
+			#qf-review .qf .wrapNote {
+				overflow-wrap: anywhere;
+			}
+			#qf-review .qf .fields .rule:first-child {
+				margin-top: 4px;
+			}
+			#qf-review .qf .rule select {
+				min-width: 0;
+			}
+			#qf-review .qf .context {
+				max-height: 300px;
+				overflow: auto;
+			}
+			#qf-review .qf .shell {
+				height: 100%;
+				display: flex;
+				flex-direction: column;
+			}
+			#qf-review .qf .shell > :not(.base) {
+				flex-shrink: 0;
+			}
+			#qf-review .qf .shell > .base {
+				height: auto;
+				min-height: 0;
+				padding-bottom: 0;
+				flex: 1;
+			}
+			#qf-review .qf .inline {
+				display: none;
+			}
+			@container (max-width:690px) {
+				#qf-review .qf .shell {
+					--pad: 12px;
+					--hit: 44px;
+				}
+				#qf-review .qf .crumb {
+					height: 38px;
+				}
+				#qf-review .qf .view {
+					padding-block: 7px;
+					gap: 5px;
+				}
+				#qf-review .qf .native {
+					display: none;
+				}
+				#qf-review .qf .tools {
+					gap: 6px;
+					padding-bottom: 9px;
+				}
+				#qf-review .qf .search {
+					width: 100%;
+				}
+				#qf-review .qf .search input {
+					font-size: 16px;
+				}
+				#qf-review .qf .pills {
+					gap: 6px;
+					max-height: 96px;
+					overflow: auto;
+				}
+				#qf-review .qf .pill {
+					padding-inline: 12px;
+				}
+				#qf-review .qf .tr {
+					grid-template-columns: 1fr 80px;
+				}
+				#qf-review .qf .tr > *:nth-child(n + 3) {
+					display: none;
+				}
+				#qf-review .qf .popup {
+					left: 0;
+					width: 100%;
+					top: calc(100% - 3px);
+					border-radius: 16px 16px 0 0;
+					border-bottom: none;
+				}
+				#qf-review .qf .pophead {
+					padding: 7px 9px;
+					gap: 4px;
+				}
+				#qf-review .qf .seg button {
+					padding: 5px 9px;
+					min-height: 44px;
+				}
+				#qf-review .qf .cols.split,
+				#qf-review .qf .formbody {
+					grid-template-columns: 1fr;
+				}
+				#qf-review .qf .cards {
+					padding: 9px;
+				}
+				#qf-review .qf .cardrow {
+					padding-inline: 3px;
+					gap: 0;
+				}
+				#qf-review .qf .inspect {
+					padding: 7px;
+				}
+				#qf-review .qf .cols > .info {
+					display: none;
+				}
+				#qf-review .qf .inline {
+					display: flex;
+					background: var(--paper);
+					border-top: 1px solid var(--hair);
+					border-radius: 0 0 11px 11px;
+				}
+				#qf-review .qf .info {
+					padding: 12px;
+					border-left: 0;
+					--gap: 10px;
+					overflow: visible;
+				}
+				#qf-review .qf .flush {
+					min-height: 44px;
+				}
+				#qf-review .qf .edit {
+					padding: 0;
+					align-items: end;
+				}
+				#qf-review .qf .sheet {
+					border-radius: 18px 18px 0 0;
+					max-height: 99%;
+				}
+				#qf-review .qf .sheethead,
+				#qf-review .qf .foot {
+					padding: 10px 12px;
+				}
+				#qf-review .qf .fields {
+					padding: 12px;
+					--gap: 12px;
+				}
+				#qf-review .qf .fields :is(input:not([type='checkbox']), select) {
+					font-size: 16px;
+				}
+				#qf-review .qf .fields .rule {
+					grid-template-columns: 1.2fr 1fr 1.2fr auto;
+					padding: 5px;
+					gap: 3px;
+				}
+				#qf-review .qf .formbody > .info {
+					display: none;
+				}
+				#qf-review .qf .shortPreview {
+					display: flex;
+				}
+				#qf-review .qf .previewMode {
+					min-height: 44px;
+				}
+				#qf-review .qf .addHere {
+					min-width: 44px;
+				}
+				#qf-review .qf .cardrow .ic {
+					width: 44px;
+				}
+				#qf-review .qf .r.source {
+					flex-wrap: wrap;
+				}
+				#qf-review .qf .pills button {
+					min-height: 44px;
+				}
+				#qf-review .qf .foot .sm {
+					display: none;
+				}
+			}
+			@container (max-width:360px) {
+				#qf-review .qf .seg button {
+					font-size: 12px;
+					padding-inline: 6px;
+				}
+				#qf-review .qf .pophead .primary {
+					padding-inline: 7px;
+				}
+				#qf-review .qf .fields .rule {
+					grid-template-columns: 1fr 1fr 44px;
+				}
+				#qf-review .qf .rule select:nth-child(3) {
+					grid-column: 1/3;
+				}
+				#qf-review .qf .rule button {
+					grid-column: 3;
+					grid-row: 1/3;
+				}
+			}
+			@media (prefers-reduced-motion: reduce) {
+				#qf-review .qf * {
+					transition: none !important;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main>
+			<header>
+				<h1>Quick filters · Design study</h1>
+				<nav aria-label="Mockup controls">
+					<button type="button" data-screen="Desktop" aria-pressed="true">Desktop</button>
+					<button type="button" data-screen="Phone" aria-pressed="false">Phone</button>
+					<button type="button" id="reset">Reset both</button>
+				</nav>
+			</header>
+			<div id="qf-review" aria-label="Quick filters by screen size">
+				<section data-variant="Desktop" aria-label="Tasks base on desktop">
+					<div class="qf" aria-label="Desktop quick filters"></div>
+				</section>
+				<section data-variant="Phone" aria-label="Tasks base on a phone" hidden>
+					<div class="qf phone" aria-label="Phone quick filters"></div>
+				</section>
+			</div>
+			<footer>
+				<span>Sample data · Simulated conditions · Each layout keeps its own changes until reload.</span>
+				<span>Right-click or hold a pill for actions.</span>
+			</footer>
+		</main>
+		<script>
+			(() => {
+				const root = document.getElementById('qf-review');
+				// A small local set of line icons keeps the study usable without a server.
+				const paths = {
+					file: 'M5 2h9l5 5v15H5Z M14 2v6h5',
+					'file-text': 'M5 2h9l5 5v15H5Z M14 2v6h5 M8 12h8 M8 16h6',
+					'scan-eye': 'M2 12Q12 -2 22 12Q12 26 2 12Z M15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0',
+					'code-xml': 'M7 6l-5 6 5 6 M17 6l5 6-5 6 M14 3l-4 18',
+					'panel-right-close': 'M3 3h18v18H3Z M15 3v18 M7 8l4 4-4 4',
+					pencil: 'M4 15L17 2l5 5L9 20l-6 1Z M14 5l5 5',
+					copy: 'M8 8h13v13H8Z M15 5V2H2v13h3',
+					'circle-dashed': 'M21 12a9 9 0 1 0-18 0a9 9 0 1 0 18 0',
+					'table-2': 'M2 4h20v16H2Z M2 9h20 M2 14h20 M9 9v11',
+					database: 'M3 6C3 1 21 1 21 6S3 11 3 6V18C3 23 21 23 21 18V6 M3 12C3 17 21 17 21 12',
+					'chevron-down': 'M5 9l7 7 7-7',
+					'chevron-up': 'M5 15l7-7 7 7',
+					'chevron-right': 'M9 5l7 7-7 7',
+					pin: 'M7 3h10l-2 3v5l4 4H5l4-4V6Z M12 15v7',
+					'pin-off': 'M7 3h10l-2 3v5 M9 10l-4 5h10 M12 15v7 M2 2l20 20',
+					plus: 'M3 12h18M12 3v18',
+					x: 'M5 5l14 14 M5 19L19 5',
+					'panels-top-left': 'M3 3h18v18H3Z M3 9h18 M9 9v12',
+					'list-filter': 'M2 5h20M5 12h14M9 19h6',
+					search: 'M17 10a7 7 0 1 1-14 0a7 7 0 1 1 14 0 M15 15l6 6',
+					'trash-2': 'M3 6h18 M9 6V3h6v3 M5 6l1 15h12l1-15 M10 10v7 M14 10v7',
+				};
+				const icon = (n) =>
+					`<svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="${paths[n]}" ${n === 'circle-dashed' ? 'stroke-dasharray="3 4"' : ''}/></svg>`;
+				const screens = document.querySelectorAll('[data-screen]');
+				function showScreen(name) {
+					for (const section of root.querySelectorAll('[data-variant]'))
+						section.hidden = section.dataset.variant !== name;
+					for (const button of screens)
+						button.setAttribute('aria-pressed', String(button.dataset.screen === name));
+				}
+				for (const button of screens) button.addEventListener('click', () => showScreen(button.dataset.screen));
+				document.getElementById('reset').addEventListener('click', () => location.reload());
+				if (matchMedia('(max-width: 690px)').matches) showScreen('Phone');
+				const esc = (v) =>
+					String(v ?? '')
+						.replaceAll('&', '&amp;')
+						.replaceAll('<', '&lt;')
+						.replaceAll('>', '&gt;')
+						.replaceAll('"', '&quot;');
+				const btn = (a, t, c = '', attr = '') =>
+					`<button type="button" data-a="${a}" class="${c}" ${attr}>${t}</button>`;
+				const ib = (a, i, label, c = '', attr = '') =>
+					btn(a, icon(i), 'ic ' + c, 'aria-label="' + esc(label) + '" title="' + esc(label) + '" ' + attr);
+				const views = ['Open tasks', 'Studio', 'Personal', 'All tasks'];
+				const vals = {
+					Priority: ['High', 'Medium', 'Low'],
+					Due: ['Today', 'Tomorrow', 'Later'],
+					Area: ['Studio', 'Home'],
+					Status: ['Ready', 'Waiting', 'Done'],
+				};
+				const data = [
+					['Review launch brief', 'High', 'Today', 'Studio', 'Ready'],
+					['Order paper samples', 'Medium', 'Today', 'Studio', 'Waiting'],
+					['Book train tickets', 'High', 'Today', 'Home', 'Ready'],
+					['Send meeting notes', 'Low', 'Today', 'Studio', 'Ready'],
+					['Confirm print run', 'High', 'Tomorrow', 'Studio', 'Waiting'],
+					['Pick up dry cleaning', 'Low', 'Tomorrow', 'Home', 'Ready'],
+					['Check venue access', 'Medium', 'Tomorrow', 'Studio', 'Ready'],
+					['Renew library card', 'Low', 'Later', 'Home', 'Waiting'],
+					['Share final artwork', 'High', 'Later', 'Studio', 'Ready'],
+					['Replace desk lamp', 'Medium', 'Later', 'Home', 'Ready'],
+					['Pay studio invoice', 'High', 'Today', 'Studio', 'Done'],
+					['Collect parcel', 'Low', 'Tomorrow', 'Home', 'Done'],
+				].map(([name, Priority, Due, Area, Status]) => ({ name, Priority, Due, Area, Status }));
+				const base = (v) =>
+					data.filter((t) => [t.Status !== 'Done', t.Area === 'Studio', t.Area === 'Home', true][v]);
+				const baseRule = ['Status ≠ Done', 'Area = Studio', 'Area = Home', 'All notes'];
+				const mk = (id, name, desc, k, x, where, pin = [], on = []) => ({
+					id,
+					name,
+					desc,
+					rules: [[k, 'is', x]],
+					join: 'all',
+					where,
+					pin,
+					on,
+				});
+				const start = [
+					mk(1, 'Today', 'Tasks due today', 'Due', 'Today', [0, 1, 2, 3], [0, 1, 2], [0]),
+					mk(2, 'High priority', 'The work that needs attention first', 'Priority', 'High', [0, 1, 3], [0, 1]),
+					mk(3, 'Waiting', 'Blocked by someone else', 'Status', 'Waiting', [0, 1]),
+					mk(4, 'At home', 'Personal errands and chores', 'Area', 'Home', [2], [2]),
+					mk(5, 'Tomorrow', 'Get a head start on the next day', 'Due', 'Tomorrow', [1, 2, 3]),
+					mk(6, 'Ready to go', 'Studio work I can pick up now', 'Status', 'Ready', [0, 1]),
+				];
+				start[5].rules.push(['Area', 'is', 'Studio']);
+				const clone = (v) => JSON.parse(JSON.stringify(v));
+				const matches = (t, f) =>
+					f.rules[f.join === 'all' ? 'every' : 'some'](([k, op, x]) => (t[k] === x) === (op === 'is'));
+				const expr = (f) =>
+					f.rules
+						.map(([k, op, x]) => k.toLowerCase() + (op === 'is' ? ' == ' : ' != ') + JSON.stringify(x))
+						.join(f.join === 'all' ? ' && ' : ' || ');
+				const summary = (f) => f.desc || f.rules.map((r) => r.join(' ')).join(f.join === 'all' ? ' and ' : ' or ');
+				const options = (list, sel) =>
+					list.map((v) => `<option ${v === sel ? 'selected' : ''}>${esc(v)}</option>`).join('');
+				const init = (app, idx) => {
+					let fs = clone(start),
+						view = 0,
+						show = !idx,
+						sel = idx ? 0 : 2,
+						local = false,
+						q = '',
+						draft = null,
+						menu = 0,
+						mode = '',
+						scope = '',
+						before = '',
+						savedY = 0,
+						hold,
+						timer,
+						undo = null,
+						blockTap = false,
+						confirming = '';
+					let previewOpen = false,
+						whole = false;
+					const $ = (s) => app.querySelector(s),
+						get = (id) => fs.find((f) => f.id === id);
+					const here = (f) => f.where.includes(view),
+						active = (f) => f.on.includes(view),
+						pinned = (f) => f.pin.includes(view);
+					const flip = (arr, id) => (arr.includes(id) ? arr.filter((v) => v !== id) : arr.concat(id));
+					const live = (except = -1) =>
+						base(view).filter((t) => fs.every((f) => f.id === except || !active(f) || matches(t, f)));
+					const visible = () =>
+						fs.filter(
+							(f) =>
+								(!local || here(f)) &&
+								[f.name, summary(f), expr(f)].join(' ').toLowerCase().includes(q.trim().toLowerCase()),
+						);
+					const actives = () => fs.filter(active);
+					const snap = () => clone(fs);
+					const labelViews = (f) =>
+						f.where.length === 4
+							? 'All 4 views'
+							: f.where.length
+								? f.where.map((v) => views[v]).join(', ')
+								: 'Other views';
+					function pills() {
+						return (
+							fs
+								.filter(pinned)
+								.concat(fs.filter((f) => !pinned(f) && active(f)))
+								.map((f) =>
+									btn(
+										'pill/' + f.id,
+										esc(f.name),
+										'pill ' + (active(f) ? 'on' : ''),
+										'aria-pressed="' + active(f) + '" aria-haspopup="menu"',
+									),
+								)
+								.join('') +
+							(actives().length
+								? btn('clear', 'Clear', 'muted sm', 'aria-label="Clear active quick filters"')
+								: '')
+						);
+					}
+					function table() {
+						return (
+							`<div class="tr th"><span class="r">${icon('file-text')} Task</span><span>Priority</span><span>Due</span><span>Status</span></div>` +
+							live()
+								.map(
+									(t) =>
+										`<div class="tr"><span class="r">${icon('file')} ${t.name}</span><span><span class="tag ${t.Priority}">${t.Priority}</span></span><span>${t.Due}</span><span class="muted">${t.Status}</span></div>`,
+								)
+								.join('') +
+							(!live().length
+								? `<div class="stack empty"><b>No tasks match</b>${btn('clear', 'Clear quick filters', 'accent')}</div>`
+								: '')
+						);
+					}
+					function inspect(f, editing = false) {
+						if (f.rules.some((r) => !r[2]))
+							return (
+								'<div class="group"><div class="cap r">' +
+								icon('scan-eye') +
+								' Preview</div><div class="line muted">Choose a value to see matching tasks.</div></div>'
+							);
+						const pool = whole ? data : live(f.id),
+							hits = pool.filter((t) => matches(t, f));
+						const others = actives()
+							.filter((g) => g.id !== f.id)
+							.map((g) => g.name);
+						return `${!whole && editing && f.rules.length === 1 && f.rules[0].join('|') === ['Status|is not|Done', 'Area|is|Studio', 'Area|is|Home', ''][view] ? '<div class="warn">Already required by this view. Turning the pill off here will keep that rule.</div>' : ''}<div class="group"><div class="cap r">${icon('code-xml')} Query</div><div class="line"><code>${esc(expr(f))}</code></div></div>
+ <div class="group"><div class="cap r between"><span class="r">${icon('scan-eye')} Preview</span><span class="accent" aria-live="polite">${hits.length} of ${pool.length}</span></div>
+ <div class="line muted r between wrap"><span>${whole ? 'Entire base' : views[view] + (others.length ? ' + ' + esc(others.join(' + ')) : '')}</span>${btn('previewMode', whole ? 'Use current view' : 'Preview base', 'previewMode')}</div>
+ ${hits
+		.slice(0, 3)
+		.map((t) => `<div class="r line">${icon('file')} ${t.name}</div>`)
+		.join('')}
+ ${hits.length > 3 ? `<div class="line muted">+ ${hits.length - 3} more</div>` : ''}
+ ${!hits.length ? '<div class="line">No matches with these filters.</div>' : ''}</div>`;
+					}
+					function detail(f, small) {
+						return `<div class="info stack ${small ? 'inline' : ''}">${small ? '' : `<div class="r between"><div class="ttl">${esc(f.name)}</div>${ib('fold', 'panel-right-close', 'Close details')}</div>`}
+ <div class="r wrap">${btn('edit/' + f.id, icon('pencil') + ' Edit', 'outline')}${btn('copy/' + f.id, icon('copy') + ' Duplicate', 'outline')}</div>
+ <div class="r between"><div><b class="sm muted">Available in</b><div>${esc(labelViews(f))}</div></div>${btn('assign/' + f.id, 'Change', 'accent flush')}</div>
+ ${inspect(f)}</div>`;
+					}
+					function card(f, chosen) {
+						const isHere = here(f);
+						return `<div class="item ${chosen ? 'chosen' : ''}"><div class="cardrow">
+ ${isHere ? btn('switch/' + f.id, '<span></span>', 'switch', `role="switch" aria-checked="${active(f)}" aria-label="${esc(f.name)}"`) : '<span class="fromBase">' + icon('circle-dashed') + '</span>'}
+ ${btn('look/' + f.id, `<span><b>${esc(f.name)}</b><span class="desc">${esc(summary(f))}</span><span class="r source">${icon(isHere ? 'table-2' : 'database')}${isHere ? 'In this view' : f.where.length ? 'Other views' : 'Base only'}</span></span>` + icon(chosen ? 'chevron-down' : 'chevron-right'), 'inspect', `aria-expanded="${chosen}" aria-label="Inspect ${esc(f.name)}"`)}
+ ${isHere ? ib('pin/' + f.id, 'pin', (pinned(f) ? 'Unpin ' : 'Pin ') + f.name, pinned(f) ? 'pinned' : '', 'aria-pressed="' + pinned(f) + '"') : btn('add/' + f.id, 'Add', 'accent addHere', 'aria-label="Add ' + esc(f.name) + ' to ' + views[view] + '"')}
+ </div>${chosen ? detail(f, true) : ''}</div>`;
+					}
+					function list(reset = false) {
+						const box = $('.popup');
+						if (!show || !box) return;
+						const y = reset ? 0 : ($('.cards')?.scrollTop ?? savedY);
+						const filtered = visible(),
+							f = filtered.find((g) => g.id === sel);
+						const extra = fs.filter(
+							(g) =>
+								!here(g) && [g.name, summary(g), expr(g)].join(' ').toLowerCase().includes(q.trim().toLowerCase()),
+						).length;
+						box.innerHTML = `<div class="r pophead"><div class="seg" aria-label="Show quick filters">${btn('local', 'This view', local ? 'sel' : '', 'aria-pressed="' + local + '"')}${btn('all', 'Entire base', !local ? 'sel' : '', 'aria-pressed="' + !local + '"')}</div><div class="grow"></div>
+ ${btn('new', icon('plus') + ' New', 'primary', 'aria-label="New quick filter"')}</div>
+ <div class="cols ${f ? 'split' : ''}"><div class="stack cards">
+ ${filtered.map((g) => card(g, f === g)).join('') || '<div class="stack empty"><b>' + (q ? 'No matching filters' : 'No filters here yet') + '</b>' + btn('new', 'Create ' + esc(q.trim() || 'a quick filter'), 'accent') + '</div>'}
+ ${local && extra && q ? btn('all', 'Show ' + extra + ' more in this base', 'accent') : ''}</div>
+ ${f ? detail(f, false) : ''}</div>`;
+						size();
+						$('.cards').scrollTop = y;
+					}
+					function size() {
+						const box = $('.popup');
+						if (box)
+							box.style.height =
+								Math.max(
+									200,
+									Math.min(
+										526,
+										app.getBoundingClientRect().bottom -
+											box.getBoundingClientRect().top -
+											(app.clientWidth > 690 ? 14 : 0),
+									),
+								) + 'px';
+					}
+					function reveal() {
+						const item = $('.chosen'),
+							list = $('.cards');
+						if (item && list) {
+							const a = item.getBoundingClientRect(),
+								b = list.getBoundingClientRect();
+							if (a.top < b.top || a.bottom > b.bottom) list.scrollTop += a.top - b.top - 5;
+						}
+					}
+					function render() {
+						const focus = document.activeElement?.dataset?.a;
+						const baseY = $('.base')?.scrollTop || 0;
+						if ($('.cards')) savedY = $('.cards').scrollTop;
+						const count = actives().length;
+						app.innerHTML = `<div class="shell" ${draft ? 'inert' : ''}>
+ <div class="crumb r">${icon('panels-top-left')}<span class="muted">Workspace</span>${icon('chevron-right')}<b>Tasks</b></div>
+ <div class="view r">${icon('table-2')}<select aria-label="Current view" data-view>${options(views, views[view])}</select>
+ <span class="r native muted">${icon('list-filter')}${baseRule[view]}</span><div class="grow"></div><span class="muted" aria-live="polite">${live().length} of ${base(view).length} tasks</span></div>
+ <div class="tools"><div class="search r ${show ? 'open' : ''}">${icon('search')}<input type="text" data-search autocomplete="off" placeholder="Quick filters" aria-label="Search quick filters" aria-expanded="${show}" value="${esc(q)}">${count ? '<span class="num">' + count + ' on</span>' : ''}
+ ${ib('open', show ? 'chevron-up' : 'chevron-down', show ? 'Close quick filters' : 'Open quick filters')}</div>
+ <div class="r pills">${pills()}</div>${show ? '<div class="popup"></div>' : ''}</div>
+ <div class="base">${table()}</div></div>`;
+						list();
+						if (draft) editor();
+						if (menu) context();
+						size();
+						$('.base').scrollTop = baseY;
+						if (focus && !draft && !menu) {
+							const targets = app.querySelectorAll('[data-a="' + focus + '"]');
+							Array.from(targets)
+								.find((b) => b.offsetWidth)
+								?.focus({ preventScroll: true });
+						}
+					}
+					function context() {
+						const f = get(menu),
+							p = $('[data-a="pill/' + menu + '"]');
+						if (!p) return;
+						const b = p.getBoundingClientRect(),
+							a = app.getBoundingClientRect();
+						app.insertAdjacentHTML(
+							'beforeend',
+							`<div class="context" style="left:${Math.max(6, Math.min(b.left - a.left, app.clientWidth - 220))}px;top:${b.bottom - a.top + 5}px"><b>${esc(f.name)}</b>${btn('edit/' + menu, icon('pencil') + ' Edit')}${btn('pin/' + menu, icon(pinned(f) ? 'pin-off' : 'pin') + (pinned(f) ? ' Unpin' : ' Pin'))}${btn('assign/' + menu, icon('panels-top-left') + ' Choose views')}${btn('copy/' + menu, icon('copy') + ' Duplicate')}</div>`,
+						);
+						$('.context button').focus({ preventScroll: true });
+					}
+					function say(msg, prior) {
+						clearTimeout(timer);
+						$('.toast')?.remove();
+						undo = prior;
+						app.insertAdjacentHTML(
+							'beforeend',
+							`<div class="toast r" role="status">${esc(msg)}${prior ? btn('undo', 'Undo') : ''}</div>`,
+						);
+						timer = setTimeout(() => $('.toast')?.remove(), 4000);
+					}
+					function begin(action, id) {
+						const f = get(id);
+						draft = f ? clone(f) : mk(0, q.trim(), '', 'Priority', 'High', [view], [view]);
+						if (!f) draft.rules = [['Priority', 'is', '']];
+						if (action === 'copy') {
+							draft.id = 0;
+							draft.name += ' copy';
+							draft.on = [];
+							draft.where = [view];
+							draft.pin = [view];
+						}
+						mode = action;
+						menu = 0;
+						confirming = '';
+						previewOpen = false;
+						whole = false;
+						scope = draft.where.length === 4 ? 'all' : draft.where.length === 1 && here(draft) ? 'one' : 'pick';
+						before = JSON.stringify(draft);
+						render();
+						if (mode !== 'assign') {
+							$('[data-field=name]').focus({ preventScroll: true });
+							$('[data-field=name]').select();
+						} else $('.sheet button').focus({ preventScroll: true });
+					}
+					function choose() {
+						return `<div class="stack"><b>Available in</b>
+ <div class="seg">${[
+		['one', 'This view'],
+		['all', 'All 4 views'],
+		['pick', 'Selected'],
+ ]
+		.map(([key, t]) =>
+			btn('scope/' + key, t, scope === key ? 'sel' : '', 'aria-pressed="' + (scope === key) + '"'),
+		)
+		.join('')}</div>
+ ${scope === 'pick' ? '<div class="group">' + views.map((v, i) => `<label class="r check line"><input type="checkbox" data-where="${i}" ${draft.where.includes(i) ? 'checked' : ''}>${v}${i === view ? '<span class="sm muted">Current</span>' : ''}</label>`).join('') + '</div>' : ''}
+ ${here(draft) ? `<label class="r check"><input type="checkbox" data-pin ${pinned(draft) ? 'checked' : ''}>Pin in ${views[view]}</label>` : ''}
+ ${
+		draft.id && get(draft.id).where.some((i) => !draft.where.includes(i))
+			? `<div class="warn">Remove from ${get(draft.id)
+					.where.filter((i) => !draft.where.includes(i))
+					.map((i) => views[i])
+					.join(', ')}. Pins and active switches there will clear.</div>`
+			: ''
+ }
+ ${!draft.where.length ? '<div class="muted sm">Saved in the base only.</div>' : ''}</div>`;
+					}
+					function rule(r, i) {
+						return `<div class="rule">${[Object.keys(vals), ['is', 'is not'], vals[r[0]]].map((opts, j) => `<select aria-label="${['Property', 'Operator', 'Value'][j]} ${i + 1}" data-rule="${i}" data-col="${j}">${j === 2 && !r[j] ? '<option value="" disabled selected>Value</option>' : ''}${options(opts, r[j])}</select>`).join('')}${draft.rules.length > 1 ? ib('drop/' + i, 'x', 'Remove condition ' + (i + 1)) : ''}</div>`;
+					}
+					function validation() {
+						if (!draft.name.trim()) return 'Give this filter a name.';
+						if (fs.some((f) => f.id !== draft.id && f.name.toLowerCase() === draft.name.trim().toLowerCase()))
+							return 'This base already has a filter with that name.';
+						if (draft.rules.some((r) => !r[2])) return 'Choose a value for each condition.';
+						return '';
+					}
+					function editor() {
+						const pos = $('.formbody')?.scrollTop || 0;
+						$('.edit')?.remove();
+						const pick = mode === 'assign',
+							editing = !!draft.id;
+						const n = draft.where.length;
+						const title = pick
+							? 'Choose views'
+							: editing
+								? 'Edit quick filter'
+								: mode === 'copy'
+									? 'Duplicate quick filter'
+									: 'New quick filter';
+						const pool = whole ? data : live(draft.id);
+						const mini = draft.rules.some((r) => !r[2])
+							? ''
+							: btn(
+									'peek',
+									icon('scan-eye') +
+										' Preview · ' +
+										pool.filter((t) => matches(t, draft)).length +
+										' of ' +
+										pool.length +
+										icon(previewOpen ? 'chevron-up' : 'chevron-down'),
+									'accent outline',
+									'aria-expanded="' + previewOpen + '"',
+								);
+						const saveLabel = pick
+							? 'Save views'
+							: editing && n > 1
+								? 'Save for ' + n + ' views'
+								: editing
+									? 'Save changes'
+									: 'Create filter';
+						app.insertAdjacentHTML(
+							'beforeend',
+							`<div class="edit"><div class="sheet" role="dialog" aria-modal="true" aria-label="${title}" ${pick ? 'style="max-width:440px"' : ''}>
+ <div class="sheethead r between"><div class="ttl">${title}</div>${ib('cancel', 'x', 'Close editor')}</div>
+ <div class="formbody" ${pick ? 'style="grid-template-columns:1fr"' : ''}>
+ <div class="fields stack wrapNote">${
+		pick
+			? `<b class="ttl">${esc(draft.name)}</b>`
+			: `
+ <label class="field">Name<input data-field="name" maxlength="60" value="${esc(draft.name)}" placeholder="e.g. Urgent"></label>
+ <label class="field">Description (optional)<input data-field="desc" maxlength="160" value="${esc(draft.desc)}" placeholder="What does this show?"></label>
+ <div class="group"><div class="r cap between"><b>Conditions</b>${btn('plus', icon('plus') + ' Add condition', 'accent flush')}</div>
+ ${draft.rules.length > 1 ? `<div class="r line"><select data-join aria-label="Combine conditions">${options(['Match all', 'Match any'], draft.join === 'all' ? 'Match all' : 'Match any')}</select></div>` : ''}
+ ${draft.rules.map(rule).join('')}${!editing && view !== 3 && draft.rules.length === 1 && !draft.rules[0][2] ? '<div class="line">' + btn('copyView', icon('copy') + ' Copy from view · ' + baseRule[view], 'accent flush') + '</div>' : ''}</div>
+ <div class="shortPreview stack">${mini}${previewOpen ? inspect(draft, true) : ''}
+ ${editing && get(draft.id).where.length > 1 ? '<div class="warn">Shared by ' + esc(labelViews(get(draft.id))) + '. ' + btn('fork', 'Save as a new filter', 'accent flush') + '</div>' : ''}</div>`
+ }
+ ${choose()}
+ ${editing && !pick ? btn('delete', icon('trash-2') + ' Delete from base', 'danger') : ''}
+ <div data-error class="sm danger" role="alert">${draft.name && validation().includes('already') ? validation() : ''}</div>
+ </div>
+ ${
+		pick
+			? ''
+			: `<div class="info stack"><b class="muted sm">${whole ? 'Across the base' : 'If switched on in ' + views[view]}</b>${inspect(draft, true)}
+ ${editing && get(draft.id).where.length > 1 ? `<div class="warn">Shared by ${esc(labelViews(get(draft.id)))}. ${btn('fork', 'Save as a new filter', 'accent flush')}</div>` : ''}</div>`
+ }</div>
+ <div class="foot r wrap">${
+		confirming
+			? `<b>${confirming === 'delete' ? 'Delete from the base and every view?' : 'Discard unsaved changes?'}</b><div class="grow"></div>${btn('back', 'Keep editing')}${btn('confirm', confirming === 'delete' ? 'Delete' : 'Discard', 'outline danger')}`
+			: `
+ <span class="sm muted grow">${draft.id ? (get(draft.id).where.some((i) => !draft.where.includes(i)) ? 'Removed views lose their pins and switches.' : active(draft) ? 'On here · Saving updates results.' : 'Existing switches stay as set.') : 'Starts switched off.'}</span>${btn('cancel', 'Cancel')}${btn('save', saveLabel, 'primary', validation() ? 'disabled' : '')}`
+ }</div></div></div>`,
+						);
+						$('.formbody').scrollTop = pos;
+					}
+					function finish() {
+						whole = false;
+						draft = null;
+						confirming = '';
+						render();
+						reveal();
+						const target = $('.chosen .inspect') || $('[data-a="open"]');
+						target?.focus({ preventScroll: true });
+					}
+					function cancel() {
+						if (confirming) {
+							confirming = '';
+							editor();
+						} else if (before !== JSON.stringify(draft)) {
+							confirming = 'discard';
+							editor();
+							$('[data-a=back]').focus();
+						} else finish();
+					}
+					function save() {
+						if (validation()) return;
+						const old = snap(),
+							isNew = !draft.id;
+						draft.name = draft.name.trim();
+						draft.pin = draft.pin.filter((i) => draft.where.includes(i));
+						draft.on = draft.on.filter((i) => draft.where.includes(i));
+						if (isNew) {
+							draft.id = Math.max(0, ...fs.map((f) => f.id)) + 1;
+							fs.unshift(draft);
+						} else fs = fs.map((f) => (f.id === draft.id ? draft : f));
+						sel = draft.id;
+						if (!here(draft)) local = false;
+						if (!visible().includes(draft) || isNew) q = '';
+						show = true;
+						const msg = isNew ? 'Created · Off' : mode === 'assign' ? 'Views updated' : 'Changes saved';
+						finish();
+						say(msg, old);
+					}
+					function openSearch() {
+						if (!show && !draft) {
+							show = true;
+							menu = 0;
+							$('.context')?.remove();
+							$('.tools').insertAdjacentHTML('beforeend', '<div class="popup"></div>');
+							$('.search').classList.add('open');
+							$('[data-search]').setAttribute('aria-expanded', 'true');
+							$('.search button').outerHTML = ib('open', 'chevron-up', 'Close quick filters');
+							list();
+							reveal();
+						}
+					}
+					function dismiss() {
+						menu = 0;
+						show = false;
+						q = '';
+						sel = 0;
+						savedY = 0;
+						render();
+					}
+					function run(action) {
+						const [a, v] = action.split('/'),
+							id = Number(v),
+							f = get(id),
+							old = snap();
+						menu = 0;
+						if (['new', 'copy', 'edit', 'assign'].includes(a)) return begin(a, id);
+						if (a === 'peek') {
+							previewOpen = !previewOpen;
+							editor();
+							$('[data-a=peek]').focus({ preventScroll: true });
+							return;
+						}
+						if (a === 'previewMode') {
+							whole = !whole;
+							if (draft) editor();
+							else {
+								list();
+								reveal();
+							}
+							return;
+						}
+						if (a === 'save') return save();
+						if (a === 'cancel') return cancel();
+						if (a === 'delete' || a === 'back') {
+							confirming = a === 'delete' ? 'delete' : '';
+							return editor();
+						}
+						if (a === 'confirm') {
+							if (confirming === 'delete') {
+								fs = fs.filter((f) => f.id !== draft.id);
+								sel = 0;
+								finish();
+								say('Deleted from base', old);
+							} else finish();
+							return;
+						}
+						if (a === 'copyView') {
+							draft.rules = [
+								view === 0 ? ['Status', 'is not', 'Done'] : ['Area', 'is', view === 1 ? 'Studio' : 'Home'],
+							];
+							return editor();
+						}
+						if (a === 'fork') {
+							draft.id = 0;
+							draft.name += ' copy';
+							draft.on = [];
+							draft.where = [view];
+							draft.pin = [view];
+							scope = 'one';
+							mode = 'copy';
+							return editor();
+						}
+						if (a === 'scope') {
+							scope = v;
+							if (v === 'one') draft.where = [view];
+							if (v === 'all') draft.where = [0, 1, 2, 3];
+							return editor();
+						}
+						if (a === 'drop') {
+							draft.rules.splice(id, 1);
+							return editor();
+						}
+						if (a === 'plus') {
+							const k = Object.keys(vals).find((k) => !draft.rules.some((r) => r[0] === k)) || 'Priority';
+							draft.rules.push([k, 'is', '']);
+							editor();
+							$('.formbody')
+								.querySelector('[data-rule="' + (draft.rules.length - 1) + '"]')
+								.focus();
+							return;
+						}
+						if (a === 'open') {
+							if (show) {
+								dismiss();
+								$('[data-a=open]').focus({ preventScroll: true });
+							} else {
+								openSearch();
+								if (app.clientWidth > 690) $('[data-search]').focus();
+							}
+							return;
+						}
+						if (a === 'local' || a === 'all') {
+							local = a === 'local';
+							savedY = 0;
+							list(true);
+							$('[data-a="' + a + '"]').focus({ preventScroll: true });
+							return;
+						}
+						if (a === 'undo') {
+							if (undo) fs = undo;
+							undo = null;
+							render();
+							return;
+						}
+						if (a === 'look' || a === 'fold') {
+							whole = false;
+							sel = a === 'fold' || sel === id ? 0 : id;
+							render();
+							reveal();
+							return;
+						}
+						if (a === 'clear') {
+							fs.forEach((f) => (f.on = f.on.filter((i) => i !== view)));
+							render();
+							say('Quick filters cleared', old);
+							return;
+						}
+						if (a === 'switch' || a === 'pill') {
+							f.on = flip(f.on, view);
+							render();
+							return;
+						}
+						if (a === 'pin') {
+							f.pin = flip(f.pin, view);
+							render();
+							say(
+								(pinned(f) ? 'Pinned in ' : 'Unpinned in ') +
+									views[view] +
+									(!pinned(f) && active(f) ? ' · Still on' : ''),
+								old,
+							);
+							return;
+						}
+						if (a === 'add') {
+							f.where.push(view);
+							sel = id;
+							render();
+							reveal();
+							say('Added to ' + views[view] + ' · Off', old);
+						}
+					}
+					app.addEventListener('click', (e) => {
+						const b = e.target.closest('[data-a]');
+						if (blockTap && b?.dataset.a.startsWith('pill/')) {
+							blockTap = false;
+							return;
+						}
+						if (menu && !e.target.closest('.context')) {
+							menu = 0;
+							$('.context')?.remove();
+							return;
+						}
+						if (b) {
+							run(b.dataset.a);
+							return;
+						}
+						if (e.target.closest('.search')) {
+							openSearch();
+							$('[data-search]').focus();
+							return;
+						}
+						if (!draft && show && e.target.closest('.base,.crumb,.view') && !e.target.closest('[data-view]')) {
+							dismiss();
+						}
+					});
+					app.addEventListener('focusin', (e) => {
+						if (e.target.hasAttribute('data-search')) openSearch();
+					});
+					app.addEventListener('input', (e) => {
+						const t = e.target;
+						if (t.hasAttribute('data-search')) {
+							q = t.value;
+							sel = 0;
+							list(true);
+						}
+						if (t.dataset.field) {
+							draft[t.dataset.field] = t.value;
+							if (confirming) {
+								confirming = '';
+								editor();
+								$('[data-field="' + t.dataset.field + '"]').focus();
+								return;
+							}
+							$('[data-error]').textContent = validation().includes('already') ? validation() : '';
+							$('[data-a=save]').disabled = !!validation();
+						}
+					});
+					app.addEventListener('change', (e) => {
+						const t = e.target;
+						if (t.hasAttribute('data-view')) {
+							menu = 0;
+							view = t.selectedIndex;
+							whole = false;
+							sel = 0;
+							q = '';
+							savedY = 0;
+							render();
+							return;
+						}
+						if (!draft) return;
+						confirming = '';
+						if (t.hasAttribute('data-pin')) draft.pin = flip(draft.pin, view);
+						else if (t.hasAttribute('data-where')) draft.where = flip(draft.where, +t.dataset.where);
+						else if (t.hasAttribute('data-join')) draft.join = t.selectedIndex ? 'any' : 'all';
+						else if (t.hasAttribute('data-rule')) {
+							const r = draft.rules[+t.dataset.rule];
+							r[+t.dataset.col] = t.value;
+							if (t.dataset.col === '0') r[2] = '';
+						} else return;
+						const restoreFocus = t.hasAttribute('data-rule')
+							? '[data-rule="' + t.dataset.rule + '"][data-col="' + t.dataset.col + '"]'
+							: t.hasAttribute('data-where')
+								? '[data-where="' + t.dataset.where + '"]'
+								: t.hasAttribute('data-pin')
+									? '[data-pin]'
+									: '[data-join]';
+						editor();
+						$(restoreFocus)?.focus({ preventScroll: true });
+					});
+					app.addEventListener('keydown', (e) => {
+						if (e.key === 'Escape') {
+							e.preventDefault();
+							if (draft) cancel();
+							else if (menu) {
+								menu = 0;
+								render();
+							} else if (q) {
+								q = '';
+								$('[data-search]').value = '';
+								list(true);
+							} else {
+								dismiss();
+								$('[data-a=open]').focus();
+							}
+						} else if (e.target.hasAttribute('data-search') && ['ArrowDown', 'Enter'].includes(e.key)) {
+							e.preventDefault();
+							if (visible().length) {
+								sel = visible()[0].id;
+								render();
+								$('.chosen .inspect')?.focus();
+							} else if (e.key === 'Enter') begin('new');
+						} else if (draft && e.key === 'Enter' && e.target.hasAttribute('data-field') && !confirming) {
+							e.preventDefault();
+							save();
+						} else if (draft && e.key === 'Tab') {
+							const nodes = Array.from($('.sheet').querySelectorAll('button:not(:disabled),input,select'));
+							if (e.shiftKey && e.target === nodes[0]) {
+								e.preventDefault();
+								nodes.at(-1).focus();
+							} else if (!e.shiftKey && e.target === nodes.at(-1)) {
+								e.preventDefault();
+								nodes[0].focus();
+							}
+						}
+					});
+					function contextFor(b) {
+						menu = +b.dataset.a.split('/')[1];
+						render();
+					}
+					app.addEventListener('contextmenu', (e) => {
+						const b = e.target.closest('[data-a^="pill/"]');
+						if (b) {
+							e.preventDefault();
+							clearTimeout(hold);
+							contextFor(b);
+						}
+					});
+					app.addEventListener('pointerdown', (e) => {
+						blockTap = false;
+						const b = e.target.closest('[data-a^="pill/"]');
+						if (b && e.pointerType !== 'mouse') {
+							startX = e.clientX;
+							startY = e.clientY;
+							hold = setTimeout(() => {
+								blockTap = true;
+								contextFor(b);
+							}, 510);
+						}
+					});
+					let startX = 0,
+						startY = 0;
+					app.addEventListener('pointermove', (e) => {
+						if (Math.hypot(e.clientX - startX, e.clientY - startY) > 10) clearTimeout(hold);
+					});
+					for (const type of ['pointerup', 'pointercancel', 'pointerleave'])
+						app.addEventListener(type, () => clearTimeout(hold));
+					render();
+					new ResizeObserver(() => {
+						size();
+						reveal();
+					}).observe(app);
+				};
+				root.querySelectorAll('.qf').forEach(init);
+			})();
+		</script>
+	</body>
+</html>

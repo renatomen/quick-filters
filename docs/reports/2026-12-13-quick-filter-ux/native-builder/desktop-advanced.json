@@ -1,0 +1,79 @@
+{
+  "samples": 2310,
+  "controllers": 1,
+  "initial": [
+    [
+      "Open",
+      [
+        "Tasks/Alpha.md",
+        "Tasks/Delta.md"
+      ],
+      "true"
+    ]
+  ],
+  "same": true,
+  "transient": 0,
+  "writes": [],
+  "errors": [],
+  "redraws": 0,
+  "calls": {
+    "getViewConfig": 5,
+    "getProperties": 5,
+    "evaluateProperty": 71,
+    "getWidgetForProperty": 3,
+    "getEditorLanguageSupport": 2
+  },
+  "opened": [
+    {
+      "changes": [
+        {
+          "and": [
+            "priority == \"low\" && formula.label == \"open task\""
+          ]
+        }
+      ],
+      "afterClose": 0,
+      "initial": {
+        "and": [
+          "priority == \"high\""
+        ]
+      },
+      "captured": {
+        "value": {
+          "and": [
+            "priority == \"low\" && formula.label == \"open task\""
+          ]
+        },
+        "invalid": false,
+        "matches": [
+          "Beta"
+        ]
+      }
+    },
+    {
+      "changes": [],
+      "afterClose": 0,
+      "initial": {
+        "and": [
+          "priority == \"high\""
+        ]
+      }
+    },
+    {
+      "changes": [
+        {
+          "and": [
+            "priority == "
+          ]
+        }
+      ],
+      "afterClose": 0,
+      "initial": {
+        "and": [
+          "priority == \"high\""
+        ]
+      }
+    }
+  ],
+  "closed": true
+}

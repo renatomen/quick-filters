@@ -103,6 +103,8 @@ The [first integrated scan](https://github.com/renatomen/quick-filters/actions/r
 
 **U1** [Preview, AE1–AE8](plans/2026-12-13-1554-feat-quick-filter-drafts-plan.md). Baseline `4ef86bb` passed Linux and SonarQube with zero open issues. High offered Edit, Rename, Unpin, Remove and Delete, with no Preview. A malformed group raised an uncaught parser error in the adapter test. Preview now uses independent native conditions and reports invalid groups separately. In an isolated Obsidian session, low previewed Beta while Open kept Alpha and Delta. The base stayed byte-identical across both save windows. Phone emulation required dismissing native suggestions before Cancel. Build, lint, 191 unit tests, 27 verdict tests and coverage passed. Use the PR for the Linux run and gate on the submitted revision. Edit still copies into the view. Explicit draft saving and physical phone checks remain open.
 
+**Design evidence** The [approved design, mockup and experiment](reports/2026-12-13-quick-filter-ux/README.md) were absent from published main at `3e716bf`. That revision passed [15 Linux specs](https://github.com/renatomen/quick-filters/actions/runs/49060341395) and [SonarQube](https://github.com/renatomen/quick-filters/actions/runs/49060341328) with zero open issues. Restored the standalone files from the local design record. Verified the links, all 30 recorded sessions and an offline browser check of search, inspect, New and Cancel in both layouts.
+
 ### Original plugin build
 
 Status values: todo, in progress, done (with commit), blocked.

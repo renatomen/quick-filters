@@ -1,0 +1,118 @@
+{
+  "samples": 236,
+  "controllers": 2,
+  "initial": [
+    [
+      "Open",
+      [
+        "Tasks/Alpha.md",
+        "Tasks/Delta.md"
+      ],
+      null
+    ],
+    [
+      "Open",
+      [
+        "Tasks/Alpha.md",
+        "Tasks/Delta.md"
+      ],
+      "true"
+    ]
+  ],
+  "same": true,
+  "transient": 0,
+  "writes": [],
+  "errors": [],
+  "redraws": 0,
+  "calls": {
+    "getViewConfig": 6,
+    "getProperties": 6,
+    "evaluateProperty": 86,
+    "getWidgetForProperty": 5
+  },
+  "opened": [
+    {
+      "changes": [
+        {
+          "and": [
+            "priority == \"low\""
+          ]
+        }
+      ],
+      "afterClose": 0,
+      "initial": null,
+      "captured": {
+        "value": {
+          "and": [
+            "priority == \"low\""
+          ]
+        },
+        "invalid": false,
+        "matches": [
+          "Beta"
+        ]
+      }
+    },
+    {
+      "changes": [
+        {
+          "and": [
+            "priority == \"low\""
+          ]
+        }
+      ],
+      "afterClose": 0,
+      "initial": {
+        "and": [
+          "priority == \"high\""
+        ]
+      }
+    },
+    {
+      "changes": [
+        {
+          "and": [
+            "priority == \"low\"",
+            {
+              "or": [
+                "status == \"open\"",
+                "formula.label == \"open task\""
+              ]
+            }
+          ]
+        }
+      ],
+      "afterClose": 0,
+      "initial": {
+        "and": [
+          "priority == \"high\"",
+          {
+            "or": [
+              "status == \"open\"",
+              "formula.label == \"open task\""
+            ]
+          }
+        ]
+      },
+      "captured": {
+        "value": {
+          "and": [
+            "priority == \"low\"",
+            {
+              "or": [
+                "status == \"open\"",
+                "formula.label == \"open task\""
+              ]
+            }
+          ]
+        },
+        "invalid": false,
+        "matches": [
+          "Beta"
+        ]
+      }
+    }
+  ],
+  "closed": true,
+  "diskSame": true
+}
