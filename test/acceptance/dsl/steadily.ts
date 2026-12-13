@@ -8,11 +8,13 @@ import { setTimeout as pause } from 'node:timers/promises';
  */
 export async function steadily(check: () => Promise<void>, forMs: number, intervalMs = 100): Promise<void> {
 	const end = Date.now() + forMs;
-	for (;;) {
+	async function observe(): Promise<void> {
 		await check();
 		if (Date.now() >= end) {
 			return;
 		}
 		await pause(intervalMs);
+		return observe();
 	}
+	return observe();
 }
