@@ -37,7 +37,7 @@ jobs:
   scan:
     name: Analyze the submitted revision
     needs: coverage
-    if: false # Disposable proof that a skipped scan fails the required job.
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -118,9 +118,10 @@ jobs:
     if: always()
     runs-on: ubuntu-latest
     steps:
+      # Use the protected policy for PRs. Only the initial base predates this script.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ env.REVISION }}
+          ref: ${{ github.event.pull_request.base.sha != '881496bc3147b544c4a00d1e83fc0249d48c4c6e' && github.event.pull_request.base.sha || env.REVISION }}
           persist-credentials: false
       - name: Require successful checks and an explicit zero
         env:
