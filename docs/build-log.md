@@ -93,6 +93,8 @@ The [first integrated scan](https://github.com/renatomen/quick-filters/actions/r
 
 **U7.3** Main `b4b542e` had 11 issues including seven in the Bases adapter. Before and after the changes, 350 Markdown samples, own and inherited board methods, four evaluator outcomes and tab priority agreed. A numbered item test caught a disposable parser that accepted a closing fence too short. TypeScript rejected `Object.hasOwn` under the original libraries, so added the ES2022 Object declarations only, retaining the ES2021 target. Build, lint, 185 unit and 27 verdict tests, coverage and actionlint passed locally. Linux covers live discovery, switching and authoring.
 
+**U7.3b** The full scan on `2a35035` cleared the seven targeted issues and reported three more S6653 findings, leaving seven overall and zero new. All three lines were already in `881496b`. Twelve controlled cases confirmed the same restoration of own and inherited methods on queries, results and redraws, including when another plugin replaced a method later. Build, lint, 185 unit and 27 verdict tests, coverage and actionlint passed locally. Linux exercises narrowing and unload.
+
 ### Original plugin build
 
 Status values: todo, in progress, done (with commit), blocked.
