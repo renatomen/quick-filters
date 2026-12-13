@@ -228,7 +228,60 @@
 /* The controls a view has whatever it offers, in front of its toggles. */
 .quick-filters-controls {
 	display: flex;
+	position: relative;
 	align-items: center;
+	width: 8.5rem;
+	--icon-size: var(--icon-s);
+}
+
+.quick-filters-controls > :not(input) {
+	position: absolute;
+	pointer-events: none;
+	display: flex;
+	align-items: center;
+	color: var(--text-muted);
+}
+
+.quick-filters-search-icon {
+	inset-inline-start: var(--size-4-2);
+}
+
+.quick-filters-chevron {
+	inset-inline-end: var(--size-4-1);
+}
+
+.quick-filters-tools {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-2);
+	padding: var(--size-4-2) var(--size-4-3);
+	border-bottom: var(--border-width) solid var(--background-modifier-border);
+}
+
+.quick-filters-tools > span {
+	margin-inline-end: auto;
+	font-weight: var(--font-semibold);
+}
+
+.is-mobile .quick-filters-tools button {
+	min-width: 44px;
+	min-height: 44px;
+}
+
+@supports (position-anchor: --quick-filters) {
+	body:not(.is-mobile) .quick-filters-controls.is-browsing {
+		anchor-name: --quick-filters;
+	}
+
+	body:not(.is-mobile) .prompt.quick-filters-list {
+		position: fixed;
+		position-anchor: --quick-filters;
+		width: min(34rem, 96vw);
+		top: clamp(2vh, calc(anchor(bottom, 12vh) + 6px), 32vh);
+		left: clamp(2vw, anchor(left, 25vw), max(2vw, 98vw - 34rem));
+		max-height: 65vh;
+		margin: 0;
+	}
 }
 
 /* The row of its own, right under the header of a view, that holds its controls and toggles where the toolbar does not. */
@@ -238,6 +291,26 @@
 	gap: var(--size-2-2);
 	padding: var(--size-2-2) var(--size-4-2);
 	border-bottom: var(--border-width) solid var(--background-modifier-border);
+}
+
+/* A split pane can be narrower than the search field and one whole pill. */
+.quick-filters-row:has(> .quick-filters-controls) {
+	container-type: inline-size;
+	flex-wrap: wrap;
+}
+
+.quick-filters-row > .quick-filters-toggles {
+	flex: 1 1 0;
+}
+
+@container (width < 19rem) {
+	.quick-filters-row > .quick-filters-controls {
+		width: 100%;
+	}
+
+	.quick-filters-row > .quick-filters-toggles {
+		flex-basis: 100%;
+	}
 }
 
 /* The toggles give up room before any of Bases' own items does. */
@@ -258,7 +331,7 @@
 
 /* On a phone what is pressed in the row is large enough for a finger: 44 pixels each way at least. */
 .is-phone .quick-filters-row .quick-filters-toggle,
-.is-phone .quick-filters-row .quick-filters-controls button {
+.is-phone .quick-filters-row .quick-filters-controls input {
 	min-width: 44px;
 	min-height: 44px;
 }
@@ -289,10 +362,12 @@
 	color: var(--text-faint);
 }
 
-/* The control of the list holds its icon and, while quick filters are on, how many: it is as wide as both. */
-.quick-filters-list-control {
-	width: auto;
-	gap: var(--size-2-2);
+.quick-filters-controls input.quick-filters-list-control {
+	width: 100%;
+	padding-inline: 1.7rem 2.5rem;
+	font-size: var(--font-ui-small);
+	border-radius: var(--radius-l);
+	background-image: none;
 }
 
 /*
@@ -301,6 +376,7 @@
  * first quick filter is switched on, and up to nine.
  */
 .quick-filters-list-count {
+	inset-inline-end: 1.35rem;
 	min-width: 1ch;
 	font-size: var(--font-ui-smaller);
 	font-variant-numeric: tabular-nums;

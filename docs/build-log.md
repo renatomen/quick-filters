@@ -115,6 +115,8 @@ The [first integrated scan](https://github.com/renatomen/quick-filters/actions/r
 
 **U5.1** [AE8](plans/2026-12-13-1554-feat-quick-filter-drafts-plan.md). [Integrated Linux](https://github.com/renatomen/quick-filters/actions/runs/49068140571/job/150935202342) on `a5fd5f4` saw no preview after Edit. Twelve instrumented local phone entries passed, with the outgoing list and incoming draft briefly present together. The trace cannot establish which event was missed on Linux. The driver now waits for the actual menu entry to settle, taps it on the phone and requires the editor to arrive as well as the list to disappear. Twelve touch entries in the same session and the unchanged phone examples passed. Removed the diagnostic loop. No action retries, timeout increases or plugin changes. Build, lint, 236 unit and 27 verdict tests and coverage passed. See the repair PR for both Linux and analysis checks.
 
+**U6** [Search, AE31–AE32](plans/2026-12-13-1807-feat-quick-filter-search-plan.md). Typing `hi` left the old toolbar button focused with no list. The same keystrokes now show High alone. Search includes New and view actions. Both keyboard routes return focus to the field. A phone tap on New opens a draft. The field initially left only 14 px for pills in a 170 px pane, breaking the visibility and stable position examples. Search now takes a line of its own below 19 rem. Both split-pane cases passed. Build, lint, 236 unit and 27 verdict tests, coverage, search, surfaces and phone authoring passed. The desktop dropdown was inspected in the sandbox. Physical touch keyboards and pop-out composition are unverified. See the PR for Linux and analysis.
+
 ### Original plugin build
 
 Status values: todo, in progress, done (with commit), blocked.

@@ -2,7 +2,7 @@
 
 Narrow any Bases view with named, reusable quick filters you switch on and off, without changing the base file.
 
-A quick filter is a named condition, such as "Project" for `file.hasTag("project")`, that a base defines once. Each view of the base chooses which quick filters it offers. The pinned ones are toggles beside the view's toolbar; every one the view offers is in a list you open with the **Quick filters** button, and can search by caption. Switch one on and the view shows only the notes that meet it. Switch on several and a note must meet all of them, as well as the base's and the view's own filters: quick filters only ever narrow. Groups, summaries, counts and limits apply to what is left. The **Quick filters** button shows how many are on, so you can see that a view is narrowed even when the toggle that does it is not in sight.
+A quick filter is a named condition, such as "Project" for `file.hasTag("project")`, that a base defines once. Each view of the base chooses which quick filters it offers. The pinned ones are toggles beside the view's toolbar; every one the view offers is in a list you can search by caption from the **Filters** field. Switch one on and the view shows only the notes that meet it. Switch on several and a note must meet all of them, as well as the base's and the view's own filters: quick filters only ever narrow. Groups, summaries, counts and limits apply to what is left. The search field shows how many are on, so you can see that a view is narrowed even when the toggle that does it is not in sight.
 
 ## Switching never changes your files
 
@@ -12,7 +12,7 @@ Changing the quick filters themselves (saving, editing, renaming, pinning, delet
 
 ## Making quick filters in Obsidian
 
-You don't need to write any YAML. In a view's toolbar, the **Quick filter actions** button (three dots) offers:
+Tap **Filters** or type in the field beside the pills. Choose **+ New** to start a draft. The three dots inside search open the view actions. With the toolbar field focused, Enter opens search and Shift+Enter opens the actions directly.
 
 - **New quick filter** opens a blank draft with Obsidian’s condition editor. Name it, choose the conditions and check the preview. By default **Create** pins it here, switched off. The view keeps its own filter. **Cancel** discards the draft. Finish or remove any unfinished conditions before creating.
 - **Save filter as quick filter**: build a filter with Bases' own filter editor first. This asks for a caption and moves the view's filter into a new quick filter. If the view's filter requires all of several conditions, it asks whether to save the whole filter or one of them. The new quick filter is offered and pinned in this view and switched on there, so the view shows the same notes as before.

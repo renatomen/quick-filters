@@ -8,7 +8,7 @@ import { placeKey, type Place } from './state/place-key';
 import { SwitchStore } from './state/switch-store';
 import { looksOf, type Look } from './ui/looks';
 import { drawEditing } from './ui/editing';
-import { drawActionsControl, type ViewAction } from './ui/menu';
+import type { ViewAction } from './ui/menu';
 import { Notices } from './ui/notices';
 import { closeList, closeListOf, drawListControl } from './ui/picker';
 import { drawToggles } from './ui/toggles';
@@ -123,6 +123,7 @@ export default class QuickFiltersPlugin extends Plugin {
 				lookOf: ({ caption }) => looks.get(caption) ?? 'off',
 				onChoose: flip,
 				actionsOf,
+				viewActions: offering ? this.authoring.actionsOfView(offering) : [],
 			},
 			invalid,
 			// The list of the view, when it is open, stays open as long as the view offers the same, as the list shows it:
@@ -139,8 +140,6 @@ export default class QuickFiltersPlugin extends Plugin {
 				},
 			},
 		);
-		// What can be done about the quick filters of the view as a whole, in a menu beside the control of the list.
-		drawActionsControl(host, offering ? this.authoring.actionsOfView(offering) : []);
 		// A pinned quick filter has a toggle, and one that is not pinned has one while it narrows the view.
 		const toggles = drawToggles(host, offered, flip, invalid, actionsOf);
 		const narrowBySwitchedOn = (): void => {

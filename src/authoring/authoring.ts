@@ -64,12 +64,12 @@ export class Authoring {
 		this.edits.deleted(path);
 	}
 
-	/** What can be done about the quick filters of a view as a whole, for the menu beside the control of its list. */
+	/** What can be done about the quick filters of a view as a whole, for the menu in search. */
 	actionsOfView(offering: Offering): ViewAction[] {
 		const { base, viewName } = offering;
 		return [
 			{
-				title: 'New quick filter',
+				kind: 'create', title: 'New quick filter',
 				icon: 'plus',
 				withheld: () => Promise.resolve(this.whyNotEdit(offering)),
 				take: () => this.openDraft(offering),

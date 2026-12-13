@@ -1481,7 +1481,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 	}
 
 	/**
-	 * Opens the actions of quick filters of a view with their button in its toolbar and takes the
+	 * Opens the actions of quick filters in search and takes the
 	 * one that saves the filter of the view, as a user does. Returns the view in words, for
 	 * whoever has to say what went wrong after.
 	 */
@@ -1496,14 +1496,16 @@ export class WdioObsidianDriver implements ObsidianDriver {
 	}
 
 	async openActionsOfViewAt(place: Place): Promise<void> {
+		await this.openQuickFilterListAt(place);
+		await this.openViewActionsInSearch(lowerFirst(describePlace(place)));
+	}
+
+	private async openQuickFilterListAt(place: Place): Promise<void> {
 		await clickOnceClickable(
-			() => this.controlInHeaderAt(place, undefined, 'button.quick-filters-actions-button'),
-			`${describePlace(place)} shows no button that opens the actions of quick filters.`,
+			() => this.controlInHeaderAt(place, undefined, LIST_CONTROL_OF_PLACE),
+			`${describePlace(place)} shows no control that opens its list of quick filters.`,
 		);
-		await browser.waitUntil(() => atRest(ACTIONS_MENU), {
-			timeout: CONTROL_TIMEOUT_MS,
-			timeoutMsg: `The button of the actions of quick filters at ${describePlace(place)} opened no menu.`,
-		});
+		await quickFilterListOpened(`the view of ${lowerFirst(describePlace(place))}`);
 	}
 
 	async askToAddQuickFilterToView(base: string, view: string): Promise<void> {
@@ -1540,22 +1542,20 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		});
 	}
 
-	/**
-	 * Opens the actions of quick filters of a view with their button in its toolbar, as a user
-	 * does, and waits for the menu to come to rest. Returns the view in words, for whoever has to
-	 * say what went wrong after.
-	 */
 	private async openQuickFilterActions(base: string, view: string): Promise<string> {
 		const where = `the view "${view}" of the base "${base}"`;
-		await this.showView(base, view);
-		await click(ACTIONS_BUTTON, `The view "${view}" of the base "${base}" shows no button that opens the actions of quick filters.`);
-		// At the size of a phone Obsidian slides a menu up from the bottom edge, and what asks for the caption into place:
-		// a click meant for something in them while they move lands somewhere else.
-		await browser.waitUntil(() => atRest(ACTIONS_MENU), {
-			timeout: CONTROL_TIMEOUT_MS,
-			timeoutMsg: `The button of the actions of quick filters of ${where} opened no menu.`,
-		});
+		await this.openQuickFilterList(base, view);
+		await this.openViewActionsInSearch(where);
 		return where;
+	}
+
+	private async openViewActionsInSearch(where: string): Promise<void> {
+		await click(ACTIONS_BUTTON, `Search shows no quick filter actions for ${where}.`);
+		// On a phone the outgoing list and incoming menu can be on screen together.
+		await browser.waitUntil(async () => !(await this.quickFilterListOpen()) && (await atRest(ACTIONS_MENU)), {
+			timeout: CONTROL_TIMEOUT_MS,
+			timeoutMsg: `Search did not give way to the quick filter actions for ${where}.`,
+		});
 	}
 
 	async typeCaptionAsked(text: string): Promise<void> {
@@ -1638,8 +1638,8 @@ export class WdioObsidianDriver implements ObsidianDriver {
 	}
 
 	async openNewQuickFilter(base: string, view: string): Promise<void> {
-		await this.openQuickFilterActions(base, view);
-		await click(menuItem('New quick filter'), 'The view does not offer to create a quick filter.');
+		await this.openQuickFilterList(base, view);
+		await click(`${QUICK_FILTER_LIST} button.quick-filters-new`, 'Search does not offer to create a quick filter.', (await this.runsAsOnAPhone()) ? tap : undefined);
 	}
 
 	async nameNewQuickFilter(caption: string): Promise<void> {
@@ -1800,11 +1800,7 @@ export class WdioObsidianDriver implements ObsidianDriver {
 	async takeActionOnQuickFilterAt(place: Place, caption: string, action: QuickFilterAction): Promise<void> {
 		const where = `the quick filter "${caption}" of ${lowerFirst(describePlace(place))}`;
 		if (!(await this.quickFilterListOpen())) {
-			await clickOnceClickable(
-				() => this.controlInHeaderAt(place, undefined, LIST_CONTROL_OF_PLACE),
-				`${describePlace(place)} shows no control that opens its list of quick filters.`,
-			);
-			await quickFilterListOpened(`the view of ${lowerFirst(describePlace(place))}`);
+			await this.openQuickFilterListAt(place);
 		}
 		await this.openActionsInRowOf(caption, where);
 		await this.takeActionOfQuickFilter(caption, action, where);
@@ -1915,15 +1911,11 @@ export class WdioObsidianDriver implements ObsidianDriver {
 
 	async saveViewFilterAsQuickFilterByKeyboard(base: string, view: string, caption: string, condition?: string): Promise<void> {
 		const where = `the view "${view}" of the base "${base}"`;
-		await this.showView(base, view);
-		if (!(await this.goBackThroughToolbarByKeyboard(base, () => keyboardIsOn(ACTIONS_BUTTON)))) {
-			throw new Error(`The button that opens the actions of quick filters of ${where} was not reached with the keyboard.`);
-		}
-		// A key that presses a button.
-		await browser.keys(ENTER_KEY);
+		await this.reachQuickFilterSearch(base, view);
+		await browser.keys([SHIFT_KEY, ENTER_KEY]);
 		await browser.waitUntil(() => atRest(ACTIONS_MENU), {
 			timeout: CONTROL_TIMEOUT_MS,
-			timeoutMsg: `The button of the actions of quick filters of ${where} opened no menu at the key that presses it.`,
+			timeoutMsg: `Shift+Enter in search did not open quick filter actions for ${where}.`,
 		});
 		// A menu of Obsidian has one of its entries picked out once an arrow key is pressed, and the arrow keys move that.
 		const pickedOut = (): Promise<boolean> =>
@@ -1957,15 +1949,6 @@ export class WdioObsidianDriver implements ObsidianDriver {
 			timeout: CONTROL_TIMEOUT_MS,
 			timeoutMsg: 'What asked for the caption of a quick filter stayed open after the key that confirms.',
 		});
-	}
-
-	async keyboardShownOnQuickFilterActions(base: string, view: string): Promise<boolean> {
-		await this.showView(base, view);
-		await takeWindowAsInFront();
-		return browser.execute((selector) => {
-			const button = document.querySelector(selector);
-			return button !== null && button === document.activeElement && button.matches(':focus-visible');
-		}, ACTIONS_BUTTON);
 	}
 
 	async switchOnQuickFilter(base: string, view: string, caption: string): Promise<void> {
@@ -2168,14 +2151,23 @@ export class WdioObsidianDriver implements ObsidianDriver {
 		await quickFilterListOpened(`the view "${view}" of the base "${base}"`);
 	}
 
-	async openQuickFilterListByKeyboard(base: string, view: string): Promise<void> {
+	private async reachQuickFilterSearch(base: string, view: string): Promise<void> {
 		await this.showView(base, view);
 		if (!(await this.goBackThroughToolbarByKeyboard(base, () => keyboardIsOn(LIST_CONTROL)))) {
-			throw new Error(`The control that opens the list of quick filters of the view "${view}" of the base "${base}" was not reached with the keyboard.`);
+			throw new Error(`Quick filter search in the view "${view}" of the base "${base}" was not reached with the keyboard.`);
 		}
-		// A key that presses a button.
+	}
+
+	async openQuickFilterListByKeyboard(base: string, view: string): Promise<void> {
+		await this.reachQuickFilterSearch(base, view);
 		await browser.keys(ENTER_KEY);
 		await quickFilterListOpened(`the view "${view}" of the base "${base}"`);
+	}
+
+	async searchFromToolbar(base: string, view: string, words: string): Promise<void> {
+		await this.reachQuickFilterSearch(base, view);
+		await typeKeys(words);
+		await quickFilterListOpened(`the view "${view}" of the base "${base}" after typing "${words}"`);
 	}
 
 	async searchQuickFilterList(words: string): Promise<void> {
@@ -2309,20 +2301,17 @@ export class WdioObsidianDriver implements ObsidianDriver {
 	async quickFilterListControlIn(base: string, view: string): Promise<{ number: number | null; name: string; inSight: boolean }> {
 		await this.showView(base, view);
 		const control = await browser.execute((selector) => {
-			const button = document.querySelector<HTMLElement>(selector);
-			if (button === null) {
+			const field = document.querySelector<HTMLInputElement>(selector);
+			if (field === null) {
 				return null;
 			}
-			// What is drawn on the control beside its icon, when it is drawn and takes room there.
-			const drawn = Array.from(button.querySelectorAll<HTMLElement>('span'))
-				.filter((part) => part.isShown() && part.getBoundingClientRect().width > 0)
-				.map((part) => part.innerText.trim())
-				.join(' ');
-			const { left, right, top, bottom, width, height } = button.getBoundingClientRect();
+			const count = field.parentElement?.querySelector<HTMLElement>('span.quick-filters-list-count');
+			const drawn = count?.isShown() && count.getBoundingClientRect().width > 0 ? count.innerText.trim() : '';
+			const { left, right, top, bottom, width, height } = field.getBoundingClientRect();
 			const within = width > 0 && height > 0 && left >= 0 && top >= 0 && right <= window.innerWidth && bottom <= window.innerHeight;
 			// What a press in the middle of the control would land on.
 			const pressed = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
-			return { drawn, name: button.getAttribute('aria-label') ?? '', inSight: within && pressed !== null && button.contains(pressed) };
+			return { drawn, name: field.getAttribute('aria-label') ?? '', inSight: within && pressed === field };
 		}, LIST_CONTROL);
 		if (control === null) {
 			throw new Error(`The view "${view}" of the base "${base}" shows no control that opens its list of quick filters.`);
@@ -2980,10 +2969,10 @@ const UNAVAILABLE_WORDS = '.quick-filters-unavailable';
 const ACTIVE_TAB = '.workspace-leaf.mod-active';
 
 /**
- * The control that opens the list of quick filters of a place: a button of the plugin, in the toolbar of the place
+ * The field that opens the list of quick filters of a place, in the toolbar of the place
  * or in the row of its own the plugin puts right under the header of the place. Looked for in what holds both.
  */
-const LIST_CONTROL_OF_PLACE = 'button.quick-filters-list-control';
+const LIST_CONTROL_OF_PLACE = 'input.quick-filters-list-control';
 
 /** The control that opens the list of quick filters of the base in front. */
 const LIST_CONTROL = `${ACTIVE_TAB} ${LIST_CONTROL_OF_PLACE}`;
@@ -2994,8 +2983,8 @@ const QUICK_FILTER_LIST = '.prompt.quick-filters-list';
 /** The box of the open list of quick filters that what is searched for is typed in. */
 const QUICK_FILTER_LIST_SEARCH = `${QUICK_FILTER_LIST} .prompt-input`;
 
-/** The button that opens the actions of quick filters of the base in front: a button of the plugin, beside the control of the list. */
-const ACTIONS_BUTTON = `${ACTIVE_TAB} button.quick-filters-actions-button`;
+/** The view actions inside the open search. */
+const ACTIONS_BUTTON = `${QUICK_FILTER_LIST} button.quick-filters-actions-button`;
 
 /** The menu Obsidian has open over the window. */
 const ACTIONS_MENU = 'body > .menu';

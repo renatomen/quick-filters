@@ -383,7 +383,7 @@ describe('Making a quick filter from the filter of a view', () => {
 		await quickFilters.inView('Condition by keyboard', 'Everything').shouldShowAsOn('High');
 		await bases.base('Condition by keyboard').shouldDefineQuickFilters({ caption: 'High', criteria: 'priority == "high"' });
 		await bases.view('Condition by keyboard', 'Everything').shouldHaveAsItsOwnFilter({ and: ['file.hasTag("project")'] });
-		await quickFilters.inView('Condition by keyboard', 'Everything').shouldShowThatTheKeyboardIsOnTheActions();
+		await quickFilters.inView('Condition by keyboard', 'Everything').shouldShowThatTheKeyboardIsOnTheListControl();
 	});
 
 	it('should make a quick filter from the filter of a view with the keyboard alone, and leave the keyboard where it was', async () => {
@@ -396,7 +396,7 @@ describe('Making a quick filter from the filter of a view', () => {
 
 		await quickFilters.inView('By keyboard', 'Everything').shouldShowAsOn('Project');
 		await bases.view('By keyboard', 'Everything').shouldGoOnShowing('Alpha');
-		await quickFilters.inView('By keyboard', 'Everything').shouldShowThatTheKeyboardIsOnTheActions();
+		await quickFilters.inView('By keyboard', 'Everything').shouldShowThatTheKeyboardIsOnTheListControl();
 	});
 
 	it('should show the view unfiltered, and offer the quick filter switched off, where the base is opened on another device', async () => {
