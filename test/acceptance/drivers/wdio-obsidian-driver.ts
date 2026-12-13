@@ -1712,8 +1712,16 @@ export class WdioObsidianDriver implements ObsidianDriver {
 	}
 
 	async changePreviewPriority(priority: string): Promise<void> {
-		await click(`${PREVIEW} .filter-rhs-container [contenteditable="true"]`, 'The preview has no editable priority value.');
-		await browser.keys([CONTROL_KEY, 'a']);
+		const value = `${PREVIEW} .filter-rhs-container [contenteditable="true"]`;
+		await click(value, 'The preview has no editable priority value.');
+		if (await this.runsAsOnAPhone()) {
+			// Selecting the value on a phone opens the Advanced filter sheet over Cancel.
+			const previous = await browser.$(value).getText();
+			await browser.keys(END_KEY);
+			await inSequence(previous, () => browser.keys('Backspace'));
+		} else {
+			await browser.keys([CONTROL_KEY, 'a']);
+		}
 		await typeKeys(priority);
 		await browser.keys(TAB_KEY);
 	}
