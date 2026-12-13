@@ -91,6 +91,8 @@ The [first integrated scan](https://github.com/renatomen/quick-filters/actions/r
 
 **U7.2** Main `75c2b80` had 13 open issues including the save loop and key sort. A controlled clock and vault confirmed the same immediate success, transient read failure, success on read 81 and refusal after 80 waits of 50 ms before and after the change. Reversed Unicode keys including equivalent spellings still compare by code units. Build, lint, 184 unit and 27 verdict tests, coverage and actionlint passed locally. Linux exercises live saves and reopening.
 
+**U7.3** Main `b4b542e` had 11 issues including seven in the Bases adapter. Before and after the changes, 350 Markdown samples, own and inherited board methods, four evaluator outcomes and tab priority agreed. A numbered item test caught a disposable parser that accepted a closing fence too short. TypeScript rejected `Object.hasOwn` under the original libraries, so added the ES2022 Object declarations only, retaining the ES2021 target. Build, lint, 185 unit and 27 verdict tests, coverage and actionlint passed locally. Linux covers live discovery, switching and authoring.
+
 ### Original plugin build
 
 Status values: todo, in progress, done (with commit), blocked.

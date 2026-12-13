@@ -5,14 +5,18 @@
  */
 
 /** The first line of a base written in a note, also inside a quote or a list item: what comes before the fence, and the fence. */
-const START = /^([\s>]*(?:[-*+]\s+|\d+[.)]\s+)?)(`{3,}|~{3,})\s*base\s*$/;
+function opening(line: string): { before: string; fence: string } | null {
+	const before = /^[\s>]*(?:[-*+]\s+|\d+[.)]\s+)?/.exec(line)?.[0] ?? '';
+	const fence = /^(`{3,}|~{3,})\s*base\s*$/.exec(line.slice(before.length))?.[1];
+	return fence ? { before, fence } : null;
+}
 
 /** How many bases written in a note open on the lines above a line, counted from 0. */
 export function writtenBasesAbove(text: string, line: number): number {
 	return text
 		.split('\n')
 		.slice(0, line)
-		.filter((one) => START.test(one)).length;
+		.filter((one) => opening(one) !== null).length;
 }
 
 /**
@@ -23,18 +27,21 @@ export function writtenBasesAbove(text: string, line: number): number {
  */
 export function textOfWrittenBase(text: string, block: number): string | null {
 	const lines = text.split('\n').map((line) => line.replace(/\r$/, ''));
-	const starts = lines.flatMap((line, at) => (START.test(line) ? [at] : []));
+	const starts = lines.flatMap((line, at) => {
+		const found = opening(line);
+		return found ? [{ at, ...found }] : [];
+	});
 	const start = starts[block];
 	if (start === undefined) {
 		return null;
 	}
-	const [, before = '', fence = '```'] = START.exec(lines[start] ?? '') ?? [];
+	const { at, before, fence } = start;
 	// What a quote puts in front of each line of the block, or the room a list item takes.
 	const lead = before.includes('>') ? /^\s*(?:>\s?)+/ : new RegExp(`^ {0,${before.length}}`);
 	// Closed by a fence of the same mark, at least as long, with nothing after it.
-	const close = new RegExp(`^\\s*${fence.startsWith('`') ? '`' : '~'}{${fence.length},}\\s*$`);
+	const close = new RegExp(String.raw`^\s*${fence[0]}{${fence.length},}\s*$`);
 	const body: string[] = [];
-	for (const line of lines.slice(start + 1)) {
+	for (const line of lines.slice(at + 1)) {
 		const bare = line.replace(lead, '');
 		if (close.test(bare)) {
 			return body.map((one) => one.replace(/^\t+/, (tabs) => '    '.repeat(tabs.length))).join('\n');

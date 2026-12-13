@@ -45,8 +45,8 @@ export function whyInvalid(query: BasesQuery, criteria: Criteria, entries: Itera
 	let filters: BasesFilter;
 	try {
 		({ filters } = parse(query, criteria));
-	} catch (refusal) {
-		return `Bases refuses its criteria: ${said(refusal)}`;
+	} catch (error) {
+		return `Bases refuses its criteria: ${said(error)}`;
 	}
 	if (filters.hasError()) {
 		return CANNOT_READ;
@@ -54,8 +54,8 @@ export function whyInvalid(query: BasesQuery, criteria: Criteria, entries: Itera
 	for (const entry of entries) {
 		try {
 			filters.test(entry);
-		} catch (failure) {
-			return `Bases cannot apply its criteria: ${said(failure)}`;
+		} catch (error) {
+			return `Bases cannot apply its criteria: ${said(error)}`;
 		}
 	}
 	return null;
