@@ -6,7 +6,7 @@
 		<meta name="color-scheme" content="light dark" />
 		<meta
 			http-equiv="Content-Security-Policy"
-			content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+			content="default-src 'none'; script-src 'sha256-35hNZ+193+2PuiMRWEkxbnte3VYOPJfSHSAZkfe6ryU='; style-src 'sha256-590dw0vs33fKvwlRjfd+32MGrEC7xSXAZdCcPymIm4M='; base-uri 'none'; form-action 'none'"
 		/>
 		<title>Quick filters · Interactive design study</title>
 		<style>
@@ -298,6 +298,7 @@
 				font-size: 13px;
 			}
 			#qf-review .qf .base {
+				overscroll-behavior: contain;
 				border-top: 1px solid var(--hair);
 				overflow: auto;
 				height: 100%;
@@ -526,6 +527,8 @@
 				align-items: center;
 			}
 			#qf-review .qf .context {
+				max-height: 300px;
+				overflow: auto;
 				position: absolute;
 				z-index: 6;
 				width: 212px;
@@ -689,9 +692,6 @@
 				min-height: 26px;
 				padding: 1px 3px;
 			}
-			#qf-review .qf .base {
-				overscroll-behavior: contain;
-			}
 			#qf-review .qf .wrapNote {
 				overflow-wrap: anywhere;
 			}
@@ -700,10 +700,6 @@
 			}
 			#qf-review .qf .rule select {
 				min-width: 0;
-			}
-			#qf-review .qf .context {
-				max-height: 300px;
-				overflow: auto;
 			}
 			#qf-review .qf .shell {
 				height: 100%;
@@ -881,6 +877,12 @@
 					transition: none !important;
 				}
 			}
+			#qf-review .qf .sheet.assign-sheet {
+				max-width: 440px;
+			}
+			#qf-review .qf .formbody.assign-body {
+				grid-template-columns: 1fr;
+			}
 		</style>
 	</head>
 	<body>
@@ -979,7 +981,7 @@
 				const base = (v) =>
 					data.filter((t) => [t.Status !== 'Done', t.Area === 'Studio', t.Area === 'Home', true][v]);
 				const baseRule = ['Status ≠ Done', 'Area = Studio', 'Area = Home', 'All notes'];
-				const mk = (id, name, desc, k, x, where, pin = [], on = []) => ({
+				const mk = (id, name, desc, k, x, where, pin = []) => ({
 					id,
 					name,
 					desc,
@@ -987,18 +989,19 @@
 					join: 'all',
 					where,
 					pin,
-					on,
+					on: [],
 				});
 				const start = [
-					mk(1, 'Today', 'Tasks due today', 'Due', 'Today', [0, 1, 2, 3], [0, 1, 2], [0]),
+					mk(1, 'Today', 'Tasks due today', 'Due', 'Today', [0, 1, 2, 3], [0, 1, 2]),
 					mk(2, 'High priority', 'The work that needs attention first', 'Priority', 'High', [0, 1, 3], [0, 1]),
 					mk(3, 'Waiting', 'Blocked by someone else', 'Status', 'Waiting', [0, 1]),
 					mk(4, 'At home', 'Personal errands and chores', 'Area', 'Home', [2], [2]),
 					mk(5, 'Tomorrow', 'Get a head start on the next day', 'Due', 'Tomorrow', [1, 2, 3]),
 					mk(6, 'Ready to go', 'Studio work I can pick up now', 'Status', 'Ready', [0, 1]),
 				];
+				start[0].on.push(0);
 				start[5].rules.push(['Area', 'is', 'Studio']);
-				const clone = (v) => JSON.parse(JSON.stringify(v));
+				const clone = (v) => structuredClone(v);
 				const matches = (t, f) =>
 					f.rules[f.join === 'all' ? 'every' : 'some'](([k, op, x]) => (t[k] === x) === (op === 'is'));
 				const expr = (f) =>
@@ -1044,12 +1047,10 @@
 						);
 					const actives = () => fs.filter(active);
 					const snap = () => clone(fs);
-					const labelViews = (f) =>
-						f.where.length === 4
-							? 'All 4 views'
-							: f.where.length
-								? f.where.map((v) => views[v]).join(', ')
-								: 'Other views';
+					function labelViews(f) {
+						if (f.where.length === views.length) return 'All 4 views';
+						return f.where.length ? f.where.map((v) => views[v]).join(', ') : 'Other views';
+					}
 					function pills() {
 						return (
 							fs
@@ -1095,28 +1096,36 @@
 						const others = actives()
 							.filter((g) => g.id !== f.id)
 							.map((g) => g.name);
+						const scopeLabel = whole ? 'Entire base' : esc([views[view], ...others].join(' + '));
+						const rows = hits.slice(0, 3).map((t) => '<div class="r line">' + icon('file') + ' ' + t.name + '</div>').join('');
+						const more = hits.length > 3 ? '<div class="line muted">+ ' + (hits.length - 3) + ' more</div>' : '';
 						return `${!whole && editing && f.rules.length === 1 && f.rules[0].join('|') === ['Status|is not|Done', 'Area|is|Studio', 'Area|is|Home', ''][view] ? '<div class="warn">Already required by this view. Turning the pill off here will keep that rule.</div>' : ''}<div class="group"><div class="cap r">${icon('code-xml')} Query</div><div class="line"><code>${esc(expr(f))}</code></div></div>
  <div class="group"><div class="cap r between"><span class="r">${icon('scan-eye')} Preview</span><span class="accent" aria-live="polite">${hits.length} of ${pool.length}</span></div>
- <div class="line muted r between wrap"><span>${whole ? 'Entire base' : views[view] + (others.length ? ' + ' + esc(others.join(' + ')) : '')}</span>${btn('previewMode', whole ? 'Use current view' : 'Preview base', 'previewMode')}</div>
- ${hits
-		.slice(0, 3)
-		.map((t) => `<div class="r line">${icon('file')} ${t.name}</div>`)
-		.join('')}
- ${hits.length > 3 ? `<div class="line muted">+ ${hits.length - 3} more</div>` : ''}
+ <div class="line muted r between wrap"><span>${scopeLabel}</span>${btn('previewMode', whole ? 'Use current view' : 'Preview base', 'previewMode')}</div>
+ ${rows}
+ ${more}
  ${!hits.length ? '<div class="line">No matches with these filters.</div>' : ''}</div>`;
 					}
 					function detail(f, small) {
-						return `<div class="info stack ${small ? 'inline' : ''}">${small ? '' : `<div class="r between"><div class="ttl">${esc(f.name)}</div>${ib('fold', 'panel-right-close', 'Close details')}</div>`}
+						const header = small ? '' : `<div class="r between"><div class="ttl">${esc(f.name)}</div>${ib('fold', 'panel-right-close', 'Close details')}</div>`;
+						return `<div class="info stack ${small ? 'inline' : ''}">${header}
  <div class="r wrap">${btn('edit/' + f.id, icon('pencil') + ' Edit', 'outline')}${btn('copy/' + f.id, icon('copy') + ' Duplicate', 'outline')}</div>
  <div class="r between"><div><b class="sm muted">Available in</b><div>${esc(labelViews(f))}</div></div>${btn('assign/' + f.id, 'Change', 'accent flush')}</div>
  ${inspect(f)}</div>`;
 					}
 					function card(f, chosen) {
 						const isHere = here(f);
+						const elsewhere = f.where.length ? 'Other views' : 'Base only';
+						const source = isHere ? 'In this view' : elsewhere;
+						const switchAttrs = `role="switch" aria-checked="${active(f)}" aria-label="${esc(f.name)}"`;
+						const label = `<span><b>${esc(f.name)}</b><span class="desc">${esc(summary(f))}</span><span class="r source">${icon(isHere ? 'table-2' : 'database')}${source}</span></span>`;
+						const inspectAttrs = `aria-expanded="${chosen}" aria-label="Inspect ${esc(f.name)}"`;
+						const pinLabel = (pinned(f) ? 'Unpin ' : 'Pin ') + f.name;
+						const pinClass = pinned(f) ? 'pinned' : '';
 						return `<div class="item ${chosen ? 'chosen' : ''}"><div class="cardrow">
- ${isHere ? btn('switch/' + f.id, '<span></span>', 'switch', `role="switch" aria-checked="${active(f)}" aria-label="${esc(f.name)}"`) : '<span class="fromBase">' + icon('circle-dashed') + '</span>'}
- ${btn('look/' + f.id, `<span><b>${esc(f.name)}</b><span class="desc">${esc(summary(f))}</span><span class="r source">${icon(isHere ? 'table-2' : 'database')}${isHere ? 'In this view' : f.where.length ? 'Other views' : 'Base only'}</span></span>` + icon(chosen ? 'chevron-down' : 'chevron-right'), 'inspect', `aria-expanded="${chosen}" aria-label="Inspect ${esc(f.name)}"`)}
- ${isHere ? ib('pin/' + f.id, 'pin', (pinned(f) ? 'Unpin ' : 'Pin ') + f.name, pinned(f) ? 'pinned' : '', 'aria-pressed="' + pinned(f) + '"') : btn('add/' + f.id, 'Add', 'accent addHere', 'aria-label="Add ' + esc(f.name) + ' to ' + views[view] + '"')}
+ ${isHere ? btn('switch/' + f.id, '<span></span>', 'switch', switchAttrs) : '<span class="fromBase">' + icon('circle-dashed') + '</span>'}
+ ${btn('look/' + f.id, label + icon(chosen ? 'chevron-down' : 'chevron-right'), 'inspect', inspectAttrs)}
+ ${isHere ? ib('pin/' + f.id, 'pin', pinLabel, pinClass, 'aria-pressed="' + pinned(f) + '"') : btn('add/' + f.id, 'Add', 'accent addHere', 'aria-label="Add ' + esc(f.name) + ' to ' + views[view] + '"')}
  </div>${chosen ? detail(f, true) : ''}</div>`;
 					}
 					function list(reset = false) {
@@ -1194,8 +1203,11 @@
 							a = app.getBoundingClientRect();
 						app.insertAdjacentHTML(
 							'beforeend',
-							`<div class="context" style="left:${Math.max(6, Math.min(b.left - a.left, app.clientWidth - 220))}px;top:${b.bottom - a.top + 5}px"><b>${esc(f.name)}</b>${btn('edit/' + menu, icon('pencil') + ' Edit')}${btn('pin/' + menu, icon(pinned(f) ? 'pin-off' : 'pin') + (pinned(f) ? ' Unpin' : ' Pin'))}${btn('assign/' + menu, icon('panels-top-left') + ' Choose views')}${btn('copy/' + menu, icon('copy') + ' Duplicate')}</div>`,
+							`<div class="context"><b>${esc(f.name)}</b>${btn('edit/' + menu, icon('pencil') + ' Edit')}${btn('pin/' + menu, icon(pinned(f) ? 'pin-off' : 'pin') + (pinned(f) ? ' Unpin' : ' Pin'))}${btn('assign/' + menu, icon('panels-top-left') + ' Choose views')}${btn('copy/' + menu, icon('copy') + ' Duplicate')}</div>`,
 						);
+						const popup = $('.context');
+						popup.style.left = Math.max(6, Math.min(b.left - a.left, app.clientWidth - 220)) + 'px';
+						popup.style.top = b.bottom - a.top + 5 + 'px';
 						$('.context button').focus({ preventScroll: true });
 					}
 					function say(msg, prior) {
@@ -1224,7 +1236,7 @@
 						confirming = '';
 						previewOpen = false;
 						whole = false;
-						scope = draft.where.length === 4 ? 'all' : draft.where.length === 1 && here(draft) ? 'one' : 'pick';
+						scope = initialScope();
 						before = JSON.stringify(draft);
 						render();
 						if (mode !== 'assign') {
@@ -1232,31 +1244,48 @@
 							$('[data-field=name]').select();
 						} else $('.sheet button').focus({ preventScroll: true });
 					}
+					function initialScope() {
+						if (draft.where.length === views.length) return 'all';
+						return draft.where.length === 1 && here(draft) ? 'one' : 'pick';
+					}
+					function viewCheckbox(name, index) {
+						const checked = draft.where.includes(index) ? 'checked' : '';
+						const current = index === view ? '<span class="sm muted">Current</span>' : '';
+						return `<label class="r check line"><input type="checkbox" data-where="${index}" ${checked}>${name}${current}</label>`;
+					}
+					function removedViews() {
+						if (!draft.id) return [];
+						return get(draft.id).where.filter((i) => !draft.where.includes(i)).map((i) => views[i]);
+					}
 					function choose() {
-						return `<div class="stack"><b>Available in</b>
- <div class="seg">${[
-		['one', 'This view'],
-		['all', 'All 4 views'],
-		['pick', 'Selected'],
- ]
-		.map(([key, t]) =>
-			btn('scope/' + key, t, scope === key ? 'sel' : '', 'aria-pressed="' + (scope === key) + '"'),
-		)
-		.join('')}</div>
- ${scope === 'pick' ? '<div class="group">' + views.map((v, i) => `<label class="r check line"><input type="checkbox" data-where="${i}" ${draft.where.includes(i) ? 'checked' : ''}>${v}${i === view ? '<span class="sm muted">Current</span>' : ''}</label>`).join('') + '</div>' : ''}
- ${here(draft) ? `<label class="r check"><input type="checkbox" data-pin ${pinned(draft) ? 'checked' : ''}>Pin in ${views[view]}</label>` : ''}
- ${
-		draft.id && get(draft.id).where.some((i) => !draft.where.includes(i))
-			? `<div class="warn">Remove from ${get(draft.id)
-					.where.filter((i) => !draft.where.includes(i))
-					.map((i) => views[i])
-					.join(', ')}. Pins and active switches there will clear.</div>`
-			: ''
- }
- ${!draft.where.length ? '<div class="muted sm">Saved in the base only.</div>' : ''}</div>`;
+						const choices = [
+							['one', 'This view'],
+							['all', 'All 4 views'],
+							['pick', 'Selected'],
+						];
+						const buttons = choices.map(([key, text]) => {
+							const selected = scope === key;
+							return btn('scope/' + key, text, selected ? 'sel' : '', 'aria-pressed="' + selected + '"');
+						});
+						const fields = ['<div class="stack"><b>Available in</b>', '<div class="seg">' + buttons.join('') + '</div>'];
+						if (scope === 'pick') fields.push('<div class="group">' + views.map(viewCheckbox).join('') + '</div>');
+						if (here(draft)) {
+							const checked = pinned(draft) ? 'checked' : '';
+							fields.push(`<label class="r check"><input type="checkbox" data-pin ${checked}>Pin in ${views[view]}</label>`);
+						}
+						const removed = removedViews();
+						if (removed.length) fields.push(`<div class="warn">Remove from ${removed.join(', ')}. Pins and active switches there will clear.</div>`);
+						if (!draft.where.length) fields.push('<div class="muted sm">Saved in the base only.</div>');
+						return fields.join('\n') + '</div>';
 					}
 					function rule(r, i) {
-						return `<div class="rule">${[Object.keys(vals), ['is', 'is not'], vals[r[0]]].map((opts, j) => `<select aria-label="${['Property', 'Operator', 'Value'][j]} ${i + 1}" data-rule="${i}" data-col="${j}">${j === 2 && !r[j] ? '<option value="" disabled selected>Value</option>' : ''}${options(opts, r[j])}</select>`).join('')}${draft.rules.length > 1 ? ib('drop/' + i, 'x', 'Remove condition ' + (i + 1)) : ''}</div>`;
+						const labels = ['Property', 'Operator', 'Value'];
+						const selects = [Object.keys(vals), ['is', 'is not'], vals[r[0]]].map((opts, j) => {
+							const placeholder = j === 2 && !r[j] ? '<option value="" disabled selected>Value</option>' : '';
+							return `<select aria-label="${labels[j]} ${i + 1}" data-rule="${i}" data-col="${j}">${placeholder}${options(opts, r[j])}</select>`;
+						});
+						const remove = draft.rules.length > 1 ? ib('drop/' + i, 'x', 'Remove condition ' + (i + 1)) : '';
+						return `<div class="rule">${selects.join('')}${remove}</div>`;
 					}
 					function validation() {
 						if (!draft.name.trim()) return 'Give this filter a name.';
@@ -1265,73 +1294,93 @@
 						if (draft.rules.some((r) => !r[2])) return 'Choose a value for each condition.';
 						return '';
 					}
+					function editorTitle() {
+						if (mode === 'assign') return 'Choose views';
+						if (draft.id) return 'Edit quick filter';
+						return mode === 'copy' ? 'Duplicate quick filter' : 'New quick filter';
+					}
+					function saveLabel() {
+						if (mode === 'assign') return 'Save views';
+						if (!draft.id) return 'Create filter';
+						const n = draft.where.length;
+						return n > 1 ? 'Save for ' + n + ' views' : 'Save changes';
+					}
+					function previewButton() {
+						if (draft.rules.some((r) => !r[2])) return '';
+						const pool = whole ? data : live(draft.id);
+						const count = pool.filter((t) => matches(t, draft)).length;
+						const arrow = icon(previewOpen ? 'chevron-up' : 'chevron-down');
+						const text = icon('scan-eye') + ' Preview · ' + count + ' of ' + pool.length + arrow;
+						return btn('peek', text, 'accent outline', 'aria-expanded="' + previewOpen + '"');
+					}
+					function sharedWarning() {
+						if (!draft.id || get(draft.id).where.length <= 1) return '';
+						const fork = btn('fork', 'Save as a new filter', 'accent flush');
+						return `<div class="warn">Shared by ${esc(labelViews(get(draft.id)))}. ${fork}</div>`;
+					}
+					function joinPicker() {
+						if (draft.rules.length <= 1) return '';
+						const selected = draft.join === 'all' ? 'Match all' : 'Match any';
+						return `<div class="r line"><select data-join aria-label="Combine conditions">${options(['Match all', 'Match any'], selected)}</select></div>`;
+					}
+					function copyViewButton() {
+						if (draft.id || view === 3 || draft.rules.length !== 1 || draft.rules[0][2]) return '';
+						const text = icon('copy') + ' Copy from view · ' + baseRule[view];
+						return '<div class="line">' + btn('copyView', text, 'accent flush') + '</div>';
+					}
+					function editorFields() {
+						if (mode === 'assign') return `<b class="ttl">${esc(draft.name)}</b>`;
+						const mini = previewOpen ? inspect(draft, true) : '';
+						return `
+						<label class="field">Name<input data-field="name" maxlength="60" value="${esc(draft.name)}" placeholder="e.g. Urgent"></label>
+						<label class="field">Description (optional)<input data-field="desc" maxlength="160" value="${esc(draft.desc)}" placeholder="What does this show?"></label>
+						<div class="group"><div class="r cap between"><b>Conditions</b>${btn('plus', icon('plus') + ' Add condition', 'accent flush')}</div>
+						${joinPicker()}
+						${draft.rules.map(rule).join('')}${copyViewButton()}</div>
+						<div class="shortPreview stack">${previewButton()}${mini}
+						${sharedWarning()}</div>`;
+					}
+					function editorInfo() {
+						if (mode === 'assign') return '';
+						const title = whole ? 'Across the base' : 'If switched on in ' + views[view];
+						return `<div class="info stack"><b class="muted sm">${title}</b>${inspect(draft, true)}
+						${sharedWarning()}</div>`;
+					}
+					function saveImpact() {
+						if (!draft.id) return 'Starts switched off.';
+						if (removedViews().length) return 'Removed views lose their pins and switches.';
+						return active(draft) ? 'On here · Saving updates results.' : 'Existing switches stay as set.';
+					}
+					function editorFooter(problem) {
+						if (confirming) {
+							const deleting = confirming === 'delete';
+							const question = deleting ? 'Delete from the base and every view?' : 'Discard unsaved changes?';
+							const confirmButton = btn('confirm', deleting ? 'Delete' : 'Discard', 'outline danger');
+							return `<b>${question}</b><div class="grow"></div>${btn('back', 'Keep editing')}${confirmButton}`;
+						}
+						const saveButton = btn('save', saveLabel(), 'primary', problem ? 'disabled' : '');
+						return `<span class="sm muted grow">${saveImpact()}</span>${btn('cancel', 'Cancel')}${saveButton}`;
+					}
 					function editor() {
 						const pos = $('.formbody')?.scrollTop || 0;
 						$('.edit')?.remove();
-						const pick = mode === 'assign',
-							editing = !!draft.id;
-						const n = draft.where.length;
-						const title = pick
-							? 'Choose views'
-							: editing
-								? 'Edit quick filter'
-								: mode === 'copy'
-									? 'Duplicate quick filter'
-									: 'New quick filter';
-						const pool = whole ? data : live(draft.id);
-						const mini = draft.rules.some((r) => !r[2])
-							? ''
-							: btn(
-									'peek',
-									icon('scan-eye') +
-										' Preview · ' +
-										pool.filter((t) => matches(t, draft)).length +
-										' of ' +
-										pool.length +
-										icon(previewOpen ? 'chevron-up' : 'chevron-down'),
-									'accent outline',
-									'aria-expanded="' + previewOpen + '"',
-								);
-						const saveLabel = pick
-							? 'Save views'
-							: editing && n > 1
-								? 'Save for ' + n + ' views'
-								: editing
-									? 'Save changes'
-									: 'Create filter';
+						const pick = mode === 'assign';
+						const title = editorTitle();
+						const problem = validation();
+						const error = draft.name && problem.includes('already') ? problem : '';
+						const remove = draft.id && !pick ? btn('delete', icon('trash-2') + ' Delete from base', 'danger') : '';
 						app.insertAdjacentHTML(
 							'beforeend',
-							`<div class="edit"><div class="sheet" role="dialog" aria-modal="true" aria-label="${title}" ${pick ? 'style="max-width:440px"' : ''}>
- <div class="sheethead r between"><div class="ttl">${title}</div>${ib('cancel', 'x', 'Close editor')}</div>
- <div class="formbody" ${pick ? 'style="grid-template-columns:1fr"' : ''}>
- <div class="fields stack wrapNote">${
-		pick
-			? `<b class="ttl">${esc(draft.name)}</b>`
-			: `
- <label class="field">Name<input data-field="name" maxlength="60" value="${esc(draft.name)}" placeholder="e.g. Urgent"></label>
- <label class="field">Description (optional)<input data-field="desc" maxlength="160" value="${esc(draft.desc)}" placeholder="What does this show?"></label>
- <div class="group"><div class="r cap between"><b>Conditions</b>${btn('plus', icon('plus') + ' Add condition', 'accent flush')}</div>
- ${draft.rules.length > 1 ? `<div class="r line"><select data-join aria-label="Combine conditions">${options(['Match all', 'Match any'], draft.join === 'all' ? 'Match all' : 'Match any')}</select></div>` : ''}
- ${draft.rules.map(rule).join('')}${!editing && view !== 3 && draft.rules.length === 1 && !draft.rules[0][2] ? '<div class="line">' + btn('copyView', icon('copy') + ' Copy from view · ' + baseRule[view], 'accent flush') + '</div>' : ''}</div>
- <div class="shortPreview stack">${mini}${previewOpen ? inspect(draft, true) : ''}
- ${editing && get(draft.id).where.length > 1 ? '<div class="warn">Shared by ' + esc(labelViews(get(draft.id))) + '. ' + btn('fork', 'Save as a new filter', 'accent flush') + '</div>' : ''}</div>`
- }
- ${choose()}
- ${editing && !pick ? btn('delete', icon('trash-2') + ' Delete from base', 'danger') : ''}
- <div data-error class="sm danger" role="alert">${draft.name && validation().includes('already') ? validation() : ''}</div>
- </div>
- ${
-		pick
-			? ''
-			: `<div class="info stack"><b class="muted sm">${whole ? 'Across the base' : 'If switched on in ' + views[view]}</b>${inspect(draft, true)}
- ${editing && get(draft.id).where.length > 1 ? `<div class="warn">Shared by ${esc(labelViews(get(draft.id)))}. ${btn('fork', 'Save as a new filter', 'accent flush')}</div>` : ''}</div>`
- }</div>
- <div class="foot r wrap">${
-		confirming
-			? `<b>${confirming === 'delete' ? 'Delete from the base and every view?' : 'Discard unsaved changes?'}</b><div class="grow"></div>${btn('back', 'Keep editing')}${btn('confirm', confirming === 'delete' ? 'Delete' : 'Discard', 'outline danger')}`
-			: `
- <span class="sm muted grow">${draft.id ? (get(draft.id).where.some((i) => !draft.where.includes(i)) ? 'Removed views lose their pins and switches.' : active(draft) ? 'On here · Saving updates results.' : 'Existing switches stay as set.') : 'Starts switched off.'}</span>${btn('cancel', 'Cancel')}${btn('save', saveLabel, 'primary', validation() ? 'disabled' : '')}`
- }</div></div></div>`,
+							`<div class="edit"><div class="sheet${pick ? ' assign-sheet' : ''}" role="dialog" aria-modal="true" aria-label="${title}">
+							<div class="sheethead r between"><div class="ttl">${title}</div>${ib('cancel', 'x', 'Close editor')}</div>
+							<div class="formbody${pick ? ' assign-body' : ''}">
+							<div class="fields stack wrapNote">${editorFields()}
+							${choose()}
+							${remove}
+							<div data-error class="sm danger" role="alert">${error}</div>
+							</div>
+							${editorInfo()}</div>
+							<div class="foot r wrap">${editorFooter(problem)}</div></div></div>`,
 						);
 						$('.formbody').scrollTop = pos;
 					}
@@ -1369,7 +1418,8 @@
 						if (!here(draft)) local = false;
 						if (!visible().includes(draft) || isNew) q = '';
 						show = true;
-						const msg = isNew ? 'Created · Off' : mode === 'assign' ? 'Views updated' : 'Changes saved';
+						const update = mode === 'assign' ? 'Views updated' : 'Changes saved';
+						const msg = isNew ? 'Created · Off' : update;
 						finish();
 						say(msg, old);
 					}
@@ -1401,6 +1451,14 @@
 							old = snap();
 						menu = 0;
 						if (['new', 'copy', 'edit', 'assign'].includes(a)) return begin(a, id);
+						if (a === 'save') return save();
+						if (a === 'cancel') return cancel();
+						if (['delete', 'back', 'confirm', 'copyView', 'fork'].includes(a)) return draftAction(a, old);
+						if (['scope', 'drop', 'plus'].includes(a)) return updateDraft(a, v, id);
+						if (['switch', 'pill', 'pin', 'add', 'clear'].includes(a)) return applyFilterAction(a, f, id, old);
+						navigate(a, id);
+					}
+					function navigate(a, id) {
 						if (a === 'peek') {
 							previewOpen = !previewOpen;
 							editor();
@@ -1414,56 +1472,6 @@
 								list();
 								reveal();
 							}
-							return;
-						}
-						if (a === 'save') return save();
-						if (a === 'cancel') return cancel();
-						if (a === 'delete' || a === 'back') {
-							confirming = a === 'delete' ? 'delete' : '';
-							return editor();
-						}
-						if (a === 'confirm') {
-							if (confirming === 'delete') {
-								fs = fs.filter((f) => f.id !== draft.id);
-								sel = 0;
-								finish();
-								say('Deleted from base', old);
-							} else finish();
-							return;
-						}
-						if (a === 'copyView') {
-							draft.rules = [
-								view === 0 ? ['Status', 'is not', 'Done'] : ['Area', 'is', view === 1 ? 'Studio' : 'Home'],
-							];
-							return editor();
-						}
-						if (a === 'fork') {
-							draft.id = 0;
-							draft.name += ' copy';
-							draft.on = [];
-							draft.where = [view];
-							draft.pin = [view];
-							scope = 'one';
-							mode = 'copy';
-							return editor();
-						}
-						if (a === 'scope') {
-							scope = v;
-							if (v === 'one') draft.where = [view];
-							if (v === 'all') draft.where = [0, 1, 2, 3];
-							return editor();
-						}
-						if (a === 'drop') {
-							draft.rules.splice(id, 1);
-							return editor();
-						}
-						if (a === 'plus') {
-							const k = Object.keys(vals).find((k) => !draft.rules.some((r) => r[0] === k)) || 'Priority';
-							draft.rules.push([k, 'is', '']);
-							editor();
-							$('.formbody')
-								.querySelector('[data-rule="' + (draft.rules.length - 1) + '"]')
-								.focus();
 							return;
 						}
 						if (a === 'open') {
@@ -1494,8 +1502,59 @@
 							sel = a === 'fold' || sel === id ? 0 : id;
 							render();
 							reveal();
+						}
+					}
+					function draftAction(a, old) {
+						if (a === 'delete' || a === 'back') {
+							confirming = a === 'delete' ? 'delete' : '';
+							return editor();
+						}
+						if (a === 'confirm') {
+							if (confirming === 'delete') {
+								fs = fs.filter((f) => f.id !== draft.id);
+								sel = 0;
+								finish();
+								say('Deleted from base', old);
+							} else finish();
 							return;
 						}
+						if (a === 'copyView') {
+							const area = view === 1 ? 'Studio' : 'Home';
+							draft.rules = [view === 0 ? ['Status', 'is not', 'Done'] : ['Area', 'is', area]];
+							return editor();
+						}
+						if (a === 'fork') {
+							draft.id = 0;
+							draft.name += ' copy';
+							draft.on = [];
+							draft.where = [view];
+							draft.pin = [view];
+							scope = 'one';
+							mode = 'copy';
+							return editor();
+						}
+					}
+					function updateDraft(a, v, id) {
+						if (a === 'scope') {
+							scope = v;
+							if (v === 'one') draft.where = [view];
+							if (v === 'all') draft.where = [0, 1, 2, 3];
+							return editor();
+						}
+						if (a === 'drop') {
+							draft.rules.splice(id, 1);
+							return editor();
+						}
+						if (a === 'plus') {
+							const k = Object.keys(vals).find((k) => !draft.rules.some((r) => r[0] === k)) || 'Priority';
+							draft.rules.push([k, 'is', '']);
+							editor();
+							$('.formbody')
+								.querySelector('[data-rule="' + (draft.rules.length - 1) + '"]')
+								.focus();
+						}
+					}
+					function applyFilterAction(a, f, id, old) {
 						if (a === 'clear') {
 							fs.forEach((f) => (f.on = f.on.filter((i) => i !== view)));
 							render();
@@ -1551,11 +1610,11 @@
 						}
 					});
 					app.addEventListener('focusin', (e) => {
-						if (e.target.hasAttribute('data-search')) openSearch();
+						if (e.target.dataset.search !== undefined) openSearch();
 					});
 					app.addEventListener('input', (e) => {
 						const t = e.target;
-						if (t.hasAttribute('data-search')) {
+						if (t.dataset.search !== undefined) {
 							q = t.value;
 							sel = 0;
 							list(true);
@@ -1572,9 +1631,29 @@
 							$('[data-a=save]').disabled = !!validation();
 						}
 					});
+					function changeDraftField(t) {
+						const { pin, where, join, rule, col } = t.dataset;
+						if (pin !== undefined) {
+							draft.pin = flip(draft.pin, view);
+							return '[data-pin]';
+						}
+						if (where !== undefined) {
+							draft.where = flip(draft.where, +where);
+							return '[data-where="' + where + '"]';
+						}
+						if (join !== undefined) {
+							draft.join = t.selectedIndex ? 'any' : 'all';
+							return '[data-join]';
+						}
+						if (rule === undefined) return null;
+						const row = draft.rules[+rule];
+						row[+col] = t.value;
+						if (col === '0') row[2] = '';
+						return '[data-rule="' + rule + '"][data-col="' + col + '"]';
+					}
 					app.addEventListener('change', (e) => {
 						const t = e.target;
-						if (t.hasAttribute('data-view')) {
+						if (t.dataset.view !== undefined) {
 							menu = 0;
 							view = t.selectedIndex;
 							whole = false;
@@ -1586,47 +1665,41 @@
 						}
 						if (!draft) return;
 						confirming = '';
-						if (t.hasAttribute('data-pin')) draft.pin = flip(draft.pin, view);
-						else if (t.hasAttribute('data-where')) draft.where = flip(draft.where, +t.dataset.where);
-						else if (t.hasAttribute('data-join')) draft.join = t.selectedIndex ? 'any' : 'all';
-						else if (t.hasAttribute('data-rule')) {
-							const r = draft.rules[+t.dataset.rule];
-							r[+t.dataset.col] = t.value;
-							if (t.dataset.col === '0') r[2] = '';
-						} else return;
-						const restoreFocus = t.hasAttribute('data-rule')
-							? '[data-rule="' + t.dataset.rule + '"][data-col="' + t.dataset.col + '"]'
-							: t.hasAttribute('data-where')
-								? '[data-where="' + t.dataset.where + '"]'
-								: t.hasAttribute('data-pin')
-									? '[data-pin]'
-									: '[data-join]';
+						const restoreFocus = changeDraftField(t);
+						if (!restoreFocus) return;
 						editor();
 						$(restoreFocus)?.focus({ preventScroll: true });
 					});
+					function escapeFromCurrentControl() {
+						if (draft) cancel();
+						else if (menu) {
+							menu = 0;
+							render();
+						} else if (q) {
+							q = '';
+							$('[data-search]').value = '';
+							list(true);
+						} else {
+							dismiss();
+							$('[data-a=open]').focus();
+						}
+					}
+					function selectSearchResult(key) {
+						const first = visible()[0];
+						if (first) {
+							sel = first.id;
+							render();
+							$('.chosen .inspect')?.focus();
+						} else if (key === 'Enter') begin('new');
+					}
 					app.addEventListener('keydown', (e) => {
 						if (e.key === 'Escape') {
 							e.preventDefault();
-							if (draft) cancel();
-							else if (menu) {
-								menu = 0;
-								render();
-							} else if (q) {
-								q = '';
-								$('[data-search]').value = '';
-								list(true);
-							} else {
-								dismiss();
-								$('[data-a=open]').focus();
-							}
-						} else if (e.target.hasAttribute('data-search') && ['ArrowDown', 'Enter'].includes(e.key)) {
+							escapeFromCurrentControl();
+						} else if (e.target.dataset.search !== undefined && ['ArrowDown', 'Enter'].includes(e.key)) {
 							e.preventDefault();
-							if (visible().length) {
-								sel = visible()[0].id;
-								render();
-								$('.chosen .inspect')?.focus();
-							} else if (e.key === 'Enter') begin('new');
-						} else if (draft && e.key === 'Enter' && e.target.hasAttribute('data-field') && !confirming) {
+							selectSearchResult(e.key);
+						} else if (draft && e.key === 'Enter' && e.target.dataset.field !== undefined && !confirming) {
 							e.preventDefault();
 							save();
 						} else if (draft && e.key === 'Tab') {

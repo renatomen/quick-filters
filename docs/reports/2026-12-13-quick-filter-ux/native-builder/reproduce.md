@@ -56,7 +56,7 @@ The recorded experiment supplied the Obsidian module through a temporary test pl
 1. In the disposable vault create `.obsidian/plugins/probe/manifest.json` and `.obsidian/plugins/probe/main.js` with the following two blocks respectively. Restart the disposable instance and enable the fixture plugin. It makes the Obsidian API available to the probe.
 2. Open a test surface and wait for **Open** to show Alpha, Beta and Delta. Turn on **High** here. Alpha and Delta should remain, in that order. Keep the switch on for the whole measurement.
 3. In the developer console for this instance, verify `app.vault.adapter.basePath` points at the disposable vault and `probeApi.apiVersion` is the expected version. The probe expects the names `app` and `probeApi` in this context. Check that `window.run` is unused.
-4. The file [probe.js](probe.js) contains a single anonymous async function expression. In a console snippet, put `window.startDraftProbe =` immediately before the file contents. Run that snippet once per page load. Evaluate `await window.startDraftProbe()` after the view has settled for each surface. This installs the monitor and exposes `window.run`. Use `window.run.stop()` before leaving the surface.
+4. Run [probe.js](probe.js) as a console snippet once per page load. It defines `window.startDraftProbe`. Evaluate `await window.startDraftProbe()` after the view has settled for each surface. This installs the monitor and exposes `window.run`. Use `window.run.stop()` before leaving the surface.
 
 ```json
 {

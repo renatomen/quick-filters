@@ -24,6 +24,14 @@ Try this first in the mockup. With **Today** on, search for **Tomorrow**, open t
 
 [![Desktop study with High priority selected and Today active](mockup-desktop.png)](mockup.html)
 
+### Maintaining the offline study
+
+The page allows only its own hashed script and style blocks. After editing either block, run this from the report directory and copy the two printed hashes into the corresponding directives in `mockup.html`. Leave the surrounding quotes in place. Reload from disk and test both layouts.
+
+```sh
+node -e "const html=require('node:fs').readFileSync('mockup.html','utf8').replaceAll('\r\n','\n'); for(const tag of ['script','style']) console.log(tag+'-src sha256-'+require('node:crypto').createHash('sha256').update(html.split('<'+tag+'>')[1].split('</'+tag+'>')[0]).digest('base64'))"
+```
+
 ## Why the owner asked for a redesign
 
 The owner had to keep a spare view to build conditions, find a separate actions menu, move a rule into a quick filter and later find somewhere to put the rule back for editing. They expected filters defined once in a base to be discoverable across its views. A view-only list and a separate menu for adding existing filters made that hard to discover.

@@ -1,4 +1,4 @@
-async () => {
+window.startDraftProbe = async () => {
 	const { Modal, Platform } = probeApi;
 	const controllers = () => [
 		...new Set(
@@ -7,8 +7,8 @@ async () => {
 	];
 	const live = controllers(),
 		c = live.find((v) => v.viewContainerEl.isShown());
-	if (!c || !c.view.data.data.length || !c.viewContainerEl.innerText.includes('Alpha'))
-		throw Error('No visible test view');
+	if (!c?.view.data.data.length || !c.viewContainerEl.innerText.includes('Alpha'))
+		throw new Error('No visible test view');
 	const prior = window.run;
 	if (prior) prior.stop();
 	const events = [],
@@ -105,7 +105,7 @@ async () => {
 	let active = null;
 	const opened = [];
 	const open = (criteria) => {
-		if (active) throw Error('Already open');
+		if (active) throw new Error('Already open');
 		const modal = new Modal(app);
 		modal.setTitle('Quick filter draft');
 		modal.modalEl.id = 'draft-probe';
@@ -144,7 +144,7 @@ async () => {
 				matches: Array.from(Map.prototype.values.call(c.results))
 					.filter((e) => parsed.test(e))
 					.map((e) => e.file.basename)
-					.sort(),
+					.sort((a, b) => a.localeCompare(b)),
 			};
 		}
 		active.read = read;
@@ -170,7 +170,7 @@ async () => {
 			active?.modal.close();
 			observer.disconnect();
 			clearInterval(timer);
-			undo.reverse().forEach((f) => f());
+			undo.toReversed().forEach((f) => f());
 			window.run = null;
 		},
 		get active() {
